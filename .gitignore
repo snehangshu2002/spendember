@@ -1,0 +1,36 @@
+# Private data
+/private/
+*.pdf
+*.xls
+*.xlsx
+*.csv
+*.db
+*.sqlite
+
+# Secrets and signing
+.env
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+
+# Android and Gradle
+.gradle/
+build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+.kotlin/
+*.apk
+*.aab
+
+# On-device models
+*.litertlm
+*.task
+*.tflite
+
+# Editors and OS
+.idea/
+*.iml
+.DS_Store
