@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.spendember.app.lock.rememberAppLock
 import com.spendember.app.reminder.rememberNotificationRequest
 import com.spendember.app.ui.AmountLine
 import com.spendember.app.ui.ButtonKind
@@ -25,6 +26,7 @@ import com.spendember.app.update.downloadIntent
 internal fun UpdateSettings(updater: Updater, onCheck: () -> Unit) {
     val context = LocalContext.current
     val askToNotify = rememberNotificationRequest()
+    val lock = rememberAppLock()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionTitle("App", leaning = "updates")
         AmountLine("Installed version", updater.installed)
@@ -43,8 +45,10 @@ internal fun UpdateSettings(updater: Updater, onCheck: () -> Unit) {
                 "Download version ${release.version} (${release.bytes / 1_000_000} MB)",
                 {
                     try {
+                        lock.startTrip()
                         context.startActivity(downloadIntent(release))
                     } catch (e: ActivityNotFoundException) {
+                        lock.cancelTrip()
                         updater.failed("There is no browser on this phone to download it with.")
                     }
                 },

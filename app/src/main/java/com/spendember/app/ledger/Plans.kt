@@ -131,6 +131,27 @@ data class Reminder(val latePeople: List<String>, val repeats: List<String>) {
     val isEmpty: Boolean get() = latePeople.isEmpty() && repeats.isEmpty()
 }
 
+/** What a notification says, one line each. With [hideNames] it only counts. */
+fun reminderLines(reminder: Reminder, hideNames: Boolean): List<String> {
+    if (!hideNames) {
+        return reminder.latePeople.map { "$it is late paying you back" } + reminder.repeats.map { "$it is due" }
+    }
+    val late = reminder.latePeople.size
+    val repeats = reminder.repeats.size
+    return listOfNotNull(
+        when (late) {
+            0 -> null
+            1 -> "Someone is late paying you back"
+            else -> "$late people are late paying you back"
+        },
+        when (repeats) {
+            0 -> null
+            1 -> "A repeating entry is due"
+            else -> "$repeats repeating entries are due"
+        },
+    )
+}
+
 /**
  * What became late or due since [lastChecked], so that each thing is mentioned once.
  * Null means nothing was checked before.

@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -54,6 +55,9 @@ import java.time.LocalDateTime
 internal typealias Change = ((AddForm) -> AddForm) -> Unit
 
 private val GAP = Arrangement.spacedBy(8.dp)
+
+/** Set while the app is locked: the fields then offer no saved names and tell nothing about the ledger. */
+internal val LocalSavedHidden = compositionLocalOf { false }
 
 @Composable
 fun AddScreen(
@@ -281,7 +285,7 @@ private fun switchSplit(form: AddForm, mode: SplitMode): AddForm {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EqualSplit(form: AddForm, view: LedgerView, change: Change) {
-    val known = view.people.map { it.person.name }
+    val known = if (LocalSavedHidden.current) emptyList() else view.people.map { it.person.name }
     // Names typed here that are not saved yet are listed too, so they can be removed.
     val options = known + form.shareNames.filter { chosen -> known.none { it.equals(chosen, ignoreCase = true) } }
     Column(verticalArrangement = GAP) {
@@ -542,9 +546,8 @@ private fun CategoryChoice(view: LedgerView, selectedId: Long?, onSelect: (Long?
 @Composable
 internal fun PersonField(label: String, name: String, view: LedgerView, onName: (String) -> Unit) {
     val typed = name.trim()
-    val matches = view.people.map { it.person.name }
-        .filter { it.contains(typed, ignoreCase = true) }
-        .take(8)
+    val saved = if (LocalSavedHidden.current) emptyList() else view.people.map { it.person.name }
+    val matches = saved.filter { it.contains(typed, ignoreCase = true) }.take(8)
     Column(verticalArrangement = GAP) {
         InputField(
             value = name,
@@ -566,6 +569,7 @@ internal fun PersonField(label: String, name: String, view: LedgerView, onName: 
 /** Warns when the chosen time is too early to change an account's balance. */
 @Composable
 private fun BeforeOpeningHint(form: AddForm, view: LedgerView) {
+    if (LocalSavedHidden.current) return
     val used = when {
         form.kind == EntryKind.TRANSFER -> listOf(form.accountId, form.toAccountId)
         form.kind == EntryKind.SPENT && form.paidByOther -> emptyList()

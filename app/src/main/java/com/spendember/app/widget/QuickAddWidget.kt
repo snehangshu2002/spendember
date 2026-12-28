@@ -38,7 +38,7 @@ import com.spendember.app.ledger.buttonSuggestions
 import com.spendember.app.ledger.LedgerSnapshot
 import com.spendember.app.ledger.PostResult
 import com.spendember.app.ledger.QuickButton
-import com.spendember.app.ledger.Source
+import com.spendember.app.lock.appLock
 import com.spendember.app.ui.voice.VoiceActivity
 import java.time.Instant
 import kotlinx.coroutines.flow.first
@@ -56,30 +56,17 @@ private const val ROW = 52f
 /** At most 10 children fit in a widget column, and each row but the first brings a gap. */
 private const val MOST_ROWS = 5
 
-data class QuickAddModel(
-    val hasCash: Boolean,
-    val buttons: List<QuickButton>,
-    /** Buttons that need no question first. */
-    val atOnce: Set<Long>,
-    val suggestion: QuickButton?,
-    /** Payee of each live entry made by a widget, to name the one that can be undone. */
-    val added: Map<Long, String>,
-)
-
 private data class Choice(val label: String, val description: String, val action: Action, val accent: Boolean = false)
 
 class QuickAddWidget : LedgerWidget<QuickAddModel>() {
     override val title = "Quick"
     override val slanted = "add"
 
-    override fun read(data: LedgerSnapshot, balances: Balances) = QuickAddModel(
-        hasCash = cashAccount(data) != null,
-        buttons = data.buttons,
-        atOnce = data.buttons.filter { savesAtOnce(it, data) }.map { it.id }.toSet(),
-        suggestion = buttonSuggestions(data, balances, Instant.now(), most = 1).firstOrNull(),
-        added = balances.liveEntries.filter { it.source == Source.WIDGET }
-            .associate { it.id to it.payee.orEmpty() },
-    )
+    // Adding goes on while the app is locked.
+    override val hiddenByLock = false
+
+    override fun read(data: LedgerSnapshot, balances: Balances, lockOn: Boolean) =
+        quickAddModel(data, balances, Instant.now(), lockOn)
 
     @Composable
     override fun Body(model: QuickAddModel) {
@@ -251,6 +238,11 @@ class QuickAddAction : ActionCallback {
 class AddSuggestionAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         quietly {
+            // A widget drawn before the lock was turned on may still offer one.
+            if (context.appLock.isOn) {
+                QuickAddWidget().update(context, glanceId)
+                return@quietly
+            }
             val graph = context.graph
             graph.ensureReady()
             val data = graph.store.snapshot.first()

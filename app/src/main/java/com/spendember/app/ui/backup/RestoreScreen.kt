@@ -16,6 +16,7 @@ import com.spendember.app.backup.RestoreState
 import com.spendember.app.core.Money
 import com.spendember.app.ledger.Balances
 import com.spendember.app.ledger.LedgerSnapshot
+import com.spendember.app.lock.rememberAppLock
 import com.spendember.app.ui.AmountLine
 import com.spendember.app.ui.ButtonKind
 import com.spendember.app.ui.ChoiceRow
@@ -46,7 +47,11 @@ fun RestoreScreen(
         }
     }
     // The type of a .mtbak file is not known to file apps, so all files are offered.
-    fun choose() = picker.launch(arrayOf("*/*"))
+    val lock = rememberAppLock()
+    fun choose() {
+        lock.startTrip()
+        picker.launch(arrayOf("*/*"))
+    }
     fun close() {
         if (controller.replacing) return
         model.forget()

@@ -43,6 +43,7 @@ import com.spendember.app.R
 import com.spendember.app.core.Money
 import com.spendember.app.ledger.Balances
 import com.spendember.app.ledger.LedgerSnapshot
+import com.spendember.app.lock.appLock
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.delay
 
@@ -59,8 +60,9 @@ private val COIN_FROM = 340.dp
 class BalanceWidget : LedgerWidget<Money>() {
     override val title = "Available"
     override val slanted = "now"
+    override val lockedCard = Card.ORANGE
 
-    override fun read(data: LedgerSnapshot, balances: Balances): Money = balances.availableNow
+    override fun read(data: LedgerSnapshot, balances: Balances, lockOn: Boolean): Money = balances.availableNow
 
     @Composable
     override fun Body(model: Money) {
@@ -120,7 +122,8 @@ class ToggleBalanceAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         quietly {
             // The button says what it does, so a late "hide" tap can never show the balance.
-            val show = parameters[SHOW] == true
+            // With the app lock on, a widget drawn before it cannot show it either.
+            val show = parameters[SHOW] == true && !context.appLock.isOn
             updateAppWidgetState(context, glanceId) { prefs ->
                 if (show) {
                     prefs[SHOWN_UNTIL] = System.currentTimeMillis() + SHOW_MILLIS

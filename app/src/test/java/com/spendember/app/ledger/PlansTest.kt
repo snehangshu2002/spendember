@@ -139,4 +139,19 @@ class PlansTest {
         assertTrue(writer.postTransfer(spoken.copy(userConfirmed = true)) is PostResult.Posted)
         assertEquals(rs(500), ledger.balanceOf(cash))
     }
+
+    @Test
+    fun withTheLockOnAReminderNamesNobody() {
+        val reminder = Reminder(latePeople = listOf("Rahul", "Amit"), repeats = listOf("Rent"))
+
+        assertEquals(
+            listOf("Rahul is late paying you back", "Amit is late paying you back", "Rent is due"),
+            reminderLines(reminder, hideNames = false),
+        )
+        assertEquals(
+            listOf("2 people are late paying you back", "A repeating entry is due"),
+            reminderLines(reminder, hideNames = true),
+        )
+        assertEquals(listOf("Someone is late paying you back"), reminderLines(Reminder(listOf("Rahul"), emptyList()), true))
+    }
 }

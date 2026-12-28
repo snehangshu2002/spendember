@@ -125,6 +125,9 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
     private var events: List<Spoken> = saved.get<ArrayList<Spoken>>(EVENTS).orEmpty()
     var position by mutableStateOf(saved.get<Int>(POSITION) ?: 0)
         private set
+
+    /** What was heard for the card on the screen. */
+    val spoken: Spoken? get() = events.getOrNull(position)
     var count by mutableStateOf(events.size)
         private set
 

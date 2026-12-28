@@ -26,6 +26,7 @@ fun SettingsScreen(
     val app = LocalContext.current.applicationContext as SpendemberApp
     val updater = app.graph.updater
     TaskScreen("Settings", onClose) {
+        LockSettings()
         BackupSettings(backup, onBackUp, onRestore, onChangeLock)
         // One updater for the whole app, so its work is not tied to this screen.
         UpdateSettings(updater, onCheck = { app.scope.launch { updater.check() } })

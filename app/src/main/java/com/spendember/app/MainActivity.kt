@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.view.WindowManager.LayoutParams.FLAG_SECURE
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -19,15 +20,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -38,6 +42,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.spendember.app.backup.BackupController
 import com.spendember.app.core.crypto.DatabaseKeyLostException
+import com.spendember.app.lock.HoldBackUntilLocked
+import com.spendember.app.lock.LockScreen
+import com.spendember.app.lock.appLock
 import com.spendember.app.ui.BUTTONS_ROUTE
 import com.spendember.app.ui.ButtonKind
 import com.spendember.app.ui.Loading
@@ -66,7 +73,9 @@ class MainActivity : ComponentActivity() {
         val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
         enableEdgeToEdge(bars, bars)
         // After rotation the entry is already open.
-        if (savedInstanceState == null) readIntent(intent)
+        if (savedInstanceState == null) readIntent(intent) else opens = savedInstanceState.getString(OPENS)
+        val lock = appLock
+        secure(lock.isOn)
         val app = application as SpendemberApp
         startup.open { app.graph.ensureReady() }
         setContent {
@@ -76,25 +85,37 @@ class MainActivity : ComponentActivity() {
                     var opening by rememberSaveable { mutableStateOf(opens == null) }
                     var covered by rememberSaveable { mutableStateOf(opening) }
                     var landed by remember { mutableStateOf(!opening) }
+                    DisposableEffect(lock.isOn) {
+                        secure(lock.isOn)
+                        onDispose {}
+                    }
+                    HoldBackUntilLocked()
+                    // While locked the ledger's screens are not built at all, dialogs included. Their state,
+                    // such as the place and a half typed form, waits here.
+                    val screens = rememberSaveableStateHolder()
                     CompositionLocalProvider(LocalCovered provides covered) {
-                        if (landed) when (startup.status) {
-                            Startup.OPENING -> if (!opening) Loading()
-                            Startup.READY -> SpendemberRoot(
-                                app.graph.store,
-                                app.graph.writer,
-                                onVoice = { startActivity(VoiceActivity.intent(this)) },
-                                smartReader = app.graph.smartReader,
-                                backup = app.graph.backup,
-                                opens = opens,
-                                onOpened = { opens = null },
-                            )
-                            Startup.KEY_LOST -> KeyLost(app.graph.backup)
-                            Startup.FAILED -> CannotOpen(
-                                "Spendember could not start",
-                                "Nothing was deleted. Close the app and open it again.",
-                            )
+                        if (lock.locked) LockScreen(ready = !covered)
+                        else if (landed) screens.SaveableStateProvider("ledger") {
+                            when (startup.status) {
+                                Startup.OPENING -> if (!opening) Loading()
+                                Startup.READY -> SpendemberRoot(
+                                    app.graph.store,
+                                    app.graph.writer,
+                                    onVoice = { startActivity(VoiceActivity.intent(this)) },
+                                    smartReader = app.graph.smartReader,
+                                    backup = app.graph.backup,
+                                    opens = opens,
+                                    onOpened = { opens = null },
+                                )
+                                Startup.KEY_LOST -> KeyLost(app.graph.backup)
+                                Startup.FAILED -> CannotOpen(
+                                    "Spendember could not start",
+                                    "Nothing was deleted. Close the app and open it again.",
+                                )
+                            }
                         }
                     }
+                    if (lock.removed && !covered) LockRemoved(lock::toldRemoved)
                     if (opening) {
                         OpeningScene(
                             ready = startup.status != Startup.OPENING,
@@ -106,6 +127,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // A screen a widget asked for may still be waiting behind the lock.
+        outState.putString(OPENS, opens)
+    }
+
+    /** Keeps the screens out of screenshots and the list of recent apps. */
+    private fun secure(on: Boolean) {
+        if (on) window.addFlags(FLAG_SECURE) else window.clearFlags(FLAG_SECURE)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -132,6 +164,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val OPENS = "opens"
         private const val EDIT_ENTRY = "editEntryId"
         private const val SHOW_ENTRY = "showEntryId"
         private const val BUTTONS = "buttons"
@@ -152,6 +185,18 @@ class MainActivity : ComponentActivity() {
         fun editEntryIntent(context: Context, entryId: Long): Intent =
             opening(context).putExtra(EDIT_ENTRY, entryId)
     }
+}
+
+@Composable
+private fun LockRemoved(onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("App lock is off") },
+        text = {
+            Text("Your phone no longer has a screen lock. Set one in Android's settings, then turn the app lock on again.")
+        },
+        confirmButton = { PillButton("OK", onClose, kind = ButtonKind.PRIMARY) },
+    )
 }
 
 enum class Startup { OPENING, READY, KEY_LOST, FAILED }

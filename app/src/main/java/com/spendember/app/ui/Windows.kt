@@ -6,8 +6,8 @@ import com.spendember.app.BuildConfig
 
 /**
  * For the boxes that open over the home screen: amounts never reach a screenshot. Call it before
- * any content. Test builds allow screenshots, so that the look can be checked.
+ * any content. Test builds allow screenshots, so that the look can be checked, unless the app lock is on.
  */
-fun hideFromScreenshots(window: Window) {
-    if (!BuildConfig.DEBUG) window.setFlags(FLAG_SECURE, FLAG_SECURE)
+fun hideFromScreenshots(window: Window, lockOn: Boolean) {
+    if (lockOn || !BuildConfig.DEBUG) window.setFlags(FLAG_SECURE, FLAG_SECURE)
 }

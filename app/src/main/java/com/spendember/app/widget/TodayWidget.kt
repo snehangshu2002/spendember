@@ -29,7 +29,7 @@ class TodayWidget : LedgerWidget<Spending>() {
     override val title = "Your"
     override val slanted = "spending"
 
-    override fun read(data: LedgerSnapshot, balances: Balances): Spending =
+    override fun read(data: LedgerSnapshot, balances: Balances, lockOn: Boolean): Spending =
         spending(data, balances, Instant.now(), ZoneId.systemDefault())
 
     @Composable

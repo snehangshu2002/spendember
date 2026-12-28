@@ -30,6 +30,8 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.ColumnScope
 import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
@@ -49,6 +51,7 @@ import com.spendember.app.R
 import com.spendember.app.SpendemberApp
 import com.spendember.app.ledger.Balances
 import com.spendember.app.ledger.LedgerSnapshot
+import com.spendember.app.lock.appLock
 import com.spendember.app.ui.theme.DarkPalette
 import com.spendember.app.ui.theme.LightPalette
 import com.spendember.app.ui.theme.Palette
@@ -57,11 +60,11 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 
 internal val Context.graph: AppGraph get() = (applicationContext as SpendemberApp).graph
 
@@ -90,8 +93,14 @@ abstract class LedgerWidget<T : Any> : GlanceAppWidget() {
     protected abstract val title: String
     protected abstract val slanted: String
 
+    /** False only for a widget that stays usable with the app lock on, and hides what it must by itself. */
+    protected open val hiddenByLock = true
+
+    /** The card it keeps when the lock hides it. */
+    internal open val lockedCard: Card get() = Card.PAPER
+
     /** Picks out what this widget shows. */
-    protected abstract fun read(data: LedgerSnapshot, balances: Balances): T
+    protected abstract fun read(data: LedgerSnapshot, balances: Balances, lockOn: Boolean): T
 
     @Composable
     protected abstract fun Body(model: T)
@@ -99,15 +108,23 @@ abstract class LedgerWidget<T : Any> : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val graph = context.graph
         // Null means the ledger could not be read.
-        val models: Flow<T?> = flow<T?> {
+        val models: Flow<WidgetContent<T>?> = flow<WidgetContent<T>?> {
             graph.ensureReady()
-            emitAll(graph.store.snapshot.map { read(it, Balances(it)) })
+            // Also follows the app lock, so a widget that is running changes when the setting does.
+            emitAll(
+                graph.store.snapshot.combine(context.appLock.onFlow) { data, lockOn ->
+                    widgetContent(lockOn, hiddenByLock) { read(data, Balances(data), lockOn) }
+                },
+            )
         }.catch { emit(null) }.flowOn(Dispatchers.IO)
         val first = models.first()
         provideContent {
             val model by models.collectAsState(first)
-            val current = model
-            if (current == null) OpenApp(title, slanted) else Body(current)
+            when (val current = model) {
+                null -> OpenApp(title, slanted)
+                WidgetContent.Locked -> LockedCard(title, slanted, lockedCard)
+                is WidgetContent.Shown -> Body(current.model)
+            }
         }
     }
 }
@@ -267,6 +284,24 @@ internal fun MicButton() {
             ImageProvider(R.drawable.widget_mic), contentDescription = null, GlanceModifier.size(22.dp),
             colorFilter = ColorFilter.tint(WidgetTone.onAccent),
         )
+    }
+}
+
+/** Shown instead of amounts and names while the app lock is on. A tap goes through the lock; adding by voice works. */
+@Composable
+private fun LockedCard(title: String, slanted: String, card: Card) {
+    WidgetFrame(title, slanted, card, onClick = actionStartActivity<MainActivity>()) {
+        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            val label = "Locked. Tap to open"
+            Text(
+                label,
+                modifier = GlanceModifier.defaultWeight(),
+                style = words(fit(label, innerWidth() - MIC_WIDTH - 8f, 14f), card.ink, bold = true),
+                maxLines = 1,
+            )
+            Spacer(GlanceModifier.width(8.dp))
+            MicButton()
+        }
     }
 }
 

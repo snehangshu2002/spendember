@@ -17,12 +17,52 @@ import com.spendember.app.ledger.QuickButton
 import com.spendember.app.ledger.Source
 import com.spendember.app.ledger.Split
 import com.spendember.app.ledger.SplitType
+import com.spendember.app.ledger.buttonSuggestions
 import java.time.Instant
 import java.time.ZoneId
 
 // The parts of the widgets and the pop-up that need no Android, so they can be unit tested.
 
+// ---------- The app lock ----------
+
+/** What a widget has to draw. */
+sealed interface WidgetContent<out T> {
+    /** Nothing from the ledger: only that the app is locked. */
+    data object Locked : WidgetContent<Nothing>
+
+    data class Shown<T>(val model: T) : WidgetContent<T>
+}
+
+/**
+ * A widget cannot follow whether the app is unlocked right now, so one that would show amounts or names
+ * hides them for as long as the lock is on. Its [read] then does not even run.
+ */
+fun <T> widgetContent(lockOn: Boolean, hiddenByLock: Boolean, read: () -> T): WidgetContent<T> =
+    if (lockOn && hiddenByLock) WidgetContent.Locked else WidgetContent.Shown(read())
+
 // ---------- Quick add ----------
+
+data class QuickAddModel(
+    val hasCash: Boolean,
+    val buttons: List<QuickButton>,
+    /** Buttons that need no question first. */
+    val atOnce: Set<Long>,
+    val suggestion: QuickButton?,
+    /** Payee of each live entry made by a widget, to name the one that can be undone. */
+    val added: Map<Long, String>,
+)
+
+/**
+ * The user's own buttons and the undo stay with the lock on. A suggestion does not: its name comes from
+ * old entries and may be a person's.
+ */
+fun quickAddModel(data: LedgerSnapshot, balances: Balances, now: Instant, lockOn: Boolean) = QuickAddModel(
+    hasCash = cashAccount(data) != null,
+    buttons = data.buttons,
+    atOnce = data.buttons.filter { savesAtOnce(it, data) }.map { it.id }.toSet(),
+    suggestion = if (lockOn) null else buttonSuggestions(data, balances, now, most = 1).firstOrNull(),
+    added = balances.liveEntries.filter { it.source == Source.WIDGET }.associate { it.id to it.payee.orEmpty() },
+)
 
 /** The most letters a button of [widthDp] can show at a size that is still easy to read. */
 fun lettersIn(widthDp: Float, fontScale: Float): Int = (widthDp / (SMALLEST_LABEL * LETTER_WIDTH * fontScale)).toInt()

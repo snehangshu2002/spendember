@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +58,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.spendember.app.MainActivity
 import com.spendember.app.core.Money
+import com.spendember.app.lock.HoldBackUntilLocked
+import com.spendember.app.lock.LockedPart
+import com.spendember.app.lock.appLock
+import com.spendember.app.lock.rememberAppLock
 import com.spendember.app.ui.AmountField
 import com.spendember.app.ui.AmountLine
 import com.spendember.app.ui.BigAmount
@@ -81,6 +86,7 @@ import com.spendember.app.ui.add.AccountChoice
 import com.spendember.app.ui.add.AddFields
 import com.spendember.app.ui.add.AddForm
 import com.spendember.app.ui.add.KindChoice
+import com.spendember.app.ui.add.LocalSavedHidden
 import com.spendember.app.ui.add.PersonField
 import com.spendember.app.ui.add.RestChoice
 import com.spendember.app.ui.formatDate
@@ -102,12 +108,21 @@ class VoiceActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        hideFromScreenshots(window)
+        hideFromScreenshots(window, appLock.isOn)
         setContent {
-            SpendemberTheme { VoiceBox(model, onClose = ::close, onOpenApp = ::openApp, onSettings = ::openSettings, onEntry = ::openEntry) }
+            SpendemberTheme {
+                HoldBackUntilLocked()
+                VoiceBox(model, onClose = ::close, onOpenApp = ::openApp, onSettings = ::openSettings, onEntry = ::openEntry)
+            }
         }
         window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         window.setGravity(Gravity.BOTTOM)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // The lock may have been turned on while this box waited behind other screens.
+        hideFromScreenshots(window, appLock.isOn)
     }
 
     /** Tells the Quick add box what was bought, or that everything is saved already. */
@@ -175,6 +190,14 @@ private fun VoiceBox(model: VoiceViewModel, onClose: () -> Unit, onOpenApp: () -
     val proposal = model.proposal
     val finished = model.finished
     val waiting = form == null && answer == null && proposal == null
+    val locked = rememberAppLock().locked
+    // Adding goes on while locked. Whatever would show saved things waits for the unlock.
+    val hidden = locked && finished.let { done ->
+        done != null || proposal != null || answer != null && answer !== HELP ||
+            form != null && cardNeedsUnlock(model.spoken, form)
+    }
+    // Kept here, so that an unlock in between does not fold the card up again.
+    var details by rememberSaveable(model.position) { mutableStateOf(false) }
     Surface(
         modifier = Modifier.fillMaxWidth().padding(12.dp),
         shape = CardShape,
@@ -189,6 +212,7 @@ private fun VoiceBox(model: VoiceViewModel, onClose: () -> Unit, onOpenApp: () -
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     when {
+                        hidden -> "Unlock to go on"
                         finished != null -> finished.text
                         proposal != null -> "Is this right?"
                         answer != null -> "Your answer"
@@ -208,11 +232,21 @@ private fun VoiceBox(model: VoiceViewModel, onClose: () -> Unit, onOpenApp: () -
                 }
                 view == null -> Hint("Opening your ledger")
                 waiting && model.isReading -> Hint("Reading what you said")
+                hidden -> {
+                    Said(model.words)
+                    LockedPart("This shows what you have saved, so it needs your fingerprint or PIN.", "${model.position}:${model.words}")
+                    PillButton("Say something else", { model.again() }, Modifier.fillMaxWidth())
+                }
                 finished != null -> Done(model, finished, onClose)
                 proposal != null -> Proposed(model, proposal)
                 answer != null -> Answered(model, answer, onEntry, onClose)
                 form == null -> Listening(model, listenAtOnce = !model.typing, onSettings)
-                else -> Confirm(model, form, view, onOpenApp)
+                else -> CompositionLocalProvider(LocalSavedHidden provides locked) {
+                    // The column's spacing does not reach through the provider.
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Confirm(model, form, view, details, { details = it }, onOpenApp)
+                    }
+                }
             }
         }
     }
@@ -223,6 +257,7 @@ private fun VoiceBox(model: VoiceViewModel, onClose: () -> Unit, onOpenApp: () -
 @Composable
 private fun Listening(model: VoiceViewModel, listenAtOnce: Boolean, onSettings: () -> Unit) {
     val context = LocalContext.current
+    val lock = rememberAppLock()
     val speech = model.speech
     val state = speech.state
     fun allowed() = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -257,7 +292,10 @@ private fun Listening(model: VoiceViewModel, listenAtOnce: Boolean, onSettings: 
                     state == SpeechState.Listening -> speech.finish()
                     state == SpeechState.Working -> Unit
                     allowed() -> start()
-                    else -> permission.launch(Manifest.permission.RECORD_AUDIO)
+                    else -> {
+                        lock.startTrip()
+                        permission.launch(Manifest.permission.RECORD_AUDIO)
+                    }
                 }
             },
         )
@@ -285,6 +323,7 @@ private fun Listening(model: VoiceViewModel, listenAtOnce: Boolean, onSettings: 
     if (refused) {
         Warning("The microphone is not allowed. You can allow it in the app's settings, or type below.")
         PillButton("Open app settings", {
+            lock.startTrip()
             context.startActivity(
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
             )
@@ -440,10 +479,17 @@ private fun Done(model: VoiceViewModel, finished: VoiceViewModel.Finished, onClo
 // ---------- Confirming ----------
 
 @Composable
-private fun Confirm(model: VoiceViewModel, form: AddForm, view: LedgerView, onAddAccount: () -> Unit) {
-    var details by rememberSaveable(model.position) { mutableStateOf(false) }
+private fun Confirm(
+    model: VoiceViewModel,
+    form: AddForm,
+    view: LedgerView,
+    details: Boolean,
+    onDetails: (Boolean) -> Unit,
+    onAddAccount: () -> Unit,
+) {
     val summary = summaryOf(form, view)
-    val added = newPeople(form, view)
+    // Which names are new would tell which ones are saved.
+    val added = if (LocalSavedHidden.current) emptyList() else newPeople(form, view)
 
     Said(model.words)
     Stamped {
@@ -461,7 +507,7 @@ private fun Confirm(model: VoiceViewModel, form: AddForm, view: LedgerView, onAd
         AddFields(form, view, model::update, onAddAccount)
     } else {
         Questions(model, form, view, onAddAccount)
-        PillButton("Change details", { details = true }, Modifier.fillMaxWidth())
+        PillButton("Change details", { onDetails(true) }, Modifier.fillMaxWidth())
     }
     ErrorText(model.error)
     PillButton(
@@ -477,7 +523,7 @@ private fun Confirm(model: VoiceViewModel, form: AddForm, view: LedgerView, onAd
     )
     if (model.count > 1) PillButton("Skip this one", { model.skip() }, Modifier.fillMaxWidth(), enabled = !model.saving)
     PillButton("Say it again", {
-        details = false
+        onDetails(false)
         model.again()
     }, Modifier.fillMaxWidth())
 }

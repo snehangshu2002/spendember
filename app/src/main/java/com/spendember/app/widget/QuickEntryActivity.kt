@@ -63,6 +63,10 @@ import com.spendember.app.MainActivity
 import com.spendember.app.SpendemberApp
 import com.spendember.app.ledger.Balances
 import com.spendember.app.ledger.LedgerSnapshot
+import com.spendember.app.lock.HoldBackUntilLocked
+import com.spendember.app.lock.LockedPart
+import com.spendember.app.lock.appLock
+import com.spendember.app.lock.rememberAppLock
 import com.spendember.app.ui.ButtonKind
 import com.spendember.app.ui.ChoiceRow
 import com.spendember.app.ui.ErrorText
@@ -93,15 +97,22 @@ class QuickEntryActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        hideFromScreenshots(window)
+        hideFromScreenshots(window, appLock.isOn)
         if (savedInstanceState == null) clearWidgetUndo()
         setContent {
             SpendemberTheme {
+                HoldBackUntilLocked()
                 QuickEntry(model, onClose = ::finish, onOpenApp = ::openApp)
             }
         }
         window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         window.setGravity(Gravity.BOTTOM)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // The lock may have been turned on while this box waited behind other screens.
+        hideFromScreenshots(window, appLock.isOn)
     }
 
     private fun openApp() {
@@ -142,6 +153,8 @@ private fun QuickEntry(model: QuickEntryViewModel, onClose: () -> Unit, onOpenAp
         if (model.done) onClose()
     }
     val title = if (model.personId == null) "Quick add" else "Received"
+    // Money received shows who owes what, so it waits for the unlock. Spending does not.
+    val hidden = model.personId != null && rememberAppLock().locked
     Surface(
         modifier = Modifier.fillMaxWidth().padding(12.dp),
         shape = CardShape,
@@ -172,11 +185,12 @@ private fun QuickEntry(model: QuickEntryViewModel, onClose: () -> Unit, onOpenAp
                     PillButton("Open Spendember", onOpenApp, Modifier.fillMaxWidth())
                 }
                 data == null -> Hint("Opening your ledger")
+                hidden -> LockedPart("This shows what is owed to you, so it needs your fingerprint or PIN.")
                 personId == null -> SpendingForm(model, data, onOpenApp)
                 else -> ReceivedForm(model, data, personId)
             }
         }
-        if (model.data != null && !model.failed) SaveButton(model)
+        if (model.data != null && !model.failed && !hidden) SaveButton(model)
         }
     }
 }

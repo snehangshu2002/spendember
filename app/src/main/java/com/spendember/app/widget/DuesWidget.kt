@@ -32,7 +32,7 @@ class DuesWidget : LedgerWidget<List<Receivable>>() {
     override val title = "Who owes"
     override val slanted = "you"
 
-    override fun read(data: LedgerSnapshot, balances: Balances): List<Receivable> = receivables(balances)
+    override fun read(data: LedgerSnapshot, balances: Balances, lockOn: Boolean): List<Receivable> = receivables(balances)
 
     @Composable
     override fun Body(model: List<Receivable>) {

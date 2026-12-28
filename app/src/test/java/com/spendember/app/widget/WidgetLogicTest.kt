@@ -184,4 +184,39 @@ class WidgetLogicTest {
         assertTrue(refreshing.post(candidate(bank, 0, Direction.OUT)) is PostResult.Rejected)
         assertEquals(1, refreshes)
     }
+
+    @Test
+    fun withTheLockOnAPrivateWidgetReadsNothing() {
+        var read = false
+
+        val content = widgetContent(lockOn = true, hiddenByLock = true) { read = true }
+
+        assertEquals(WidgetContent.Locked, content)
+        assertFalse(read)
+    }
+
+    @Test
+    fun widgetsShowTheirFiguresWithTheLockOffAndQuickAddAlways() {
+        assertEquals(WidgetContent.Shown(1), widgetContent(lockOn = false, hiddenByLock = true) { 1 })
+        assertEquals(WidgetContent.Shown(2), widgetContent(lockOn = true, hiddenByLock = false) { 2 })
+    }
+
+    @Test
+    fun withTheLockOnQuickAddKeepsButtonsAndUndoButSuggestsNoName() = runTest {
+        val cash = ledger.account(500, "Cash", AccountKind.CASH)
+        ledger.writer.saveButton(QuickButton(name = "Tea", price = rs(10)))
+        repeat(5) {
+            writer.post(candidate(cash, 20, Direction.OUT, expense(20), onDay = it + 1).copy(payee = "Rahul"))
+        }
+        val added = writer.post(quickExpense(cash, rs(10), null, "tap", day(6), "Tea")) as PostResult.Posted
+        val data = ledger.store.data
+        val open = quickAddModel(data, Balances(data), day(7), lockOn = false)
+        val locked = quickAddModel(data, Balances(data), day(7), lockOn = true)
+
+        assertEquals("Rahul", open.suggestion?.name)
+        assertNull(locked.suggestion)
+        assertEquals(open.buttons, locked.buttons)
+        assertEquals(open.atOnce, locked.atOnce)
+        assertEquals("Tea", locked.added[added.entryId])
+    }
 }

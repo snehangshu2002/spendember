@@ -2,6 +2,8 @@ package com.spendember.app
 
 import android.app.Application
 import com.spendember.app.backup.BackupService
+import com.spendember.app.lock.AppLock
+import com.spendember.app.reminder.clearReminder
 import com.spendember.app.reminder.scheduleReminders
 import com.spendember.app.voice.removeOldModels
 import com.spendember.app.widget.refreshWidgets
@@ -15,6 +17,13 @@ class SpendemberApp : Application() {
         super.onCreate()
         // The small process that restarts the app after a restore needs none of this.
         if (getProcessName() != packageName) return
+        // Before any screen or widget asks whether the app is locked.
+        lock = AppLock(this) {
+            // A reminder that is still up may name people.
+            if (lock.isOn) clearReminder(this)
+            scope.launch { refreshWidgets(this@SpendemberApp) }
+        }
+        lock.start()
         // Before anything can start a backup or a restore.
         BackupService.cleanUp(this)
         scheduleReminders(this)
@@ -23,6 +32,9 @@ class SpendemberApp : Application() {
 
     /** For short work that must outlive the screen or widget tap that started it. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    lateinit var lock: AppLock
+        private set
 
     val graph: AppGraph by lazy {
         // The widgets redraw after every ledger change, without holding up the write.

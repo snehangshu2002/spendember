@@ -84,6 +84,16 @@ fun voiceForm(spoken: Spoken, view: LedgerView, key: String, now: Instant): AddF
     }
 }
 
+/** Kinds of sentence that only the dues can tell apart, so even the card's title gives a due away. */
+private val READ_BY_DUES = setOf(SpokenKind.GOT, SpokenKind.GIVEN, SpokenKind.THEY_PAID_BACK, SpokenKind.I_PAID_BACK)
+
+/**
+ * True when the card would show, or was worked out from, what is owed. A locked app then asks for the
+ * unlock before showing it. Other cards show only what was just said.
+ */
+fun cardNeedsUnlock(spoken: Spoken?, form: AddForm): Boolean =
+    form.kind == EntryKind.PAID_BACK || spoken?.person != null && spoken.kind in READ_BY_DUES
+
 /**
  * Starts with the account used last when the sentence named none, so that usually nothing has to be chosen. The card
  * still shows the accounts. A move between two accounts is never guessed.

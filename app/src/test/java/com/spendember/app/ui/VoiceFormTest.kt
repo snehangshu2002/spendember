@@ -16,6 +16,7 @@ import com.spendember.app.ui.add.FormRequest
 import com.spendember.app.ui.add.buildRequest
 import com.spendember.app.ui.add.initialForm
 import com.spendember.app.ui.voice.Question
+import com.spendember.app.ui.voice.cardNeedsUnlock
 import com.spendember.app.ui.voice.newPeople
 import com.spendember.app.ui.voice.questionsFor
 import com.spendember.app.ui.voice.summaryOf
@@ -27,6 +28,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -219,5 +221,31 @@ class VoiceFormTest {
 
         assertEquals("", form.amount)
         assertEquals(setOf(Question.AMOUNT), questionsFor(form, view()))
+    }
+
+    private fun needsUnlock(sentence: String): Boolean {
+        val view = view()
+        val parser = VoiceParser(view.data.people.map { it.name }, view.data.accounts, view.categories, today)
+        return cardNeedsUnlock(parser.parse(sentence), say(sentence))
+    }
+
+    @Test
+    fun aLockedAppAddsWithoutAskingWhenNothingSavedIsShown() = runTest {
+        accounts()
+
+        assertFalse(needsUnlock("cha 20 taka"))
+        assertFalse(needsUnlock("I lent Rahul 500"))
+    }
+
+    @Test
+    fun aLockedAppAsksBeforeACardThatDependsOnDues() = runTest {
+        accounts()
+        // The same answer with and without a due, so that asking tells nothing either.
+        val before = needsUnlock("Rahul gave me 500")
+        ledger.writer.post(candidate(bank, 500, Direction.OUT, lent(500, "Rahul")))
+
+        assertTrue(before)
+        assertTrue(needsUnlock("Rahul gave me 500"))
+        assertTrue(cardNeedsUnlock(null, say("cha 20 taka").copy(kind = EntryKind.PAID_BACK)))
     }
 }

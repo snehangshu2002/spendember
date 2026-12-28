@@ -27,6 +27,9 @@ import com.spendember.app.ledger.backupOverdue
 import com.spendember.app.ledger.LedgerSnapshot
 import com.spendember.app.ledger.Reminder
 import com.spendember.app.ledger.reminderFor
+import com.spendember.app.ledger.reminderLines
+import com.spendember.app.lock.appLock
+import com.spendember.app.lock.rememberAppLock
 import com.spendember.app.widget.quietly
 import java.time.Duration
 import java.time.Instant
@@ -42,6 +45,7 @@ private const val LAST_CHECKED = "lastChecked"
 private const val BACKUP_CHANNEL = "backup"
 private const val BACKUP_NOTIFIED = "backupNotifiedAfter"
 private const val BACKUP_NOTIFICATION = 2
+private const val DUES_NOTIFICATION = 1
 private val MORNING = LocalTime.of(9, 0)
 
 /** Looks once a day, in the morning. Safe to call on every start. */
@@ -82,11 +86,15 @@ internal fun remind(context: Context, data: LedgerSnapshot, today: LocalDate) {
     prefs.edit { putString(LAST_CHECKED, today.toString()) }
 }
 
+/** Takes down the reminder about dues, which may name people. */
+internal fun clearReminder(context: Context) =
+    context.getSystemService(NotificationManager::class.java).cancel(DUES_NOTIFICATION)
+
 private fun show(context: Context, manager: NotificationManager, reminder: Reminder) {
     manager.createNotificationChannel(
         NotificationChannel(CHANNEL, "Dues and repeating entries", NotificationManager.IMPORTANCE_DEFAULT),
     )
-    val lines = reminder.latePeople.map { "$it is late paying you back" } + reminder.repeats.map { "$it is due" }
+    val lines = reminderLines(reminder, hideNames = context.appLock.isOn)
     val open = PendingIntent.getActivity(
         context,
         0,
@@ -101,7 +109,7 @@ private fun show(context: Context, manager: NotificationManager, reminder: Remin
     // Names stay off a locked screen, and amounts are never shown.
     val locked = builder().setContentText("Something is due").build()
     manager.notify(
-        1,
+        DUES_NOTIFICATION,
         builder()
             .setContentText(lines.first() + if (lines.size > 1) ", and ${lines.size - 1} more" else "")
             .setStyle(Notification.BigTextStyle().bigText(lines.joinToString("\n")))
@@ -145,11 +153,13 @@ internal fun remindBackup(context: Context, data: LedgerSnapshot, lastBackup: Lo
 @Composable
 fun rememberNotificationRequest(): () -> Unit {
     val context = LocalContext.current
+    val lock = rememberAppLock()
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     return {
         if (Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
+            lock.startTrip()
             launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }

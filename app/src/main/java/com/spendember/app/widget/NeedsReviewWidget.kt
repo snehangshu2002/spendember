@@ -29,6 +29,7 @@ import com.spendember.app.ledger.Direction
 import com.spendember.app.ledger.Entry
 import com.spendember.app.ledger.LedgerSnapshot
 import com.spendember.app.ledger.likelyCategories
+import com.spendember.app.lock.appLock
 import kotlinx.coroutines.flow.first
 
 private val ENTRY = ActionParameters.Key<Long>("entry")
@@ -42,7 +43,7 @@ class NeedsReviewWidget : LedgerWidget<ReviewModel>() {
     override val title = "Needs"
     override val slanted = "review"
 
-    override fun read(data: LedgerSnapshot, balances: Balances): ReviewModel {
+    override fun read(data: LedgerSnapshot, balances: Balances, lockOn: Boolean): ReviewModel {
         val newest = newestUnclear(balances)
         return ReviewModel(
             count = balances.unclear.size,
@@ -128,6 +129,11 @@ class CategoriseAction : ActionCallback {
         quietly {
             val entryId = parameters[ENTRY] ?: return@quietly
             val category = parameters[CATEGORY] ?: return@quietly
+            // A widget drawn before the app lock was turned on: sort nothing, only redraw it as locked.
+            if (context.appLock.isOn) {
+                NeedsReviewWidget().update(context, glanceId)
+                return@quietly
+            }
             val graph = context.graph
             graph.ensureReady()
             val data = graph.store.snapshot.first()

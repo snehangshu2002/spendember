@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.spendember.app.backup.BackupController
 import com.spendember.app.backup.SaveState
+import com.spendember.app.lock.rememberAppLock
 import com.spendember.app.ui.AmountLine
 import com.spendember.app.ui.ButtonKind
 import com.spendember.app.ui.ErrorText
@@ -58,8 +59,10 @@ fun BackupScreen(
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
         if (it != null) controller.save(it)
     }
+    val lock = rememberAppLock()
     fun choosePlace() {
         controller.clearSaved()
+        lock.startTrip()
         picker.launch("spendember-${LocalDate.now()}.mtbak")
     }
     LaunchedEffect(Unit) { controller.checkSetUp() }
@@ -207,8 +210,10 @@ private fun SetUp(
 @Composable
 private fun KeepOffScreenshots() {
     val window = LocalActivity.current?.window
-    DisposableEffect(window) {
+    val lock = rememberAppLock()
+    DisposableEffect(window, lock.isOn) {
         window?.addFlags(FLAG_SECURE)
-        onDispose { window?.clearFlags(FLAG_SECURE) }
+        // With the app lock on, the whole app stays hidden.
+        onDispose { if (!lock.isOn) window?.clearFlags(FLAG_SECURE) }
     }
 }
