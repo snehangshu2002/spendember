@@ -62,13 +62,14 @@ Spendember is in active development.
 - **Budgets and reminders.** Monthly limits by category, repeating payments, and a notice when a due is late.
 - **Ask your ledger.** "How much did I spend on food this month?" is answered by the app from your own entries.
 - **Mixed Bengali and English.** "Biryani 900, Amit er kache 300 pabo" becomes a shared bill with a due.
+- **Remembers your account.** A new entry starts with the account you used last.
 - **Nothing is saved without a tap.** Everything from voice is shown as a card first.
 
 ## Screens
 
 | Entries | People | Accounts | Settings |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/images/entries.png" width="200" alt="Entries with search and filters"> | <img src="docs/images/people.png" width="200" alt="People: what to receive and what to pay"> | <img src="docs/images/accounts.png" width="200" alt="Accounts: cash, bank and wallet"> | <img src="docs/images/settings.png" width="200" alt="Settings: who hears you, who understands you, and models"> |
+| <img src="docs/images/entries.png" width="200" alt="Entries with search and filters"> | <img src="docs/images/people.png" width="200" alt="People: what to receive and what to pay"> | <img src="docs/images/accounts.png" width="200" alt="Accounts: cash, bank and wallet"> | <img src="docs/images/settings.png" width="200" alt="Settings: app updates, voice entry and online providers"> |
 
 ### Ask a question
 
@@ -88,7 +89,6 @@ There are also **Today**, **Needs review** and **Say it or ask** widgets. The ba
 
 - **All saved data stays on the phone.** The database is encrypted with SQLCipher, and its key is protected by the Android Keystore.
 - **Online providers are off by default.** They work only with your own key, and the app says what will be sent before you enter it.
-- **Models are downloaded only when you ask.** They come from Hugging Face, and nothing about you is sent.
 - **App updates come from GitHub**, only when you tap **Check for updates** or turn on **Check for updates every day**. Nothing about you is sent. Your browser downloads the file, so the app has no permission to install apps.
 - **Your list of entries, people and balances is never sent** to anyone.
 - **The app never goes online by itself**, unless you turned on the daily check for updates. If the phone cannot hear you, it says so instead of switching to an online service.
@@ -97,18 +97,18 @@ There are also **Today**, **Needs review** and **Say it or ask** widgets. The ba
 
 ## Voice and AI
 
-Open **Settings** from the button at the top of the app. Two choices are made separately:
+Voice works without any setup: Android's own recogniser hears you on the phone, and fixed rules read the sentence. This is free and sends nothing.
+
+Many phones do not know Bengali offline. Then type the sentence, or tap the microphone on your keyboard. That is also free, but the maker of the keyboard may get your voice.
+
+An online provider is an extra, with your own key. Once a key is saved, **Settings** offers two separate choices:
 
 | Choice | Options | Default |
 |---|---|---|
-| **Who hears you** | A phone model that hears, Android, Sarvam, OpenAI or Groq | Automatic: always on the phone |
-| **Who understands you** | Fixed rules, a phone model, or a model at a provider | The phone model once downloaded, otherwise the rules |
+| **Who hears you** | Android, Sarvam, OpenAI or Groq | Android, on the phone |
+| **Who understands you** | Fixed rules, or a model at a provider | Fixed rules |
 
-They can be mixed, for example Sarvam for hearing Bengali and a phone model for understanding.
-
-### Models on the phone
-
-The app checks the phone's memory and storage, and lists the models that fit, from 1 GB to 3.5 GB. They are free, work without internet once downloaded, and send nothing. The app was built and tested with **Gemma 4 E2B** (2.5 GB). If you already have the file, use **I already have the file**; any file that is not on the list is refused.
+They can be mixed, for example Sarvam for hearing Bengali and Claude for understanding. Versions up to 0.3.2 could also run a language model on the phone. That code is kept in the `local-llm` branch.
 
 ### Online providers
 
@@ -136,7 +136,7 @@ tools\gw.cmd installDebug
 `tools\gw.cmd` runs Gradle on Windows with the Java that comes with Android Studio. On other systems, use `./gradlew` with Java 21.
 
 > [!CAUTION]
-> Do not run `connectedDebugAndroidTest` on a phone with real data. Gradle uninstalls the app afterwards, and its data and models go with it. Use an emulator.
+> Do not run `connectedDebugAndroidTest` on a phone with real data. Gradle uninstalls the app afterwards, and its data goes with it. Use an emulator.
 
 Checks for a new phone are described in [app/src/debug/README.md](app/src/debug/README.md).
 
@@ -148,7 +148,6 @@ Checks for a new phone are described in [app/src/debug/README.md](app/src/debug/
 | Room and SQLCipher | The encrypted ledger |
 | Jetpack Glance | Home screen widgets |
 | WorkManager | Reminders |
-| LiteRT-LM | Language models on the phone |
 
 ## Project structure
 
@@ -160,7 +159,7 @@ app/src/main/java/com/spendember/app/
   reminder/   Notices for late dues and repeating entries
   ui/         Compose screens
   update/     Newer versions from GitHub releases
-  voice/      Speech, rules, models and providers
+  voice/      Speech, rules and providers
   widget/     Home screen widgets and quick entry
 docs/         Plan, images and font licences
 tools/        Build and signing helpers

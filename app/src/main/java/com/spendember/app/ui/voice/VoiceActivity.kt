@@ -10,7 +10,6 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,9 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,7 +55,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import kotlinx.coroutines.delay
 import com.spendember.app.MainActivity
 import com.spendember.app.core.Money
 import com.spendember.app.ui.AmountField
@@ -95,7 +91,6 @@ import com.spendember.app.ui.theme.PillShape
 import com.spendember.app.ui.theme.SpendemberTheme
 import com.spendember.app.ui.theme.Tone
 import com.spendember.app.voice.Hearing
-import com.spendember.app.voice.SmartState
 import com.spendember.app.voice.SpeechState
 import com.spendember.app.voice.Spoken
 import com.spendember.app.voice.SpokenLanguage
@@ -173,12 +168,7 @@ class VoiceActivity : ComponentActivity() {
 private fun VoiceBox(model: VoiceViewModel, onClose: () -> Unit, onOpenApp: () -> Unit, onSettings: () -> Unit, onEntry: (Long) -> Unit) {
     LaunchedEffect(model.done, model.filled) { if (model.done || model.filled != null) onClose() }
     // Never listens while the box is not on the screen.
-    val activity = LocalActivity.current
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { model.wake() }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        model.speech.release()
-        if (activity?.isChangingConfigurations != true) model.rest()
-    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { model.speech.release() }
     val view = model.view
     val form = model.form
     val answer = model.answer
@@ -319,25 +309,9 @@ private fun Listening(model: VoiceViewModel, listenAtOnce: Boolean, onSettings: 
     PillButton("Settings for voice and AI", onSettings, Modifier.fillMaxWidth())
 }
 
-/** Where the recording and the sentence go, and whether the model on this phone is ready. */
+/** Where the recording and the sentence go, if they leave the phone. */
 @Composable
 private fun HelperStatus(model: VoiceViewModel) {
-    val state = model.smartState
-    var seconds by remember(state) { mutableIntStateOf(0) }
-    LaunchedEffect(state) {
-        while (state == SmartState.LOADING) {
-            delay(1_000)
-            seconds++
-        }
-    }
-    val name = model.phoneModel
-    when (state) {
-        SmartState.OFF -> Unit
-        SmartState.LOADING -> Hint("$name is loading into memory: $seconds s. You can already start.")
-        SmartState.ON_GPU -> Hint("$name is ready and runs on this phone's GPU.")
-        SmartState.ON_PROCESSOR -> Hint("$name is ready and runs on this phone's processor.")
-        SmartState.FAILED -> Warning("$name could not start. Close other apps and open this again, or choose a smaller model in Settings.")
-    }
     val hears = (model.hearing as? Hearing.Online)?.provider?.label
     val understands = (model.understanding as? Understanding.Online)?.provider?.label
     when {
@@ -513,7 +487,6 @@ private fun Confirm(model: VoiceViewModel, form: AddForm, view: LedgerView, onAd
 private fun Questions(model: VoiceViewModel, form: AddForm, view: LedgerView, onAddAccount: () -> Unit) {
     val asked = model.asked
     if (Question.AMOUNT in asked) {
-        if (model.unclearAmount) Hint("The amount was not clear. Enter it.")
         if (model.severalAmounts) Hint("More than one amount was heard. Enter the right one.")
         AmountField(form.amount, { text -> model.update { it.copy(amount = text) } }, "How much")
     }

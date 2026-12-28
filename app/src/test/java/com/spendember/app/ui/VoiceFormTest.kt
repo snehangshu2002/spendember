@@ -20,6 +20,7 @@ import com.spendember.app.ui.voice.newPeople
 import com.spendember.app.ui.voice.questionsFor
 import com.spendember.app.ui.voice.summaryOf
 import com.spendember.app.ui.voice.voiceForm
+import com.spendember.app.ui.voice.withLastAccount
 import com.spendember.app.voice.VoiceParser
 import java.time.Instant
 import java.time.LocalDate
@@ -60,6 +61,21 @@ class VoiceFormTest {
     }
 
     private fun problem(form: AddForm) = (buildRequest(form, view()) as FormRequest.Invalid).message
+
+    @Test
+    fun theLastAccountIsFilledInButStillAsked() = runTest {
+        accounts()
+        assertNull("Nothing was saved yet", say("cha 20 taka").withLastAccount(view()).accountId)
+
+        save(say("cha 20 taka").copy(accountId = bank))
+        val said = say("Rahul ke 300 taka dilam")
+        assertEquals(setOf(Question.ACCOUNT), questionsFor(said, view()))
+        assertEquals(bank, said.withLastAccount(view()).accountId)
+        assertEquals(bank, initialForm(view(), 0, 0, "in").accountId)
+        // An account that was said stays, and a move is never guessed.
+        assertEquals(cash, say("cash e cha 20 taka").withLastAccount(view()).accountId)
+        assertNull(said.copy(kind = EntryKind.TRANSFER).withLastAccount(view()).accountId)
+    }
 
     @Test
     fun anAccountThatWasNotSaidIsAsked() = runTest {

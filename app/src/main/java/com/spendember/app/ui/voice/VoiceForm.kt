@@ -4,6 +4,7 @@ import com.spendember.app.core.Money
 import com.spendember.app.core.total
 import com.spendember.app.ledger.DueDirection
 import com.spendember.app.ledger.Source
+import com.spendember.app.ledger.lastUsedAccount
 import com.spendember.app.ui.EntryKind
 import com.spendember.app.ui.LedgerView
 import com.spendember.app.ui.add.AddForm
@@ -82,6 +83,14 @@ fun voiceForm(spoken: Spoken, view: LedgerView, key: String, now: Instant): AddF
         SpokenKind.I_PAID_BACK -> if (isDue(DueDirection.TO_PAY)) iRepay else base
     }
 }
+
+/**
+ * Starts with the account used last when the sentence named none, so that usually nothing has to be chosen. The card
+ * still shows the accounts. A move between two accounts is never guessed.
+ */
+fun AddForm.withLastAccount(view: LedgerView): AddForm =
+    if (accountId != null || paidByOther || kind == EntryKind.TRANSFER) this
+    else copy(accountId = lastUsedAccount(view.data)?.id)
 
 fun questionsFor(form: AddForm, view: LedgerView): Set<Question> = buildSet {
     if (Money.parse(form.amount)?.isPositive != true) add(Question.AMOUNT)

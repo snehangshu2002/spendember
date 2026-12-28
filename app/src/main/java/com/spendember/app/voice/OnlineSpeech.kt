@@ -10,7 +10,7 @@ import kotlinx.coroutines.withContext
 
 /** Sends each recording to the provider the user chose to be heard by. Without its key nothing is recorded. */
 fun onlineSpeech(scope: CoroutineScope, smart: SmartReader): SpeechInput =
-    RecordedSpeech(scope, before = { smart.listenerKey() }) { wav, language, _ -> smart.hearOnline(wav, language) }
+    RecordedSpeech(scope, before = { smart.listenerKey() }) { wav, language -> smart.hearOnline(wav, language) }
 
 /** Closing the box also breaks off a recording that is on its way. */
 internal suspend fun SarvamClient.hear(wav: ByteArray, language: SpokenLanguage, key: String): String = coroutineScope {

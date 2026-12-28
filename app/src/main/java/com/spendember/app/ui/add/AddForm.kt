@@ -9,6 +9,7 @@ import com.spendember.app.ledger.CandidateSplit
 import com.spendember.app.ledger.Direction
 import com.spendember.app.ledger.DueDirection
 import com.spendember.app.ledger.LedgerError
+import com.spendember.app.ledger.lastUsedAccount
 import com.spendember.app.ledger.PersonRef
 import com.spendember.app.ledger.Source
 import com.spendember.app.ledger.Split
@@ -90,7 +91,7 @@ fun restOf(form: AddForm, view: LedgerView): Money {
 
 fun initialForm(view: LedgerView, entryId: Long, personId: Long, way: String): AddForm {
     val accounts = view.accounts.map { it.account }
-    val first = (accounts.firstOrNull { it.kind == AccountKind.CASH } ?: accounts.firstOrNull())?.id
+    val first = (lastUsedAccount(view.data) ?: accounts.firstOrNull { it.kind == AccountKind.CASH } ?: accounts.firstOrNull())?.id
     val blank = AddForm(
         idempotencyKey = UUID.randomUUID().toString(),
         occurredAt = Instant.now().toEpochMilli(),

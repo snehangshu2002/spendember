@@ -227,16 +227,6 @@ private val LETTERS: Map<Char, String> = mapOf(
 private const val HASANT = '\u09cd'
 private const val NUKTA = '\u09bc'
 
-/** The model sometimes writes Bengali in Hindi letters. The two alphabets have the same order. */
-internal fun inBengaliLetters(text: String): String = text.map { char ->
-    when (char) {
-        'व' -> 'ব'
-        '।' -> char
-        in '\u0901'..'\u096f' -> (char + 0x80).takeIf { it.isDefined() } ?: char
-        else -> char
-    }
-}.joinToString("")
-
 internal fun isBengali(text: String) = text.any { it in '\u0980'..'\u09ff' }
 
 /** "রাহুল" as "rahul". Text already in English letters is returned as it is. */

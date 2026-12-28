@@ -23,13 +23,14 @@ Spendember is a private money tracker for Android: one user, one phone, all data
 
 | Topic | Decision | Reason |
 |---|---|---|
-| App type | Native Kotlin with Jetpack Compose | Widgets, speech and the on-device model are all native Android features. Flutter is installed on the laptop, but it would need native code for each of these. |
+| App type | Native Kotlin with Jetpack Compose | Widgets and speech are native Android features. Flutter is installed on the laptop, but it would need native code for each of these. |
 | Widgets | Jetpack Glance (1.2.0 was the latest stable release found) | Written in a Compose style |
 | Database | Room (SQLite), encrypted with SQLCipher, key protected by Android Keystore | Reliable local queries and tested migrations |
 | Background work | WorkManager | Reminders, including for backups |
 | Statement reading | Fixed rules | Predictable. A model could invent an amount. |
-| Voice parsing | Fixed rules, with Gemma 4 E2B on the phone as an optional helper | The rules read every amount, so nothing is invented. The model hears Bengali offline and says what each event was. See 5.4 for the rest |
-| Internet | **Off by default. Only for an online provider the user chose, downloading a model, or asking GitHub for the newest version** | The phone may not recognise Bengali offline, and small phones cannot run a model. The network security config lists every address, and the build fails if that changes |
+| Voice parsing | Fixed rules, with a model at an online provider as an optional helper | The rules read every amount, so nothing is invented. See 5.4 for what the model may do |
+| Model on the phone | Removed after 0.3.2, kept in the `local-llm` branch | A download of 2.5 GB that still misheard Bengali was slower than typing, and its engine made up 23 MB of the 61 MB app |
+| Internet | **Off by default. Only for an online provider the user chose, or asking GitHub for the newest version** | The phone may not recognise Bengali offline, and some want help with unusual sentences. The network security config lists every address, and the build fails if that changes |
 | Money values | Whole paise in a `Long`, never `Double` | No rounding errors |
 | Installation | The APK from GitHub releases, or `adb` from the laptop | No store account is needed |
 
@@ -144,7 +145,7 @@ The statement is the authority for bank amounts and dates. Categories, splits an
 ### 5.3 Voice
 
 1. Tap the microphone in the app or on a widget.
-2. Android's **on-device** recogniser turns speech into text. With **smart reading**, Gemma does it on the phone. If the user chose an online provider to hear them, it does it instead.
+2. Android's **on-device** recogniser turns speech into text. If the user chose an online provider to hear them, it does it instead.
 3. Rules look for amount, person, direction and purpose. They understand "3000", "3 হাজার", "teen hajar", "dilam", "pelam", "gave" and "got".
 4. If the rules fail, the app asks for the missing part or offers typing.
 5. Safety checks: the amount must exist in the original words, a new person must be confirmed, and missing information stays blank.
@@ -156,7 +157,7 @@ The statement is the authority for bank amounts and dates. Categories, splits an
 | "Biriyani 900, Amit er kache 300 pabo" | ₹600 food expense, ₹300 to receive from Amit |
 | "Cash e cha 20 taka" | ₹20 food expense from cash |
 
-**The account is never guessed.** It is filled in only when the sentence names it; otherwise the card asks.
+**The account used last is filled in** when the sentence names none, and the card still shows the accounts, so a wrong one takes one tap to change. The first entry ever is asked. A move between two accounts is never guessed. The form for typing and the Custom box start with the same account.
 
 **Money between two people clears what is due first.** If Amit owes ₹300 and gives ₹500, ₹300 clears the due and the card asks whether the other ₹200 was borrowed or received. Typed entries follow the same rule. If nothing is due, money received from a person is asked about, and money given to a person is a loan.
 
@@ -164,36 +165,20 @@ The words the rules know are in `voice/Words.kt`, and the test sentences are in 
 
 Once statements can be imported: if a spoken entry matches a bank payment already in the ledger, the app offers to **add details to that payment** instead of creating a second one.
 
-**Offline Bengali does not work on the tablet** (Acer Iconia Tab iM10-22): Bengali is not supported there, and English and Hindi are only available as downloads. The phone is not confirmed. Fallbacks, in order: smart reading, an online provider, English offline, then typing one sentence.
+**Offline Bengali does not work on the tablet** (Acer Iconia Tab iM10-22): Bengali is not supported there, and English and Hindi are only available as downloads. The phone is not confirmed. Fallbacks: typing one sentence, the microphone of the keyboard, an online provider, or English offline.
 
 **Who hears and who understands** are two choices on the Settings page (`ui/settings/`, rules in `voice/Hearing.kt`):
 
 | | Choices | Default |
 |---|---|---|
-| **Hears** | Automatic, the phone model if it hears, Android, Sarvam, OpenAI, Groq | Automatic: the phone model if it hears, otherwise Android. It never goes online |
-| **Understands** | Only the rules, a phone model, or a model at any provider | The phone model once it is downloaded, otherwise the rules |
+| **Hears** | Android, Sarvam, OpenAI, Groq | Android. It never goes online |
+| **Understands** | Only the rules, or a model at any provider | The rules |
 
-- They can be mixed, such as Sarvam for hearing Bengali and Qwen or Claude for understanding. A phone model can hear while a provider understands.
-- If the phone model is missing or cannot start, Android hears instead, never a provider.
+- They can be mixed, such as Sarvam for hearing Bengali and Claude for understanding. They show only once a key is saved, because before that there is nothing to choose.
 - The voice box holds only what is needed while speaking. It says where recordings and sentences go, and has one button that opens Settings.
 - Before this was a choice, "online voice" meant Sarvam. An old setup with it on becomes "Sarvam hears", with the key that is already saved. A provider that heard goes on hearing.
-
-**Choosing a model.** The app reads the phone's memory, free storage and chip, and lists the models from small to large (`voice/PhoneModels.kt`): Qwen 3.5 0.8B, 2B and 4B, Gemma 4 E2B and E4B. It suggests Gemma 4 E2B, the one it was tested with, or else the largest that fits.
-
-- Android's download service fetches the file from Hugging Face, by Wi-Fi unless mobile data is allowed. It goes on when the app is closed, and one follower for the whole app checks and uses the finished file, whichever screen is open. The file is used only if its SHA-256 is right.
-- Only the Gemma models take a recording. The Qwen models read words, so Android or a provider must hear.
 - **Providers** work on any phone with the user's own key, one key for both uses: Sarvam, OpenAI, Gemini, Claude, Groq or OpenRouter. The app asks which models it has now, and uses one to understand only after it answered a test question. Sarvam, OpenAI and Groq also hear.
 - A provider gets the sentences the rules are not sure about, spending without a category, and the facts of the summary. It gets recordings only if it was chosen to hear. Never the ledger. Settings says so before the key is entered. The app never switches to an online one by itself.
-
-**Smart reading** uses the chosen model on the phone through LiteRT-LM. What follows was measured with Gemma 4 E2B:
-
-- Each recording is heard twice, with numbers as words and as digits. If the amounts differ, the card asks. Both can still be wrong in the same way, so the card must be checked.
-- The rules find every amount, and each amount becomes one event. The model only says what each event was. It cannot add or leave out an amount, and a name that was not said is dropped.
-- If the model and the rules disagree about which way the money went, the card asks.
-- The model loads when the voice box opens, and stays ready for 5 minutes after it closes unless the phone needs the memory. The box says whether it is loading, and whether it runs on the GPU or the processor. If the app stops twice in a row while it starts, it is turned off.
-- To save time, hearing starts in the first short pause and is thrown away if the speaker goes on. The model is asked what happened only when the rules are not sure.
-- On a POCO F7 the first start took 14 seconds and later ones about 5. The words show after 0.5 to 1 second, and the card is ready after 1 to 2 seconds.
-- Multi-token prediction is off: it saved about a tenth of the time, but misspelled Bengali.
 
 **Hearing by a provider** is optional and off by default:
 
@@ -205,7 +190,7 @@ Once statements can be imported: if a spoken entry matches a bank payment alread
 
 ### 5.4 Where a language model may help
 
-Statements are read by fixed rules. The model chosen under "Who understands you", on the phone or at a provider, may do four things:
+Statements are read by fixed rules. The model chosen under "Who understands you", at a provider, may do four things:
 
 - **Sort a sentence:** something to add, a question, or a change. It is asked only when the rules in `voice/Commands.kt` are not sure, and answers with a kind and words from the sentence. A word or amount that was not said is dropped.
 - **Find a category** for spending that neither the rules nor older entries know. It must be one from the list, and the card shows it.
@@ -256,11 +241,11 @@ The look is warm paper by day and near black by night, with orange for main acti
 5. **People:** balance and history for each person
 6. **Reports:** calendar month or salary cycle; food, online shopping and other categories; unclear money always listed separately
 7. **Import:** file, preview, reconciliation result
-8. **Settings:** opened by a button on the top bar and from the voice box. Now: who hears, who understands, phone models, and providers with their keys. Later: payee rules, lock, backup
+8. **Settings:** opened by a button on the top bar and from the voice box. Now: app updates, who hears, who understands, and providers with their keys. Later: payee rules, lock, backup
 
 ## 8. Privacy and safety
 
-- No analytics, crash uploader or ads. The `INTERNET` permission is for the online providers, model downloads and asking GitHub for the newest version. The browser downloads updates, so the app cannot install apps. The network security config lists the only addresses that are trusted, and an automated check fails the build if that changes.
+- No analytics, crash uploader or ads. The `INTERNET` permission is for the online providers and asking GitHub for the newest version. The browser downloads updates, so the app cannot install apps. The network security config lists the only addresses that are trusted, and an automated check fails the build if that changes.
 - Encrypted database, plus fingerprint or PIN lock.
 - `allowBackup=false`, so Android does not copy the data to the cloud automatically.
 - Offline speech recognition is done by a separate system service, and only the on-device recogniser is used. If it is unavailable, never switch silently to a provider (see 5.3). Never log a key, recordings, spoken words or what the model writes.
@@ -288,7 +273,7 @@ Phases 1 to 3 are the useful first version. **Do not rely on the app with real d
 
 - **Ledger:** splits, partial repayments, transfers, edits, undo and month boundaries
 - **Duplicates:** typed then statement, statement then typed, same file twice, two equal payments on one day
-- **Voice:** fixed sentence list with expected amount, person and type; real answers and hearings from Gemma, mistakes included (`EventsTest`); who hears for each choice and what an old setup becomes (`HearingTest`, `SmartReaderTest`); a download finished once (`ModelDownloadsTest`); what is sent to each provider and each failure message, using a pretend connection
+- **Voice:** fixed sentence list with expected amount, person and type; real answers from a model, mistakes included (`EventsTest`); who hears for each choice and what an old setup becomes (`HearingTest`, `SmartReaderTest`); old phone models deleted (`OldModelsTest`); what is sent to each provider and each failure message, using a pretend connection
 - **Phone:** restart, app stopped, battery saver, no network, full storage
 - **Real check:** import one real monthly statement from the ignored `private/` folder. Row count, total debits, total credits and closing balance must match the bank's own summary exactly.
 

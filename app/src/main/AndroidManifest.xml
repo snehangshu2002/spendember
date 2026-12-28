@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- For the online providers, which are off until the user chooses one, and for model downloads and looking for updates.
+    <!-- For the online providers, which are off until the user chooses one, and for looking for updates.
          xml/network_security_config lists every address, and the build fails if that changes. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Speech becomes text by Android's on-device recogniser, a model on the phone, or a provider the user chose. -->
+    <!-- Speech becomes text by Android's on-device recogniser or by a provider the user chose. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Late dues and repeating entries. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -27,10 +27,6 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.Spendember">
-
-        <!-- Lets the language model use the graphics chip, where there is one. -->
-        <uses-native-library android:name="libvndksupport.so" android:required="false" />
-        <uses-native-library android:name="libOpenCL.so" android:required="false" />
 
         <activity
             android:name=".MainActivity"

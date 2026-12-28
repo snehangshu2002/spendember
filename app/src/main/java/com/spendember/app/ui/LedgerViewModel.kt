@@ -157,7 +157,7 @@ class LedgerViewModel(
         viewModelScope.launch {
             try {
                 if (store.snapshot.first().summaries.writtenFor == summary.id) return@launch
-                val text = checkedSummary(reader.askOnce(SUMMARY_INSTRUCTIONS, summary.facts.joinToString("\n")), summary.facts)
+                val text = checkedSummary(reader.ask(SUMMARY_INSTRUCTIONS, summary.facts.joinToString("\n")), summary.facts)
                 if (text != null) withContext(Dispatchers.IO) { writer.saveSummary(summary.id, text) }
             } catch (e: CancellationException) {
                 throw e

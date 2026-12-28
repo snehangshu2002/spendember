@@ -72,3 +72,10 @@ class Balances(private val data: LedgerSnapshot) {
         }
     }
 }
+
+/** The account of the entry saved last, whenever that entry happened. Null when it was archived or nothing was saved. */
+fun lastUsedAccount(data: LedgerSnapshot): Account? {
+    val last = data.entries.filter { it.accountId != null && it.deletedAt == null && it.transferGroupId == null }
+        .maxWithOrNull(compareBy({ it.createdAt }, { it.id }))
+    return data.accounts.firstOrNull { it.id == last?.accountId && it.archivedAt == null }
+}

@@ -14,13 +14,10 @@ import java.nio.ByteOrder
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 
 /** Why speech could not become words, said for the user. */
@@ -32,20 +29,15 @@ class SpeechException(message: String) : Exception(message)
  */
 class RecordedSpeech(
     private val scope: CoroutineScope,
-    /**
-     * Starts [toWords] in the first short pause, and throws that away if the speaker goes on. Only
-     * for work on the phone: a recording that is sent must be sent once.
-     */
-    private val early: Boolean = false,
     /** Throws a [SpeechException] when there is no point in recording. */
     private val before: suspend () -> Unit = {},
-    /** Takes a WAV file, and may show words before it is done. Throws a [SpeechException] when it fails. */
-    private val toWords: suspend (wav: ByteArray, language: SpokenLanguage, show: (String) -> Unit) -> String,
+    /** Takes a WAV file. Throws a [SpeechException] when it fails. */
+    private val toWords: suspend (wav: ByteArray, language: SpokenLanguage) -> String,
 ) : SpeechInput {
     override var state by mutableStateOf<SpeechState>(SpeechState.Idle)
         private set
-    override var partial by mutableStateOf("")
-        private set
+    /** The words come all at once, when the recording is over. */
+    override val partial = ""
     override var level by mutableFloatStateOf(0f)
         private set
 
@@ -63,27 +55,24 @@ class RecordedSpeech(
         job = scope.launch {
             try {
                 before()
-                supervisorScope {
-                    val ahead = Ahead(this, language)
-                    val sound = withContext(Dispatchers.IO) {
-                        try {
-                            record(ahead)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            throw SpeechException(NO_MICROPHONE)
-                        }
+                val sound = withContext(Dispatchers.IO) {
+                    try {
+                        record()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        throw SpeechException(NO_MICROPHONE)
                     }
-                    level = 0f
-                    if (sound == null) {
-                        state = SpeechState.Failed(NOT_HEARD)
-                        return@supervisorScope
-                    }
-                    state = SpeechState.Working
-                    val text = ahead.words() ?: toWords(wavOf(sound), language) { partial = it }
-                    state = if (text.isEmpty()) SpeechState.Failed(NOT_HEARD) else SpeechState.Idle
-                    if (text.isNotEmpty()) onHeard(text)
                 }
+                level = 0f
+                if (sound == null) {
+                    state = SpeechState.Failed(NOT_HEARD)
+                    return@launch
+                }
+                state = SpeechState.Working
+                val text = toWords(wavOf(sound), language)
+                state = if (text.isEmpty()) SpeechState.Failed(NOT_HEARD) else SpeechState.Idle
+                if (text.isNotEmpty()) onHeard(text)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: SpeechException) {
@@ -94,25 +83,6 @@ class RecordedSpeech(
         }
     }
 
-    /** Work on the recording so far, started before the recording ends. */
-    private inner class Ahead(private val scope: CoroutineScope, private val language: SpokenLanguage) {
-        private var work: Deferred<String>? = null
-
-        fun update(quietFor: Int, sound: () -> ByteArray) {
-            val current = work
-            if (current == null && early && quietFor >= EndOfSpeech.SHORT_PAUSE) {
-                val wav = wavOf(sound())
-                work = scope.async { toWords(wav, language) { partial = it } }
-            } else if (current != null && quietFor == 0) {
-                current.cancel()
-                work = null
-                partial = ""
-            }
-        }
-
-        suspend fun words(): String? = work?.await()
-    }
-
     override fun finish() {
         finishing = true
     }
@@ -121,13 +91,12 @@ class RecordedSpeech(
         job?.cancel()
         job = null
         level = 0f
-        partial = ""
         state = SpeechState.Idle
     }
 
     /** Null when nobody spoke, so that silence is never sent. The caller checked the permission. */
     @SuppressLint("MissingPermission")
-    private suspend fun record(ahead: Ahead): ByteArray? {
+    private suspend fun record(): ByteArray? {
         val smallest = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val recorder = AudioRecord(
             MediaRecorder.AudioSource.VOICE_RECOGNITION,
@@ -153,7 +122,6 @@ class RecordedSpeech(
                 val loud = loudness(samples, count)
                 level = (loud / 6_000f).coerceIn(0f, 1f)
                 val over = end.add(loud, count * 1000 / SAMPLE_RATE)
-                ahead.update(end.quietFor, sound::toByteArray)
                 // A tap means there was something to hear, even if it was quiet.
                 if (finishing) return sound.toByteArray()
                 if (over) return if (end.heard) sound.toByteArray() else null

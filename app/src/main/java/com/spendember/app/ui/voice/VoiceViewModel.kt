@@ -18,32 +18,25 @@ import com.spendember.app.ui.add.AddForm
 import com.spendember.app.ui.add.FormRequest
 import com.spendember.app.ui.add.buildRequest
 import com.spendember.app.ui.buildLedgerView
-import com.spendember.app.voice.Agreed
 import com.spendember.app.voice.Ask
 import com.spendember.app.voice.Change
 import com.spendember.app.voice.Command
 import com.spendember.app.voice.CommandReader
 import com.spendember.app.voice.Hearing
 import com.spendember.app.voice.NotKnown
-import com.spendember.app.voice.PHONE_MODELS
 import com.spendember.app.voice.ROUTE_INSTRUCTIONS
 import com.spendember.app.voice.RemoveEntry
 import com.spendember.app.voice.OnDeviceSpeech
-import com.spendember.app.voice.RecordedSpeech
-import com.spendember.app.voice.SmartState
-import com.spendember.app.voice.SpeechException
 import com.spendember.app.voice.SpeechInput
 import com.spendember.app.voice.SpokenLanguage
 import com.spendember.app.voice.Spoken
 import com.spendember.app.voice.Understanding
 import com.spendember.app.voice.VoiceParser
-import com.spendember.app.voice.agreed
 import com.spendember.app.voice.events
 import com.spendember.app.voice.isClear
 import com.spendember.app.voice.isPlainSpending
 import com.spendember.app.voice.onlineSpeech
 import com.spendember.app.voice.routeQuestion
-import com.spendember.app.voice.without
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -60,7 +53,6 @@ import kotlinx.coroutines.withContext
 private const val FORM = "form"
 private const val WORDS = "words"
 private const val SEVERAL = "several"
-private const val UNCLEAR = "unclear"
 private const val ASKED = "asked"
 private const val EVENTS = "events"
 private const val POSITION = "position"
@@ -79,28 +71,13 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
     /** True when the box was opened to type. Then it does not start listening by itself. */
     val typing: Boolean = saved.get<Boolean>(VoiceActivity.EXTRA_TYPING) == true
 
-    /** A question or an order, or else what the model said about the events in the sentence. */
+    /** A question or an order, or else what the provider said about the events in the sentence. */
     private class Decision(val command: Command?, val answer: String?)
-
-    /** The last recording Gemma heard, and what it made of it. */
-    private class Heard(val agreed: Agreed, val decision: Decision)
-    private var heard: Heard? = null
-    private val byModel = RecordedSpeech(viewModelScope, early = true) { wav, language, show ->
-        val (words, digits) = smart.hear(wav, language, show)
-            ?: throw SpeechException("That could not be heard. Try again, or type the sentence.")
-        val parser = view?.let { parserFor(it) }
-        val both = parser?.agreed(words, digits) ?: Agreed(words, emptySet())
-        heard = view?.let { Heard(both, decide(both.text, it)) }
-        both.text
-    }
 
     /** Follows the choice in Settings, but a recording that runs is never left to itself. */
     val speech: SpeechInput
-        get() = listOf(online, byModel, onDevice).firstOrNull { it.isBusy } ?: when (smart.hearing) {
-            is Hearing.Online -> online
-            Hearing.PhoneModel -> if (smartState != SmartState.FAILED) byModel else onDevice
-            else -> onDevice
-        }
+        get() = listOf(online, onDevice).firstOrNull { it.isBusy }
+            ?: if (smart.hearing is Hearing.Online) online else onDevice
 
     var view by mutableStateOf<LedgerView?>(null)
         private set
@@ -120,9 +97,6 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
     var words by mutableStateOf(saved.get<String>(WORDS).orEmpty())
         private set
     var severalAmounts by mutableStateOf(saved.get<Boolean>(SEVERAL) == true)
-        private set
-
-    var unclearAmount by mutableStateOf(saved.get<Boolean>(UNCLEAR) == true)
         private set
 
     /** Everything asked so far. An answered question stays, so its field does not vanish while typing. */
@@ -159,12 +133,10 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
     /** True while the sentence is being read. */
     var isReading by mutableStateOf(false)
         private set
-    val smartState: SmartState get() = smart.state
 
     // Chosen in Settings. Compose state, so a change shows here at once.
     val hearing: Hearing get() = smart.hearing
     val understanding: Understanding get() = smart.understanding
-    val phoneModel: String get() = smart.model.name
 
     /** Why the provider did not understand the last sentence. */
     val problem: String? get() = smart.problem
@@ -177,8 +149,6 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
         private set
 
     init {
-        smart.open(toHear = true)
-        smart.downloads.resume(PHONE_MODELS)
         viewModelScope.launch {
             try {
                 graph.ensureReady()
@@ -207,22 +177,15 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
         prefs.edit { putString(LANGUAGE, next.name) }
     }
 
-    fun rest() = smart.rest()
-
-    fun wake() = smart.open(toHear = true)
-
     fun understand(sentence: String) {
         val current = view ?: return
         if (sentence.isBlank() || isReading) return
         val parser = parserFor(current)
         words = sentence
-        val before = heard?.takeIf { it.agreed.text == sentence }
-        val unsure = before?.agreed?.unsure.orEmpty()
-        heard = null
         isReading = true
         reading = viewModelScope.launch {
             try {
-                val decision = before?.decision ?: decide(sentence, current)
+                val decision = decide(sentence, current)
                 when (val command = decision.command) {
                     is Ask -> {
                         answer = withContext(Dispatchers.Default) { answerTo(command, current) }
@@ -231,10 +194,6 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
                     is Change -> {
                         change = command
                         proposal = withContext(Dispatchers.Default) { proposalFor(command, current) }
-                        // An amount that was not heard clearly is not used for a change either.
-                        if (unsure.isNotEmpty()) {
-                            proposal = proposal?.copy(problem = "The amount was not clear. Say it again, or type it.", run = null)
-                        }
                         return@launch
                     }
                     NotKnown -> {
@@ -243,7 +202,7 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
                     }
                     null -> Unit
                 }
-                events = withContext(Dispatchers.Default) { parser.events(sentence, decision.answer).without(unsure) }
+                events = withContext(Dispatchers.Default) { parser.events(sentence, decision.answer) }
                     .map { smart.sorted(it, current) }
                 val only = events.singleOrNull()
                 if (fills && only != null && only.isPlainSpending) {
@@ -260,8 +219,8 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
     /**
-     * What the sentence wants. The rules decide where they are sure, and the model is asked about
-     * the rest. The Quick add box only ever adds.
+     * What the sentence wants. The rules decide where they are sure, and a provider, if there is one, is
+     * asked about the rest. The Quick add box only ever adds.
      */
     private suspend fun decide(sentence: String, current: LedgerView): Decision {
         val parser = parserFor(current)
@@ -319,7 +278,7 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
         }
     }
 
-    /** The model is asked only when the rules are not sure. */
+    /** A provider is asked only when the rules are not sure. */
     private suspend fun answerFor(sentence: String, parser: VoiceParser?): String? =
         if (parser?.isClear(sentence) == true) null else smart.read(sentence)
 
@@ -338,10 +297,10 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
         severalAmounts = spoken.severalAmounts
         saved[WORDS] = words
         saved[SEVERAL] = severalAmounts
-        unclearAmount = spoken.unclearAmount
-        saved[UNCLEAR] = unclearAmount
-        asked = emptySet()
-        put(voiceForm(spoken, current, "voice:${UUID.randomUUID()}", Instant.now()), current)
+        val said = voiceForm(spoken, current, "voice:${UUID.randomUUID()}", Instant.now())
+        // Asked by what was said, so an account that is only assumed can be changed with one tap.
+        asked = questionsFor(said, current)
+        put(said.withLastAccount(current), current)
     }
 
     fun update(change: (AddForm) -> AddForm) {
@@ -430,8 +389,6 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     override fun onCleared() {
         online.release()
-        byModel.release()
         onDevice.release()
-        smart.rest()
     }
 }

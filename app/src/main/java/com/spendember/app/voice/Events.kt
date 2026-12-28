@@ -1,7 +1,5 @@
 package com.spendember.app.voice
 
-import com.spendember.app.core.Money
-
 // One recording can hold several events. The fixed rules find every amount, and each amount becomes
 // one event. A language model may help to say what each event was, but it can never add an amount, a
 // name or an event, and it can never leave one out. Plain Kotlin only.
@@ -28,25 +26,6 @@ private val WITHOUT_PERSON = setOf(SpokenKind.SPENT, SpokenKind.RECEIVED, Spoken
 
 private val STOP = Regex("""[।.?!\n]+(?=\s|$)|,""")
 private val AND = Regex("""\s(?:ar|aar|and|then|tarpor|আর|এবং|তারপর)\s""", RegexOption.IGNORE_CASE)
-
-/** One text from two hearings of a recording, and the amounts on which the two do not agree. */
-class Agreed(val text: String, val unsure: Set<Money>)
-
-fun VoiceParser.agreed(words: String, digits: String): Agreed {
-    val inWords = amountsIn(words).map { it.money }
-    val inDigits = amountsIn(digits).map { it.money }
-    // An amount that only one of them heard must not get lost.
-    val useDigits = inDigits.size > inWords.size
-    val others = (if (useDigits) inWords else inDigits).toMutableList()
-    val unsure = (if (useDigits) inDigits else inWords).filterNot { others.remove(it) }.toSet()
-    return Agreed(if (useDigits) digits else words, unsure)
-}
-
-/** Leaves out every amount that was not heard clearly, so that the card asks for it. */
-fun List<Spoken>.without(unsure: Set<Money>): List<Spoken> = map { spoken ->
-    val said = listOfNotNull(spoken.amount) + spoken.shares.map { it.amount }
-    if (said.none { it in unsure }) spoken else spoken.copy(amount = null, shares = emptyList(), unclearAmount = true)
-}
 
 /** True when the rules alone understand every event in [sentence]. */
 fun VoiceParser.isClear(sentence: String): Boolean = events(sentence).all { it.certain && it.amount != null }
@@ -120,3 +99,42 @@ private fun VoiceParser.checked(spoken: Spoken, hint: Hint?, words: String): Spo
         else -> spoken
     }
 }
+
+/** What a sentence is asked with, whichever model reads it. */
+val EVENT_INSTRUCTIONS = """
+    You split a spoken note about the speaker's money, in mixed Bengali and English, into its money events. Write one line for each event, in the order said:
+    words | kind | person
+
+    words = the part of the note about this event, copied exactly, with its amount.
+    person = only the name, without the endings ke, er, r, কে, ের, র. Write - if there is none.
+    kind = one of:
+    spent: the speaker bought or paid for something, also "khoroch", "recharge"
+    gave: the speaker gave money to a person. The person has ke or কে
+    got: a person gave money to the speaker: "amake dilo", "gave me", "kach theke pelam"
+    lent: the speaker gave a loan: "dhar dilam"
+    borrowed: the speaker took a loan: "dhar nilam"
+    returned_to_me: a person returned money: "ferot dilo"
+    i_returned: the speaker returned money to a person who has ke or কে: "ferot dilam"
+    owes_me: the speaker will get money from a person: "pabo"
+    i_owe: a person will get money from the speaker: "pabe"
+    income: salary
+    transfer: cash from an ATM or bank, or a deposit
+
+    Every amount in the note belongs to exactly one line. Never leave one out and never add amounts together. The same amount can come twice. When money will come back belongs to the same line. If there is no money event, write only: none
+
+    Note: cha 20 taka, Sumit ke 300 taka dilam porer mashe debe
+    cha 20 taka | spent | -
+    Sumit ke 300 taka dilam porer mashe debe | gave | Sumit
+    Note: বাসে 40 টাকা লাগলো আর ফল কিনলাম 150 টাকার। তনুকে 40 টাকা দিয়েছে।
+    বাসে 40 টাকা লাগলো | spent | -
+    ফল কিনলাম 150 টাকার | spent | -
+    তনুকে 40 টাকা দিয়েছে | gave | তনু
+    Note: pizza 800, মিতার কাছে 200 পাবো
+    pizza 800 | spent | -
+    মিতার কাছে 200 পাবো | owes_me | মিতা
+    Note: Sumit gave me 60. bonus পেলাম 5000
+    Sumit gave me 60 | got | Sumit
+    bonus পেলাম 5000 | income | -
+""".trimIndent()
+
+fun noteOf(sentence: String) = "Note: ${sentence.take(400)}"

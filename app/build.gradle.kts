@@ -43,7 +43,7 @@ android {
     }
 
     splits {
-        // The on-phone AI library is large, so a release has one APK for each kind of processor.
+        // A release has one APK for each kind of processor. Installed apps look for them, see Releases.kt.
         // Off by default, so that local builds still run on emulators.
         abi {
             isEnable = providers.gradleProperty("splitApks").isPresent
@@ -72,7 +72,7 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
-/** Fails the build if the app could talk to anything but the AI providers and the places models and news of updates come from. */
+/** Fails the build if the app could talk to anything but the AI providers and the place news of updates comes from. */
 abstract class CheckNetworkTask : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
@@ -92,7 +92,7 @@ abstract class CheckNetworkTask : DefaultTask() {
         val domains = Regex("<domain [^>]*>([^<]*)</domain>").findAll(config).map { it.groupValues[1].trim() }.toList()
         val allowed = listOf(
             "api.sarvam.ai", "api.openai.com", "generativelanguage.googleapis.com", "api.anthropic.com", "api.groq.com",
-            "openrouter.ai", "huggingface.co", "hf.co", "api.github.com",
+            "openrouter.ai", "api.github.com",
         )
         val problem = when {
             "android:networkSecurityConfig=\"@xml/network_security_config\"" !in manifest ->
@@ -105,7 +105,7 @@ abstract class CheckNetworkTask : DefaultTask() {
             "debug-overrides" in config -> "debug-overrides would trust other addresses."
             else -> null
         }
-        if (problem != null) throw GradleException("$problem Spendember may only talk to the AI providers, Hugging Face and GitHub.")
+        if (problem != null) throw GradleException("$problem Spendember may only talk to the AI providers and GitHub.")
         report.get().asFile.writeText("ok\n")
     }
 }
@@ -141,8 +141,6 @@ dependencies {
     implementation(libs.glance.appwidget)
     implementation(libs.work.runtime)
     implementation(libs.coroutines.android)
-    // Runs the optional language model on the phone itself.
-    implementation(libs.litertlm)
     debugImplementation(libs.compose.ui.tooling)
     // Room's migration tests need at least this version, and run with the libraries of the debug app.
     debugImplementation(libs.serialization.core)

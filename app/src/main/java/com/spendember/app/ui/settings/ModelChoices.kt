@@ -1,52 +1,29 @@
 package com.spendember.app.ui.settings
 
-import android.net.Uri
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.spendember.app.voice.Download
-import com.spendember.app.voice.Fit
 import com.spendember.app.voice.Hearing
 import com.spendember.app.voice.OnlineException
-import com.spendember.app.voice.PHONE_MODELS
-import com.spendember.app.voice.PhoneFacts
-import com.spendember.app.voice.PhoneModel
 import com.spendember.app.voice.Provider
 import com.spendember.app.voice.SmartReader
 import com.spendember.app.voice.Understanding
-import com.spendember.app.voice.fitOf
-import com.spendember.app.voice.suggestedModel
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Who hears the user and who understands: a model on this phone, or a provider. Main thread only. */
+/** Who hears the user and who understands: this phone alone, or a provider. Main thread only. */
 class ModelChoices(private val scope: CoroutineScope, private val smart: SmartReader) {
-    init {
-        smart.downloads.resume(PHONE_MODELS)
-    }
-
     // ---------- The two choices ----------
 
-    val hearing: Hearing get() = smart.hearingChoice
+    val hearing: Hearing get() = smart.hearing
 
-    /** Who hears now, also when the choice is automatic. */
-    val hearsNow: Hearing get() = smart.hearing
-
-    /** What can be chosen right now. A provider needs a key first, and the model must be here. */
+    /** What can be chosen right now. A provider needs a key first. */
     val hearingOptions: List<Hearing>
-        get() = buildList {
-            add(Hearing.Automatic)
-            if (has(smart.model) && smart.model.hears || hearing == Hearing.PhoneModel) add(Hearing.PhoneModel)
-            add(Hearing.Android)
-            Provider.entries.filter { it.hears && (hasKey(it) || hearing == Hearing.Online(it)) }.forEach { add(Hearing.Online(it)) }
-        }
-
-    /** The name of the model on this phone. */
-    val phoneModel: String get() = smart.model.name
+        get() = listOf(Hearing.Android) +
+            Provider.entries.filter { it.hears && (hasKey(it) || hearing == Hearing.Online(it)) }.map { Hearing.Online(it) }
 
     fun choose(next: Hearing) = smart.chooseHearing(next)
 
@@ -55,65 +32,11 @@ class ModelChoices(private val scope: CoroutineScope, private val smart: SmartRe
     val understandingOptions: List<Understanding>
         get() = buildList {
             add(Understanding.Rules)
-            PHONE_MODELS.filter { has(it) && fit(it) != Fit.NO_MEMORY }.forEach { add(Understanding.OnPhone(it)) }
             // A model that answered before is offered again.
             Provider.entries.filter(::hasKey).forEach { of -> smart.onlineModel(of)?.let { add(Understanding.Online(of, it)) } }
         }
 
     fun choose(next: Understanding) = smart.chooseUnderstanding(next)
-
-    // ---------- On this phone ----------
-
-    /** Read again when a file came or went, because that changes the free storage. */
-    val phone: PhoneFacts by derivedStateOf {
-        smart.hearingChoice
-        smart.store.phone()
-    }
-    val suggested: PhoneModel? get() = suggestedModel(phone)
-    val stoppedWhileStarting: Boolean get() = smart.stoppedWhileStarting
-
-    fun has(model: PhoneModel): Boolean {
-        smart.hearingChoice // Compose looks again when anything is chosen, fetched or deleted.
-        return smart.store.has(model)
-    }
-
-    fun isUsed(model: PhoneModel) =
-        understanding == Understanding.OnPhone(model) || hearsNow == Hearing.PhoneModel && smart.model == model
-
-    /** A file that is here already needs no more room. */
-    fun fit(model: PhoneModel): Fit = fitOf(model, phone).let { if (it == Fit.NO_SPACE && has(model)) Fit.GOOD else it }
-
-    val downloads: Map<String, Download> get() = smart.downloads.states
-    var error by mutableStateOf<String?>(null)
-        private set
-
-    /** From 0 to 1 while a file of the user's own is copied. */
-    var copying by mutableStateOf<Float?>(null)
-        private set
-
-    fun download(model: PhoneModel, mobileData: Boolean) {
-        error = null
-        smart.downloads.start(model, mobileData)
-    }
-
-    fun stopDownload(model: PhoneModel) = smart.downloads.stop(model)
-
-    fun use(model: PhoneModel) = choose(Understanding.OnPhone(model))
-
-    fun delete(model: PhoneModel) = smart.delete(model)
-
-    fun import(from: Uri) {
-        if (copying != null) return
-        error = null
-        copying = 0f
-        scope.launch {
-            try {
-                smart.store.import(from) { copying = it }.fold({ use(it) }, { error = it.message })
-            } finally {
-                copying = null
-            }
-        }
-    }
 
     // ---------- Providers ----------
 

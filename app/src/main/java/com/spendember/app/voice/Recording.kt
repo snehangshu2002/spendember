@@ -33,9 +33,6 @@ internal class EndOfSpeech {
     private var elapsed = 0
     private var silence = 0
 
-    /** How long it has been quiet since the last speech. */
-    val quietFor: Int get() = if (heard) silence else 0
-
     /** Whether any speech was noticed. */
     var heard = false
         private set
@@ -53,9 +50,6 @@ internal class EndOfSpeech {
     companion object {
         const val MIN_SPEECH = 350
         const val PAUSE = 1_800
-
-        /** Long enough to start working on what was said, while still listening. */
-        const val SHORT_PAUSE = 500
         const val GIVE_UP = 8_000
 
         /** Sarvam accepts 30 seconds. */

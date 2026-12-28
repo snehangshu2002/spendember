@@ -24,7 +24,6 @@ class SmartReaderTest {
     private val apart = object : ContextWrapper(real) {
         override fun getSharedPreferences(name: String, mode: Int): SharedPreferences = real.getSharedPreferences("test_$name", mode)
         override fun getNoBackupFilesDir() = folder
-        override fun getExternalFilesDir(type: String?) = folder
     }
     private val voice = apart.getSharedPreferences("voice", Context.MODE_PRIVATE)
     private val smart = apart.getSharedPreferences("smart", Context.MODE_PRIVATE)
@@ -32,7 +31,7 @@ class SmartReaderTest {
     @After
     fun clean() {
         folder.deleteRecursively()
-        listOf("voice", "smart", "models").forEach { real.deleteSharedPreferences("test_$it") }
+        listOf("voice", "smart").forEach { real.deleteSharedPreferences("test_$it") }
     }
 
     private fun onMain(block: () -> Unit) = InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
@@ -48,8 +47,8 @@ class SmartReaderTest {
         assertFalse(voice.contains("online"))
 
         // Asked only once: a later choice stays.
-        reader.chooseHearing(Hearing.Automatic)
-        assertEquals(Hearing.Automatic, SmartReader(apart).hearingChoice)
+        reader.chooseHearing(Hearing.Android)
+        assertEquals(Hearing.Android, SmartReader(apart).hearing)
     }
 
     @Test
@@ -74,5 +73,14 @@ class SmartReaderTest {
         val reader = SmartReader(apart)
         assertEquals(Hearing.Android, reader.hearing)
         assertEquals(Understanding.Rules, reader.understanding)
+    }
+
+    @Test
+    fun whoUsedAPhoneModelGoesBackToThePhoneAlone() = onMain {
+        smart.edit().putString("hearing", "phone").putString("model", "gemma-4-e2b").putBoolean("on", true).commit()
+        val reader = SmartReader(apart)
+        assertEquals(Hearing.Android, reader.hearing)
+        assertEquals(Understanding.Rules, reader.understanding)
+        assertFalse(reader.isOn)
     }
 }

@@ -9,35 +9,16 @@ class HearingTest {
     private val sarvam = Hearing.Online(Provider.SARVAM)
 
     @Test
-    fun automaticStaysOnThePhone() {
-        assertEquals(Hearing.PhoneModel, hearingNow(Hearing.Automatic, modelHears = true, modelOn = true))
-        assertEquals("Switched off by the user", Hearing.Android, hearingNow(Hearing.Automatic, modelHears = true, modelOn = false))
-        assertEquals(Hearing.Android, hearingNow(Hearing.Automatic, modelHears = false, modelOn = true))
-    }
-
-    @Test
-    fun aMissingModelIsNeverReplacedByAProvider() {
-        assertEquals(Hearing.PhoneModel, hearingNow(Hearing.PhoneModel, modelHears = true, modelOn = false))
-        assertEquals(Hearing.Android, hearingNow(Hearing.PhoneModel, modelHears = false, modelOn = true))
-    }
-
-    @Test
-    fun aProviderHearsWhateverThePhoneCanDo() {
-        for (hears in listOf(true, false)) assertEquals(sarvam, hearingNow(sarvam, modelHears = hears, modelOn = true))
-        assertEquals(Hearing.Android, hearingNow(Hearing.Android, modelHears = true, modelOn = true))
-    }
-
-    @Test
     fun everyChoiceIsKept() {
-        val all = listOf(Hearing.Automatic, Hearing.PhoneModel, Hearing.Android) +
-            Provider.entries.filter { it.hears }.map { Hearing.Online(it) }
+        val all = listOf(Hearing.Android) + Provider.entries.filter { it.hears }.map { Hearing.Online(it) }
         all.forEach { assertEquals(it, hearingFrom(it.saved)) }
         assertEquals(all.size, all.map { it.saved }.toSet().size)
     }
 
     @Test
     fun anythingUnknownStaysOnThePhone() {
-        listOf(null, "", "online.CLAUDE", "online.NOBODY").forEach { assertEquals(Hearing.Automatic, hearingFrom(it)) }
+        // The first two were choices up to version 0.3.2.
+        listOf("automatic", "phone", null, "", "online.CLAUDE", "online.NOBODY").forEach { assertEquals(Hearing.Android, hearingFrom(it)) }
     }
 
     @Test
@@ -49,14 +30,14 @@ class HearingTest {
 
     @Test
     fun aKeyAloneTurnsNothingOn() {
-        assertEquals(Hearing.Automatic, hearingBefore(onlineVoice = false, sarvamKey = true, provider = null))
-        assertEquals(Hearing.Automatic, hearingBefore(onlineVoice = true, sarvamKey = false, provider = null))
+        assertEquals(Hearing.Android, hearingBefore(onlineVoice = false, sarvamKey = true, provider = null))
+        assertEquals(Hearing.Android, hearingBefore(onlineVoice = true, sarvamKey = false, provider = null))
     }
 
     @Test
     fun aProviderThatHeardGoesOnHearing() {
         assertEquals(Hearing.Online(Provider.GROQ), hearingBefore(onlineVoice = false, sarvamKey = true, provider = Provider.GROQ))
-        assertEquals(Hearing.Automatic, hearingBefore(onlineVoice = false, sarvamKey = false, provider = Provider.CLAUDE))
+        assertEquals(Hearing.Android, hearingBefore(onlineVoice = false, sarvamKey = false, provider = Provider.CLAUDE))
     }
 
     @Test

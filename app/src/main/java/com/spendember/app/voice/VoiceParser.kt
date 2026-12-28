@@ -41,8 +41,6 @@ data class Spoken(
     val amount: Money? = null,
     /** More than one amount was heard and the rules cannot tell which one is meant. */
     val severalAmounts: Boolean = false,
-    /** An amount was said, but it was not heard clearly enough to use. */
-    val unclearAmount: Boolean = false,
     /** Null when the sentence does not say what happened. */
     val kind: SpokenKind? = null,
     val person: SpokenPerson? = null,

@@ -9,6 +9,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.spendember.app.SpendemberApp
 import com.spendember.app.core.Money
+import com.spendember.app.ledger.lastUsedAccount
 import com.spendember.app.ledger.Account
 import com.spendember.app.ledger.AccountKind
 import com.spendember.app.ledger.AccountRef
@@ -117,12 +118,12 @@ class QuickEntryViewModel(app: Application, private val saved: SavedStateHandle)
         saved[REPLACE] = true
     }
 
-    /** Spending starts with cash, and with what the tapped button knows. */
+    /** Spending starts with the account used last, or cash, and with what the tapped button knows. */
     private fun startWith(snapshot: LedgerSnapshot) {
         if (personId != null || saved.contains(STARTED)) return
         saved[STARTED] = true
         snapshot.buttons.firstOrNull { it.id == buttonId }?.let { choose(it, snapshot) }
-        if (accountId == null) cashAccount(snapshot)?.let { chooseAccount(it.id) }
+        if (accountId == null) (lastUsedAccount(snapshot) ?: cashAccount(snapshot))?.let { chooseAccount(it.id) }
     }
 
     /** Fills in everything a saved button stands for. */
@@ -173,8 +174,7 @@ class QuickEntryViewModel(app: Application, private val saved: SavedStateHandle)
                     return@launch
                 }
                 fill(only.copy(categoryId = null))
-                // The model may still be loading, so the category comes when it is known.
-                graph.smartReader.open()
+                // A provider takes a moment, so the category comes when it is known.
                 val found = graph.smartReader.sorted(only, view).categoryId
                 if (found != null && !done && name == only.name) {
                     if (saved.get<Boolean>(PICKED) != true) setCategory(found, picked = false)
@@ -192,8 +192,6 @@ class QuickEntryViewModel(app: Application, private val saved: SavedStateHandle)
     fun savedElsewhere() {
         done = true
     }
-
-    override fun onCleared() = graph.smartReader.rest()
 
     fun rename(text: String) {
         name = text

@@ -10,7 +10,7 @@ import com.spendember.app.voice.categoryInstructions
 
 /**
  * Finds the category of spending: the one this thing had before, then the one the rules know, then
- * the model's guess. The card shows it, so a wrong one can be changed before saving.
+ * the guess of a provider, if one was chosen. The card shows it, so a wrong one can be changed before saving.
  */
 suspend fun SmartReader.sorted(spoken: Spoken, view: LedgerView): Spoken {
     val name = spoken.name

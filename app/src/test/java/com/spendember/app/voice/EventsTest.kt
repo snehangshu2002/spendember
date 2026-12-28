@@ -198,36 +198,6 @@ class EventsTest {
         }
     }
 
-    /** Two hearings of the same recording by Gemma on a phone, and the amounts that may be used. */
-    @Test
-    fun aMisheardAmountIsAsked() {
-        val heard = listOf(
-            Triple("বাজারে চারশো টাকা খরচ হলো।", "বাজারে 4500 টাকা খরচ হলো", "null SPENT"),
-            Triple("ভিয়ার কাছে থেকে আড়াই হাজার টাকা ধার নিলাম।", "ভিয়ার কাচ থেকে 5000 টাকা ধার নিলাম", "null BORROWED Bhiya"),
-            Triple("অশুদ কিনলাম তিনশো চুরাশি টাকার।", "ও সুধ কিনলাম ৩৪০ টাকার", "null SPENT"),
-            Triple("মুদি দোকানে দুইশো ছত্রিশ টাকা।", "মুদি দোকানে 265 টাকা", "null SPENT"),
-            Triple("চাকুরী টাকা বাস পনেরো টাকা", "চা 20 টাকা বাস 15 টাকা", "null SPENT;15 SPENT"),
-            Triple("বেতন পিলমাটা হাজার টাকা", "বেতন পিলমা $10000 টাকা", "null RECEIVED"),
-            Triple("মেট্রোতে পঁচিশ টাকা লাগল।", "মেট্রোতে ২৫ টাকা লাগলো", "25 SPENT"),
-            Triple("দেড়শো টাকা রিচার্জ করলাম।", "150 টাকা রিচার্জ করলাম", "150 SPENT"),
-            Triple("আড়াইশো টাকা দিয়ে মাছ কিনলাম।", "250 টাকা দিয়ে মাছ কিনলাম।", "250 SPENT"),
-            Triple("বাবাকে দুই হাজার টাকা পাঠালাম।", "বাবাকে 2000 টাকা পাঠালাম।", "2000 GIVEN Baba"),
-            Triple("তিন হাজার পাঁচশত টাকা ভরা দিলাম।", "3500 টাকা ভরা দিলাম", "3500 SPENT"),
-            Triple("বিরিয়ানি নশো টাকা, অমিতের কাছে তিনশো টাকা পাবো।", "বিরিয়ানি নশ টাকা অমিতের কাছে 300 টাকা পাবো", "900 SPENT +Amit 300"),
-        )
-        val wrong = heard.mapNotNull { (words, digits, wanted) ->
-            val both = parser.agreed(words, digits)
-            val got = parser.events(both.text).without(both.unsure).asText()
-            if (got == wanted) null else "$words\n  wanted $wanted\n  got    $got"
-        }
-        assertEquals("", wrong.joinToString("\n"))
-    }
-
-    @Test
-    fun hindiLettersAreReadAsBengali() {
-        assertEquals("খরচ 50 টাকা। বাস", inBengaliLetters("खरच 50 टाका। वास"))
-    }
-
     @Test
     fun aNameThatWasNotSaidIsDropped() {
         assertEquals("500 null", parser.events("500", "500 | gave | Rahul").asText())
