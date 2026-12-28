@@ -1,8 +1,8 @@
-# MoneyTrail
+# Spendember
 
-A personal money tracker for Android. It reads bank SMS, imports bank statements, records cash spending and tracks who owes whom. All data stays on the phone.
+A personal money tracker for Android. It reads bank SMS, imports bank statements, records cash spending and tracks who owes whom. All saved data stays on the phone. Nothing is sent anywhere unless you turn on online voice.
 
-**Status:** the encrypted ledger, terminal-style screens and home screen widgets work. Phone checks are ready to run on the phone. Encrypted backup is next, so do not rely on the app for real data yet.
+**Status:** the encrypted ledger, voice entry, budgets, repeating entries, due reminders and home screen widgets work. Reading bank SMS and importing statements are not built yet. Encrypted backup is next, so do not rely on the app for real data yet.
 
 ## What it will do
 
@@ -11,11 +11,14 @@ A personal money tracker for Android. It reads bank SMS, imports bank statements
 - Import statements and reconcile them without counting a payment twice
 - Track shared bills, loans and repayments
 - Accept voice notes in mixed Bengali and English
+- Show what is safe to spend each day until the next salary, and warn before a budget runs out
+- Suggest repeating entries such as rent, and remind about late dues
 - Offer home screen widgets for balance, quick add, today's spending, dues and items to review
 
 ## Principles
 
-- No `INTERNET` permission, server, account or analytics
+- No Spendember server, account or analytics
+- Internet is used only for online voice, which is off by default. When it is on, each voice recording and its language go to Sarvam AI (`api.sarvam.ai`). Saved entries, people and balances are never sent, but the recording holds whatever you say
 - Money leaving an account is not automatically spending
 - Fixed rules read bank messages and voice; there is no LLM
 - Nothing from voice is saved without confirmation
@@ -43,7 +46,13 @@ tools\gw.cmd testDebugUnitTest
 tools\gw.cmd installDebug
 ```
 
-The build fails if anything asks for the `INTERNET` permission. For the phone checks, see [app/src/debug/README.md](app/src/debug/README.md).
+The app has the `INTERNET` permission for online voice only. `app/src/main/res/xml/network_security_config.xml` trusts no address except `api.sarvam.ai`, and the build fails if that changes (`checkDebugNetwork` and `checkReleaseNetwork`). For the phone checks, see [app/src/debug/README.md](app/src/debug/README.md).
+
+## Online voice
+
+For phones that cannot turn Bengali into text offline. It needs your own Sarvam key, made at [dashboard.sarvam.ai](https://dashboard.sarvam.ai). Enter it in the app: open voice, then **Voice settings**. The key is stored encrypted on the phone. Never put it in the code or in Git.
+
+Sarvam may use recordings to improve its models unless you turn that off in your account there, and it charges your account when the free credit is used up.
 
 ## Release
 
@@ -51,7 +60,7 @@ The build fails if anything asks for the `INTERNET` permission. For the phone ch
 2. On GitHub, open **Actions > Release APK > Run workflow** and enter a version, or push a tag such as `v0.2.0`.
 3. Install the APK from the **Releases** page.
 
-Every release must use the same key, or it cannot update the installed app. Debug builds install next to it as "MoneyTrail debug".
+Every release must use the same key, or it cannot update the installed app. Debug builds install next to it as "Spendember debug".
 
 ## Start on another device
 

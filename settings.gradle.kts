@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "MoneyTrail"
+rootProject.name = "Spendember"
 include(":app")

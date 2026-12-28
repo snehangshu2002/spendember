@@ -1,27 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug builds only: the phase 0 "Phone checks". Never add INTERNET. -->
+<!-- Debug builds only: the phase 0 "Phone checks". -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.READ_SMS" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
-    <uses-feature android:name="android.hardware.microphone" android:required="false" />
-
-    <queries>
-        <intent>
-            <action android:name="android.speech.RecognitionService" />
-        </intent>
-    </queries>
 
     <application>
 
         <activity
-            android:name="com.moneytrail.app.checks.PhoneChecksActivity"
+            android:name="com.spendember.app.checks.PhoneChecksActivity"
             android:exported="true"
             android:label="@string/checks_app_label"
-            android:taskAffinity="com.moneytrail.app.checks">
+            android:taskAffinity="com.spendember.app.checks">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -29,7 +21,7 @@
         </activity>
 
         <activity
-            android:name="com.moneytrail.app.checks.QuickPopupActivity"
+            android:name="com.spendember.app.checks.QuickPopupActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:label="@string/checks_popup_label"
@@ -38,7 +30,7 @@
             android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
 
         <receiver
-            android:name="com.moneytrail.app.checks.CheckSmsReceiver"
+            android:name="com.spendember.app.checks.CheckSmsReceiver"
             android:exported="true"
             android:permission="android.permission.BROADCAST_SMS">
             <intent-filter>
@@ -47,7 +39,7 @@
         </receiver>
 
         <receiver
-            android:name="com.moneytrail.app.checks.CheckWidgetReceiver"
+            android:name="com.spendember.app.checks.CheckWidgetReceiver"
             android:exported="true"
             android:label="@string/checks_widget_label">
             <intent-filter>

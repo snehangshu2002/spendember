@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Only the window behind Compose. The app's own colours are in ui/theme. Always dark. -->
-    <color name="terminal_surface">#0B0F0C</color>
-    <style name="Theme.MoneyTrail" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/terminal_surface</item>
+    <!-- Only the window behind Compose. The app's own colours are in ui/theme. -->
+    <color name="surface">#F3F0E8</color>
+    <color name="widget_preview">#FFFFFF</color>
+    <color name="widget_preview_text">#14120E</color>
+    <style name="Theme.Spendember" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/surface</item>
     </style>
 </resources>

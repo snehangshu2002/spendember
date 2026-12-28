@@ -1,6 +1,6 @@
 # Personal money tracker for Android: end-to-end plan
 
-Working name: **MoneyTrail**. Personal use, one user, one Android phone, all data on the phone.
+Name: **Spendember**. Personal use, one user, one Android phone, all data on the phone.
 
 ## 1. What the app must do
 
@@ -28,7 +28,7 @@ Working name: **MoneyTrail**. Personal use, one user, one Android phone, all dat
 | Background work | WorkManager | Catch-up SMS scans and backup reminders |
 | SMS reading | Fixed rules (regex) per bank | Predictable. A model could invent an amount. |
 | Voice parsing | Fixed rules only, no LLM | Fast, predictable, and never invents an amount |
-| Internet | **No `INTERNET` permission in the manifest** | Android itself then stops the app from opening network connections |
+| Internet | **Only `api.sarvam.ai`, only for online voice, off by default** | The phone cannot recognise Bengali offline. The network security config trusts no other address, and the build fails if that changes |
 | Money values | Whole paise in a `Long`, never `Double` | No rounding errors |
 | Installation | Installed directly from the laptop with `adb` | Google Play restricts SMS permissions |
 
@@ -106,6 +106,9 @@ app/src/test/  Parser, ledger, dedupe and golden-file tests
 | `import_batch` | id, file hash, account, date range, opening and closing balance, status |
 | `statement_row` | id, batch, row number, date, description, amount, balance, matched entry |
 | `balance_check` | id, account, time, balance reported by SMS, statement or cash count |
+| `budget` | category, monthly limit |
+| `repeating` | id, name, amount, category, account, how often, first date, next date |
+| `setting` | name, value; holds the salary day |
 
 Rules enforced in code and tested:
 
@@ -155,7 +158,7 @@ The statement is the authority for bank amounts and dates. My categories, splits
 ### 5.4 Voice
 
 1. Tap the microphone in the app or on a widget.
-2. Android's **on-device** recogniser turns speech into text.
+2. Android's **on-device** recogniser turns speech into text. If I turned **online voice** on, Sarvam AI does it instead.
 3. Rules look for amount, person, direction and purpose. They understand "3000", "3 হাজার", "teen hajar", "dilam", "pelam", "gave" and "got".
 4. If the rules fail, the app asks for the missing part or lets me type it.
 5. Safety checks: the amount must exist in the original words, a new person must be confirmed, and missing information stays blank.
@@ -167,19 +170,40 @@ The statement is the authority for bank amounts and dates. My categories, splits
 | "Biriyani 900, Amit er kache 300 pabo" | ₹600 food expense, ₹300 to receive from Amit |
 | "Cash e cha 20 taka" | ₹20 food expense from cash |
 
-If a spoken entry matches a recent bank payment, the app offers to **add details to that payment** instead of creating a second one.
+**The account is never guessed.** It is filled in only when the sentence names it; otherwise the card asks.
 
-**Offline Bengali recognition is not confirmed for this phone.** Test it before building the voice screen. Fallbacks, in order: English or Hindi recognition, a bundled offline speech model, then typing one sentence.
+**Money between two people clears what is due first.** If Amit owes ₹300 and gives ₹500, ₹300 clears the due and the card asks whether the other ₹200 was borrowed or received. Typed entries follow the same rule. If nothing is due, money received from a person is asked about, and money given to a person is a loan.
+
+The words the rules know are in `voice/Words.kt`, and the test sentences are in `VoiceParserTest`. Add every sentence that was read wrongly to both.
+
+Once SMS works: if a spoken entry matches a recent bank payment, the app offers to **add details to that payment** instead of creating a second one.
+
+**Offline Bengali does not work on the tablet** (Acer Iconia Tab iM10-22): Bengali is not supported there, and English and Hindi are only available as downloads. The phone is not confirmed. Fallbacks, in order: online voice, English offline, then typing one sentence.
+
+**Online voice** is an optional mode, off by default:
+
+- It sends the recording and its language to Sarvam AI (`api.sarvam.ai`), and nothing else. Saved entries, people and balances are never sent, but the recording holds whatever is said, such as names and amounts.
+- It starts only after I enter my own Sarvam key and turn it on. The app never switches to it by itself, and says so on the screen while it is on.
+- The key is encrypted with Android Keystore. The recording stays in memory, is never saved on the phone, and is dropped when the words are back.
+- If nobody speaks, nothing is sent. Tapping to finish always sends what was recorded.
+- Sarvam may use recordings to improve its models unless that is turned off in the Sarvam account.
 
 ### 5.5 No LLM
 
-The app uses no language model. SMS, statements and voice are read by fixed rules.
+The app uses no language model to understand entries. SMS, statements and voice are read by fixed rules. Sarvam, if turned on, only turns speech into words; the same rules then read them.
 
 ### 5.6 Cash
 
 - An ATM withdrawal moves money from bank to cash. It is not spending.
 - Cash spending comes from quick add, voice or a widget.
 - **Count cash:** enter what is actually in the wallet. The app records the difference as "unexplained cash", so forgotten spending stays visible.
+
+### 5.7 Budgets, salary day and repeating entries
+
+- **Budget:** a limit for one category in a calendar month. Home warns at 80% and when it is used up.
+- **Safe to spend per day:** money available, minus what I owe, minus repeating entries due before the next salary, divided by the days left. Money owed to me is not counted, because it may come late.
+- **Repeating entries:** suggested on their date and saved only when I confirm. Each missed date is suggested separately.
+- **Due reminders:** a due can have an expected date. Once a day the app checks for dues that became late and repeating entries that fall due, and notifies once for each. Notifications never show amounts, and show no names on a locked screen.
 
 ## 6. Widgets
 
@@ -199,22 +223,23 @@ The app uses no language model. SMS, statements and voice are read by fixed rule
 
 ## 7. App screens
 
-The look is a calm dark terminal: JetBrains Mono, square 1px panels, and brackets for buttons. Shared parts are in `ui/Components.kt`, `ui/TermField.kt` and `ui/theme/`.
+The look is warm paper by day and near black by night, with orange for main actions. Cards are soft fills without lines; only main buttons have an outline and a hard shadow. It follows the phone's light or dark setting until the switch on the top bar is used. Shared parts are in `ui/Components.kt`, `ui/InputField.kt` and `ui/theme/`.
 
 1. **Home:** available now, after dues, spent today and this month, items needing review
 2. **Entries:** search and filter; edit, split, attach a person, undo
 3. **Add:** amount pad, voice, or one typed sentence
-4. **People:** balance and history for each person
-5. **Reports:** calendar month or salary cycle; food, online shopping and other categories; unclear money always listed separately
-6. **Import:** file, preview, reconciliation result
-7. **Settings:** accounts, bank senders, categories, rules, widget favourites, model, lock, backup
+4. **Plan:** safe to spend, budgets, repeating entries
+5. **People:** balance and history for each person
+6. **Reports:** calendar month or salary cycle; food, online shopping and other categories; unclear money always listed separately
+7. **Import:** file, preview, reconciliation result
+8. **Settings:** accounts, bank senders, categories, rules, widget favourites, lock, backup. Online voice is set in the voice box, under Voice settings
 
 ## 8. Privacy and safety
 
-- No `INTERNET` permission, analytics, crash uploader or ads. An automated check fails the build if a library adds the permission.
+- No analytics, crash uploader or ads. The `INTERNET` permission is only for online voice. The network security config trusts only `api.sarvam.ai`, and an automated check fails the build if that changes.
 - Encrypted database, plus fingerprint or PIN lock.
 - `allowBackup=false`, so Android does not copy the data to the cloud automatically.
-- Speech recognition is done by a separate system service. Use only the on-device recogniser; if it is unavailable, do not switch silently to an online one.
+- Offline speech recognition is done by a separate system service, and only the on-device recogniser is used. If it is unavailable, never switch silently to online voice (see 5.4). Never log the Sarvam key, recordings or spoken words.
 - Never store OTP messages. Never write message bodies or amounts to logs.
 - **Backup:** an encrypted file protected by a passphrase and saved where I choose. Losing both the phone and the backup, or forgetting the passphrase, means the data cannot be recovered.
 - Real statements and SMS never go into Git. The repository uses invented samples; real test files stay in an ignored `private/` folder.
@@ -241,7 +266,7 @@ Phases 1 to 4 are the useful first version. **Do not rely on the app with real d
 - **Ledger:** splits, partial repayments, transfers, edits, undo and month boundaries
 - **SMS:** anonymised samples for every known format, including messages that must be rejected
 - **Duplicates:** SMS then statement, statement then SMS, same file twice, two equal payments on one day
-- **Voice:** fixed sentence list with expected amount, person and type
+- **Voice:** fixed sentence list with expected amount, person and type; what is sent to Sarvam and each failure message, using a pretend connection
 - **Phone:** restart, app stopped, battery saver, no network, full storage
 - **Real check:** import one real monthly statement from the ignored `private/` folder. Row count, total debits, total credits and closing balance must match the bank's own summary exactly.
 
@@ -265,7 +290,7 @@ The existing `bank-statement-expense-analysis` skill is a useful reference for b
 
 **Default choices, changeable before phase 1**
 
-- Name: MoneyTrail
+- Name: Spendember
 - App language: English; voice: mixed Bengali and English
 - Minimum version: Android 12 (API 31), needed for the on-device speech API
 - Banks: SBI first, PNB second

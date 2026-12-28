@@ -1,4 +1,4 @@
-# Run once. Makes the key that signs MoneyTrail releases and saves it as GitHub secrets.
+# Run once. Makes the key that signs Spendember releases and saves it as GitHub secrets.
 # Back up the key file and its password: without them, a new version cannot update the installed app.
 $ErrorActionPreference = 'Stop'
 $repo = 'snehangshu2002/moneytrail'

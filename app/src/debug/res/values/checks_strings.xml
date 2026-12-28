@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="checks_app_label">MoneyTrail checks</string>
+    <string name="checks_app_label">Spendember checks</string>
     <string name="checks_popup_label">Check pop-up</string>
-    <string name="checks_widget_label">MoneyTrail check widget</string>
+    <string name="checks_widget_label">Spendember check widget</string>
     <string name="checks_widget_description">Tests a pop-up and a background button</string>
 </resources>

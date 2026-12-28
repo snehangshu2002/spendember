@@ -1,0 +1,133 @@
+package com.spendember.app
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.spendember.app.core.crypto.DatabaseKeyLostException
+import com.spendember.app.ui.Loading
+import com.spendember.app.ui.SpendemberRoot
+import com.spendember.app.ui.theme.SpendemberTheme
+import com.spendember.app.ui.voice.VoiceActivity
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class MainActivity : ComponentActivity() {
+    private val startup by viewModels<StartupViewModel>()
+    private var editEntryId by mutableLongStateOf(0)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(bars, bars)
+        // After rotation the entry is already open.
+        if (savedInstanceState == null) readEntry(intent)
+        val app = application as SpendemberApp
+        startup.open { app.graph.ensureReady() }
+        setContent {
+            SpendemberTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    when (startup.status) {
+                        Startup.OPENING -> Loading()
+                        Startup.READY -> SpendemberRoot(
+                            app.graph.store,
+                            app.graph.writer,
+                            onVoice = { startActivity(VoiceActivity.intent(this)) },
+                            editEntryId = editEntryId,
+                            onEditOpened = { editEntryId = 0 },
+                        )
+                        Startup.KEY_LOST -> CannotOpen(
+                            "Your data cannot be opened",
+                            "The key that unlocks the saved ledger is no longer on this phone. " +
+                                "Nothing was deleted. Keep the app installed and do not clear its storage.",
+                        )
+                        Startup.FAILED -> CannotOpen(
+                            "Spendember could not start",
+                            "Nothing was deleted. Close the app and open it again.",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        readEntry(intent)
+    }
+
+    private fun readEntry(intent: Intent) {
+        editEntryId = intent.getLongExtra(EDIT_ENTRY, 0)
+    }
+
+    companion object {
+        private const val EDIT_ENTRY = "editEntryId"
+
+        /** Opens the app with this entry ready to edit. Used by widgets. */
+        fun editEntryIntent(context: Context, entryId: Long): Intent =
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(EDIT_ENTRY, entryId)
+    }
+}
+
+enum class Startup { OPENING, READY, KEY_LOST, FAILED }
+
+/** Opens the database once and remembers the result across rotation. */
+class StartupViewModel : ViewModel() {
+    var status by mutableStateOf(Startup.OPENING)
+        private set
+    private var started = false
+
+    fun open(ensureReady: suspend () -> Unit) {
+        if (started) return
+        started = true
+        viewModelScope.launch {
+            status = try {
+                withContext(Dispatchers.IO) { ensureReady() }
+                Startup.READY
+            } catch (e: DatabaseKeyLostException) {
+                Startup.KEY_LOST
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Startup.FAILED
+            }
+        }
+    }
+}
+
+@Composable
+private fun CannotOpen(title: String, message: String) {
+    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp)) {
+        Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+        Text(message, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 16.dp))
+    }
+}

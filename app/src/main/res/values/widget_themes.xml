@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The quick add pop-up: a dialog over the dimmed home screen. Compose draws the box. -->
-    <style name="Theme.MoneyTrail.QuickEntry" parent="android:Theme.Material.Dialog.NoActionBar">
+    <style name="Theme.Spendember.QuickEntry" parent="android:Theme.Material.Dialog.NoActionBar">
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:backgroundDimAmount">0.8</item>
     </style>

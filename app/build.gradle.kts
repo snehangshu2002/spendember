@@ -7,11 +7,11 @@ plugins {
 }
 
 android {
-    namespace = "com.moneytrail.app"
+    namespace = "com.spendember.app"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.moneytrail.app"
+        applicationId = "com.spendember.app"
         minSdk = 31
         targetSdk = 36
         // The release workflow sets both, so that every release can update the last one.
@@ -62,11 +62,15 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
-/** Fails the build if the app, or any library it uses, asks for network access. */
-abstract class CheckNoInternetTask : DefaultTask() {
+/** Fails the build if the app could talk to anything but Sarvam, which online voice uses. */
+abstract class CheckNetworkTask : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val mergedManifest: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val networkConfig: RegularFileProperty
 
     @get:OutputFile
     abstract val report: RegularFileProperty
@@ -74,9 +78,20 @@ abstract class CheckNoInternetTask : DefaultTask() {
     @TaskAction
     fun check() {
         val manifest = mergedManifest.get().asFile.readText()
-        if (Regex("android\\.permission\\.INTERNET\\b").containsMatchIn(manifest)) {
-            throw GradleException("INTERNET permission found in the merged manifest. MoneyTrail must stay offline.")
+        val config = networkConfig.get().asFile.readText().replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
+        val domains = Regex("<domain [^>]*>([^<]*)</domain>").findAll(config).map { it.groupValues[1].trim() }.toList()
+        val problem = when {
+            "android:networkSecurityConfig=\"@xml/network_security_config\"" !in manifest ->
+                "The manifest does not use network_security_config."
+            "usesCleartextTraffic=\"true\"" in manifest || "cleartextTrafficPermitted=\"true\"" in config ->
+                "Unencrypted connections are allowed."
+            domains != listOf("api.sarvam.ai") -> "Allowed addresses are $domains, not only api.sarvam.ai."
+            !Regex("<base-config[^>]*>\\s*<trust-anchors\\s*/>\\s*</base-config>").containsMatchIn(config) ->
+                "Other addresses are trusted: base-config must have an empty trust-anchors."
+            "debug-overrides" in config -> "debug-overrides would trust other addresses."
+            else -> null
         }
+        if (problem != null) throw GradleException("$problem Spendember may only talk to Sarvam.")
         report.get().asFile.writeText("ok\n")
     }
 }
@@ -84,9 +99,10 @@ abstract class CheckNoInternetTask : DefaultTask() {
 androidComponents {
     onVariants { variant ->
         val name = variant.name.replaceFirstChar { it.uppercase() }
-        val check = tasks.register<CheckNoInternetTask>("check${name}NoInternet") {
+        val check = tasks.register<CheckNetworkTask>("check${name}Network") {
             mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
-            report.set(layout.buildDirectory.file("reports/no-internet/${variant.name}.txt"))
+            networkConfig.set(layout.projectDirectory.file("src/main/res/xml/network_security_config.xml"))
+            report.set(layout.buildDirectory.file("reports/network/${variant.name}.txt"))
         }
         tasks.matching { it.name == "assemble$name" || it.name == "install$name" }
             .configureEach { dependsOn(check) }
@@ -112,6 +128,8 @@ dependencies {
     implementation(libs.work.runtime)
     implementation(libs.coroutines.android)
     debugImplementation(libs.compose.ui.tooling)
+    // Room's migration tests need at least this version, and run with the libraries of the debug app.
+    debugImplementation(libs.serialization.core)
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)

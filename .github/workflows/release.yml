@@ -58,7 +58,7 @@ jobs:
           trap 'rm -f "$MT_KEYSTORE_FILE"' EXIT
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$MT_KEYSTORE_FILE"
           ./gradlew assembleRelease
-          APK="moneytrail-$MT_VERSION_NAME.apk"
+          APK="spendember-$MT_VERSION_NAME.apk"
           cp app/build/outputs/apk/release/app-release.apk "$APK"
           TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           "$TOOLS/apksigner" verify --print-certs "$APK"
@@ -68,6 +68,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$MT_VERSION_NAME" "moneytrail-$MT_VERSION_NAME.apk" \
+          gh release create "v$MT_VERSION_NAME" "spendember-$MT_VERSION_NAME.apk" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "MoneyTrail $MT_VERSION_NAME" --generate-notes
+            --title "Spendember $MT_VERSION_NAME" --generate-notes
