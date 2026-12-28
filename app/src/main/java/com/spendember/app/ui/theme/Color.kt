@@ -25,8 +25,10 @@ data class Palette(
     val accentText: Color,
     /** A soft fill for what is chosen. */
     val accentFill: Color,
-    /** Outline and hard shadow of main buttons. */
+    /** Pen line around things, and their hard shadow. */
     val outline: Color,
+    /** Thin line between rows. */
+    val line: Color,
     /** Money coming in. */
     val income: Color,
     /** Dues and warnings. */
@@ -48,6 +50,7 @@ val LightPalette = Palette(
     accentText = Color(0xFFA83C00),
     accentFill = Color(0xFFFFE0CC),
     outline = Color(0xFF14120E),
+    line = Color(0xFFD8D3C4),
     income = Color(0xFF1B6B3A),
     warning = Color(0xFF7A4B00),
     warningFill = Color(0xFFFFEBC2),
@@ -66,6 +69,7 @@ val DarkPalette = Palette(
     accentText = Color(0xFFFF9254),
     accentFill = Color(0xFF45220C),
     outline = Color(0xFFF3F0E8),
+    line = Color(0xFF3B382F),
     income = Color(0xFF7FD69B),
     warning = Color(0xFFFFC966),
     warningFill = Color(0xFF3A2B0C),
@@ -87,6 +91,7 @@ object Tone {
     val accentText: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.accentText
     val accentFill: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.accentFill
     val outline: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.outline
+    val line: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.line
     val income: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.income
     val warning: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.warning
     val warningFill: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.warningFill

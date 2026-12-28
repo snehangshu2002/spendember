@@ -1,6 +1,7 @@
 package com.spendember.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
@@ -78,7 +79,8 @@ fun InputField(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = 52.dp)
-                        .background(if (focused) Tone.accentFill else Tone.field, FieldShape)
+                        .background(if (focused) Tone.accentFill else Tone.panel, FieldShape)
+                        .border(if (focused) 2.dp else 1.5.dp, Tone.outline, FieldShape)
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

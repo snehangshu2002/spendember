@@ -17,6 +17,7 @@ import com.spendember.app.ui.Hint
 import com.spendember.app.ui.LedgerView
 import com.spendember.app.ui.Panel
 import com.spendember.app.ui.TaskScreen
+import com.spendember.app.ui.Warning
 import com.spendember.app.ui.PillButton
 import com.spendember.app.ui.theme.Tone
 
@@ -47,7 +48,7 @@ fun CountCashScreen(model: CountCashViewModel, view: LedgerView, accountId: Long
         },
     ) {
         if (result != null) {
-            ResultPanel(result, warning = false)
+            Result(result, warning = false)
         } else {
             Panel("Expected") {
                 AmountLine(
@@ -64,7 +65,7 @@ fun CountCashScreen(model: CountCashViewModel, view: LedgerView, accountId: Long
             } else {
                 val difference = actual - item.balance
                 val sign = if (difference.isPositive) "+" else ""
-                ResultPanel(
+                Result(
                     if (difference == Money.ZERO) {
                         "Matches, nothing to add"
                     } else {
@@ -78,16 +79,7 @@ fun CountCashScreen(model: CountCashViewModel, view: LedgerView, accountId: Long
 }
 
 @Composable
-private fun ResultPanel(text: String, warning: Boolean) {
-    Panel(
-        "Result",
-        warning = warning,
-    ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (warning) Tone.warning else Tone.text,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        )
-    }
+private fun Result(text: String, warning: Boolean) {
+    val heard = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+    if (warning) Warning(text, heard) else Text(text, heard, style = MaterialTheme.typography.titleMedium)
 }

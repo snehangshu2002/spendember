@@ -16,7 +16,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,8 +52,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -73,6 +73,7 @@ import com.spendember.app.ui.Icons
 import com.spendember.app.ui.InputField
 import com.spendember.app.ui.LedgerView
 import com.spendember.app.ui.PillButton
+import com.spendember.app.ui.Stamped
 import com.spendember.app.ui.Warning
 import com.spendember.app.ui.add.AccountChoice
 import com.spendember.app.ui.add.AddFields
@@ -82,8 +83,9 @@ import com.spendember.app.ui.add.PersonField
 import com.spendember.app.ui.add.RestChoice
 import com.spendember.app.ui.hideFromScreenshots
 import com.spendember.app.ui.theme.CardShape
-import com.spendember.app.ui.theme.SpendemberTheme
+import com.spendember.app.ui.theme.Leaning
 import com.spendember.app.ui.theme.PillShape
+import com.spendember.app.ui.theme.SpendemberTheme
 import com.spendember.app.ui.theme.Tone
 import com.spendember.app.voice.SmartReader
 import com.spendember.app.voice.SpeechState
@@ -139,6 +141,7 @@ private fun VoiceBox(model: VoiceViewModel, onClose: () -> Unit, onOpenApp: () -
         shape = CardShape,
         color = Tone.surface,
         contentColor = Tone.text,
+        border = BorderStroke(2.dp, Tone.outline),
     ) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
@@ -163,7 +166,7 @@ private fun VoiceBox(model: VoiceViewModel, onClose: () -> Unit, onOpenApp: () -
                     Hint("Your ledger could not be opened here.")
                     PillButton("Open Spendember", onOpenApp, Modifier.fillMaxWidth())
                 }
-                view == null -> Hint("Opening your ledger...")
+                view == null -> Hint("Opening your ledger")
                 settings -> {
                     SmartSettings(model)
                     OnlineSettings(model, onDone = { settings = false })
@@ -228,7 +231,7 @@ private fun Listening(model: VoiceViewModel, listenAtOnce: Boolean, onSettings: 
             when {
                 speech.isBusy && said.isNotEmpty() -> said
                 state == SpeechState.Listening -> "Listening. Tap when you are done."
-                state == SpeechState.Working -> "One moment"
+                state == SpeechState.Working -> "Working out what you said"
                 else -> "Tap and speak"
             },
             style = MaterialTheme.typography.titleMedium,
@@ -365,7 +368,7 @@ private fun BigMic(listening: Boolean, level: Float, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(88.dp).clip(PillShape).background(Tone.accent)
+            Modifier.size(88.dp).clip(PillShape).background(Tone.accent).border(2.5.dp, Tone.outline, PillShape)
                 .clickable(role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = if (listening) "Stop listening" else "Start listening" },
             contentAlignment = Alignment.Center,
@@ -385,13 +388,10 @@ private fun Confirm(model: VoiceViewModel, form: AddForm, view: LedgerView, onAd
 
     Text(
         "“${model.words}”",
-        style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic),
+        style = MaterialTheme.typography.titleLarge.merge(Leaning),
         color = Tone.muted,
     )
-    Column(
-        Modifier.fillMaxWidth().background(Tone.panel, CardShape).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    Stamped {
         Text(summary.title, style = MaterialTheme.typography.headlineMedium)
         Money.parse(form.amount)?.let { BigAmount(it.format()) }
         summary.lines.forEach { (label, value) ->

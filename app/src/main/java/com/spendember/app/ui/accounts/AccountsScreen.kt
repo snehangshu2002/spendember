@@ -1,6 +1,5 @@
 package com.spendember.app.ui.accounts
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -18,21 +17,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.spendember.app.core.Money
 import com.spendember.app.ledger.AccountKind
 import com.spendember.app.ui.AccountItem
+import com.spendember.app.ui.Art
 import com.spendember.app.ui.BigAmount
 import com.spendember.app.ui.ButtonKind
 import com.spendember.app.ui.Hint
 import com.spendember.app.ui.Icons
 import com.spendember.app.ui.LIST_END
 import com.spendember.app.ui.LedgerView
-import com.spendember.app.ui.Panel
+import com.spendember.app.ui.PictureCard
 import com.spendember.app.ui.PillButton
+import com.spendember.app.ui.SIDE
 import com.spendember.app.ui.SectionTitle
+import com.spendember.app.ui.Stamped
 import com.spendember.app.ui.accountKindLabel
 import com.spendember.app.ui.formatDate
-import com.spendember.app.ui.theme.CardShape
 import com.spendember.app.ui.theme.Tone
 import com.spendember.app.ui.theme.asAmount
 
@@ -40,18 +40,20 @@ import com.spendember.app.ui.theme.asAmount
 fun AccountsScreen(view: LedgerView, onEdit: (Long) -> Unit, onCount: (Long) -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = LIST_END),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 12.dp, bottom = LIST_END),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item {
-            Panel("Total") {
-                Column(Modifier.semantics(mergeDescendants = true) {}) {
-                    Hint("All accounts")
-                    BigAmount(view.balances.availableNow.format())
-                }
+            val count = view.accounts.size
+            PictureCard(
+                Art.WALLET,
+                if (count == 1) "1 account" else "$count accounts",
+                Modifier.semantics(mergeDescendants = true) {},
+            ) {
+                SectionTitle("All your", leaning = "money")
+                BigAmount(view.balances.availableNow.format())
             }
         }
-        item { SectionTitle("Accounts") }
         if (view.accounts.isEmpty()) {
             item { Hint("No accounts yet. Add your bank account and your cash to start.") }
         }
@@ -67,10 +69,7 @@ fun AccountsScreen(view: LedgerView, onEdit: (Long) -> Unit, onCount: (Long) -> 
 @Composable
 private fun AccountCard(view: LedgerView, item: AccountItem, onEdit: (Long) -> Unit, onCount: (Long) -> Unit) {
     val account = item.account
-    Column(
-        Modifier.fillMaxWidth().background(Tone.panel, CardShape).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    Stamped(gap = 14.dp) {
         // The balance moves to its own line when it does not fit beside the name.
         FlowRow(
             Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
@@ -84,7 +83,7 @@ private fun AccountCard(view: LedgerView, item: AccountItem, onEdit: (Long) -> U
             }
             Text(
                 item.balance.format(),
-                style = MaterialTheme.typography.headlineLarge.asAmount(),
+                style = MaterialTheme.typography.headlineMedium.asAmount(),
                 color = Tone.text,
                 textAlign = TextAlign.End,
             )

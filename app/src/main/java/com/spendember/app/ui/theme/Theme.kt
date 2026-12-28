@@ -13,9 +13,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
 
-internal val CardShape = RoundedCornerShape(20.dp)
+internal val CardShape = RoundedCornerShape(22.dp)
 internal val FieldShape = RoundedCornerShape(14.dp)
-internal val PillShape = CircleShape
+internal val PillShape: RoundedCornerShape = CircleShape
 
 /** Only the date and time pickers read these; the app's own parts use [Tone]. */
 private fun scheme(colors: Palette, dark: Boolean) = (if (dark) darkColorScheme() else lightColorScheme()).copy(

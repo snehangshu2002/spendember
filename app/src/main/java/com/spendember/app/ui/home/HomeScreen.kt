@@ -7,12 +7,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
@@ -25,10 +29,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.spendember.app.core.Money
@@ -38,6 +44,7 @@ import com.spendember.app.ledger.DueStatus
 import com.spendember.app.ledger.Repeating
 import com.spendember.app.ledger.SafeToSpend
 import com.spendember.app.ui.AmountLine
+import com.spendember.app.ui.Art
 import com.spendember.app.ui.BigAmount
 import com.spendember.app.ui.ButtonKind
 import com.spendember.app.ui.ChoiceRow
@@ -47,12 +54,21 @@ import com.spendember.app.ui.Icons
 import com.spendember.app.ui.LIST_END
 import com.spendember.app.ui.LedgerView
 import com.spendember.app.ui.LedgerViewModel
+import com.spendember.app.ui.PART_GAP
 import com.spendember.app.ui.Panel
+import com.spendember.app.ui.PictureCard
 import com.spendember.app.ui.PillButton
+import com.spendember.app.ui.PlayfulCoin
+import com.spendember.app.ui.RowsCard
+import com.spendember.app.ui.SIDE
 import com.spendember.app.ui.SectionTitle
+import com.spendember.app.ui.Stamped
 import com.spendember.app.ui.dayCount
 import com.spendember.app.ui.formatDate
-import com.spendember.app.ui.theme.CardShape
+import com.spendember.app.ui.lineAbove
+import com.spendember.app.ui.rememberCounted
+import com.spendember.app.ui.signed
+import com.spendember.app.ui.theme.FieldShape
 import com.spendember.app.ui.theme.Tone
 import com.spendember.app.ui.theme.asAmount
 
@@ -69,104 +85,148 @@ fun HomeScreen(
 ) {
     val balances = view.balances
     val unclear = balances.unclear.size
+    val side = Modifier.padding(horizontal = SIDE)
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = LIST_END),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(top = 4.dp, bottom = LIST_END),
+        verticalArrangement = Arrangement.spacedBy(PART_GAP),
     ) {
+        item { Box(side) { Available(balances.availableNow, view.spentToday, view.spentThisMonth) } }
         if (view.accounts.isEmpty()) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(side, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Hint("Add your bank account and your cash to see what you have.")
                     PillButton("Add account", onAddAccount, kind = ButtonKind.ACCENT)
                 }
             }
         }
-        item { Available(balances.availableNow) }
-        items(view.repeatsDue, key = { "repeat-${it.id}" }) { RepeatCard(it, view, model) }
-        items(view.lateDues, key = { "late-${it.due.id}" }) { late ->
-            LateRow(late, onClick = { onPerson(late.person.id) })
-        }
-        item { SafePanel(view.safe, onPlan) }
-        items(view.budgets.filter { it.isOver || it.isClose }, key = { "budget-${it.category.id}" }) {
-            BudgetWarning(it, onPlan)
-        }
-        // Laid out as a sum: what is coming, what is owed, and what is left after both.
-        item {
-            Panel("Dues") {
-                DueLine(
-                    "To receive",
-                    "+" + balances.toReceive.format(),
-                    if (balances.toReceive.isPositive) Tone.income else Tone.muted,
-                    onPeople,
-                )
-                DueLine(
-                    "To pay",
-                    "−" + balances.toPay.format(),
-                    if (balances.toPay.isPositive) Tone.warning else Tone.muted,
-                    onPeople,
-                )
-                AmountLine(
-                    "After dues",
-                    balances.afterDues.format(),
-                    labelStyle = MaterialTheme.typography.titleMedium,
-                    amountStyle = MaterialTheme.typography.titleMedium,
-                )
+        items(view.repeatsDue, key = { "repeat-${it.id}" }) { Box(side) { RepeatCard(it, view, model) } }
+        // What needs a look, kept together.
+        val budgets = view.budgets.filter { it.isOver || it.isClose }
+        if (view.lateDues.isNotEmpty() || budgets.isNotEmpty() || unclear > 0) {
+            item {
+                Column(side, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    view.lateDues.forEach { late -> LateRow(late, onClick = { onPerson(late.person.id) }) }
+                    budgets.forEach { BudgetWarning(it, onPlan) }
+                    if (unclear > 0) ReviewRow(unclear, onUnclear)
+                }
             }
         }
-        item { Spending(view.spentToday, view.spentThisMonth) }
-        if (unclear > 0) {
-            item { ReviewRow(unclear, onUnclear) }
+        item { Box(side) { SafePanel(view.safe, onPlan) } }
+        // Laid out as a sum: what is coming, what is owed, and what is left after both.
+        item {
+            Panel("Your", side, leaning = "dues") {
+                Column {
+                    DueLine(
+                        "To receive",
+                        signed("+", balances.toReceive),
+                        if (balances.toReceive.isPositive) Tone.income else Tone.muted,
+                        onPeople,
+                    )
+                    DueLine(
+                        "To pay",
+                        signed("−", balances.toPay),
+                        if (balances.toPay.isPositive) Tone.warning else Tone.muted,
+                        onPeople,
+                    )
+                    AmountLine(
+                        "After dues",
+                        balances.afterDues.format(),
+                        Modifier.lineAbove().padding(top = 12.dp),
+                        labelStyle = MaterialTheme.typography.titleMedium,
+                        amountStyle = MaterialTheme.typography.titleMedium,
+                    )
+                }
+            }
         }
         item {
-            Column {
-                SectionTitle("Recent", Modifier.padding(bottom = 8.dp))
+            Column(side) {
                 if (view.entries.isEmpty()) {
-                    Hint("Nothing recorded yet. Tap add after your next payment.")
+                    PictureCard(Art.RECEIPT, "No entries yet") {
+                        SectionTitle("Record your", leaning = "first payment")
+                        Hint("Tap Add after your next payment, or tap the microphone and say it.")
+                    }
+                    return@Column
                 }
-                view.entries.take(5).forEachIndexed { index, item ->
-                    EntryRow(item, first = index == 0, onClick = { onEntry(item.entry.id) })
+                SectionTitle("Recent", Modifier.padding(bottom = 10.dp), leaning = "entries")
+                RowsCard {
+                    view.entries.take(5).forEachIndexed { index, item ->
+                        EntryRow(item, first = index == 0, onClick = { onEntry(item.entry.id) })
+                    }
                 }
             }
         }
     }
 }
 
-/** The one orange card: the number the app is opened for. */
+/** The number the app is opened for, with the coin from the app's icon, and what is spent of it. */
 @Composable
-private fun Available(amount: Money) {
-    Column(
-        Modifier.fillMaxWidth().background(Tone.accent, CardShape).padding(20.dp)
-            .semantics(mergeDescendants = true) {},
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text("Available now", style = MaterialTheme.typography.labelMedium, color = Tone.onAccent)
-        BigAmount(amount.format(), color = Tone.onAccent)
-        Text("Banks, wallets and cash", style = MaterialTheme.typography.bodyMedium, color = Tone.onAccent)
+private fun Available(amount: Money, today: Money, month: Money) {
+    val large = LocalDensity.current.fontScale > 1.3f
+    val edge = Tone.outline
+    Stamped(fill = Tone.accent, depth = 5.dp, padding = 0.dp, gap = 0.dp) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 20.dp, bottom = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(
+                Modifier.weight(1f).clearAndSetSemantics { contentDescription = "Available now ${amount.format()}, banks, wallets and cash" },
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text("Available now", style = MaterialTheme.typography.titleMedium, color = Tone.onAccent)
+                BigAmount(rememberCounted(amount).format(), color = Tone.onAccent)
+                Text("Banks, wallets and cash", style = MaterialTheme.typography.bodyMedium, color = Tone.onAccent)
+            }
+            // Large text needs the room more.
+            if (!large) PlayfulCoin(108.dp)
+        }
+        val strip = Modifier.fillMaxWidth().background(Tone.panel)
+            .drawBehind { drawLine(edge, Offset.Zero, Offset(size.width, 0f), 2.dp.toPx()) }
+        if (large) {
+            Column(strip) {
+                Spent("Spent today", today, Modifier)
+                Spent("This month", month, Modifier)
+            }
+        } else {
+            Row(strip.height(IntrinsicSize.Min)) {
+                Spent("Spent today", today, Modifier.weight(1f))
+                Box(Modifier.width(2.dp).fillMaxHeight().background(edge))
+                Spent("This month", month, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Spent(label: String, amount: Money, modifier: Modifier) {
+    Column(modifier.padding(horizontal = 20.dp, vertical = 12.dp).semantics(mergeDescendants = true) {}) {
+        Hint(label)
+        Text(amount.format(), style = MaterialTheme.typography.headlineMedium.asAmount(), color = Tone.text)
     }
 }
 
 @Composable
 private fun SafePanel(safe: SafeToSpend?, onPlan: () -> Unit) {
     if (safe == null) {
-        Panel("Safe to spend") {
-            Hint("Tell the app when your salary comes, and it shows what you can spend each day until then.")
+        PictureCard(Art.CALENDAR, "Salary day not set") {
+            SectionTitle("Safe", leaning = "to spend")
+            Hint("Set your salary day to see what you can spend each day until then.")
             PillButton("Set salary day", onPlan, kind = ButtonKind.ACCENT)
         }
         return
     }
-    Panel("Safe to spend", Modifier.clip(CardShape).clickable(onClickLabel = "Open plan", onClick = onPlan)) {
-        Column(Modifier.semantics(mergeDescendants = true) {}) {
-            Text(
-                "${safe.perDay.format()} a day",
-                style = MaterialTheme.typography.displaySmall.asAmount(),
-                color = if (safe.left.isPositive) Tone.text else Tone.danger,
-            )
-            Hint(
-                if (safe.left.isPositive) "Lasts until your salary on ${formatDate(safe.payday)}, ${dayCount(safe.days)}"
-                else "What you owe and your coming bills use up everything until ${formatDate(safe.payday)}",
-            )
-        }
+    PictureCard(Art.CALENDAR, "Salary on ${formatDate(safe.payday)}", onClick = onPlan, action = "Open plan") {
+        SectionTitle("Safe", leaning = "to spend")
+        Text(
+            "${safe.perDay.format()} a day",
+            style = MaterialTheme.typography.displaySmall.asAmount(),
+            color = if (safe.left.isPositive) Tone.text else Tone.danger,
+        )
+        Hint(
+            if (safe.left.isPositive) "Lasts ${dayCount(safe.days)}, until your salary"
+            else "What you owe and your coming bills use up everything until then",
+        )
     }
 }
 
@@ -247,36 +307,10 @@ private fun DueLine(label: String, amount: String, amountColor: Color, onClick: 
     }
 }
 
-/** Side by side, one below the other when the font is large or the amounts are long. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun Spending(today: Money, month: Money) {
-    val stacked = LocalDensity.current.fontScale > 1.3f
-    Panel("Spending") {
-        FlowRow(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            maxItemsInEachRow = if (stacked) 1 else 2,
-        ) {
-            Spent("Today", today, Alignment.Start)
-            Spent("This month", month, if (stacked) Alignment.Start else Alignment.End)
-        }
-    }
-}
-
-@Composable
-private fun Spent(label: String, amount: Money, alignment: Alignment.Horizontal) {
-    Column(Modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = alignment) {
-        Hint(label)
-        Text(amount.format(), style = MaterialTheme.typography.headlineMedium.asAmount(), color = Tone.text)
-    }
-}
-
 @Composable
 private fun ReviewRow(count: Int, onClick: () -> Unit) = AttentionRow(
     if (count == 1) "1 entry needs review" else "$count entries need review",
-    "Say what these payments were",
+    if (count == 1) "Say what this payment was" else "Say what these payments were",
     "Review",
     onClick,
 )
@@ -284,10 +318,8 @@ private fun ReviewRow(count: Int, onClick: () -> Unit) = AttentionRow(
 /** Something that needs a look. Tapping it goes there. */
 @Composable
 private fun AttentionRow(title: String, detail: String, action: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(CardShape).background(Tone.warningFill)
-            .clickable(onClickLabel = action, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+    Stamped(fill = Tone.warningFill, shape = FieldShape, depth = 3.dp, padding = 0.dp, onClick = onClick, action = action) { Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
@@ -295,5 +327,5 @@ private fun AttentionRow(title: String, detail: String, action: String, onClick:
             Text(detail, style = MaterialTheme.typography.bodyMedium, color = Tone.warning)
         }
         Icon(Icons.Forward, contentDescription = null, tint = Tone.warning)
-    }
+    } }
 }

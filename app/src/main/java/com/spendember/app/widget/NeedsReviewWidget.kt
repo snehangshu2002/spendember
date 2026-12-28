@@ -37,7 +37,8 @@ data class ReviewModel(val count: Int, val newest: Entry?, val canCategorise: Bo
 private data class ReviewChoice(val label: String, val description: String, val action: Action)
 
 class NeedsReviewWidget : LedgerWidget<ReviewModel>() {
-    override val title = "Needs review"
+    override val title = "Needs"
+    override val slanted = "review"
 
     override fun read(data: LedgerSnapshot, balances: Balances): ReviewModel {
         val newest = newestUnclear(balances)
@@ -53,11 +54,12 @@ class NeedsReviewWidget : LedgerWidget<ReviewModel>() {
         val newest = model.newest
         WidgetFrame(
             title,
-            warning = true,
+            slanted,
+            Card.WARNING,
             onClick = if (newest == null) actionStartActivity<MainActivity>() else null,
         ) {
             if (newest == null) {
-                Text("All clear", style = words(14f, WidgetTone.muted))
+                Text("All clear", style = words(14f, WidgetTone.warning))
             } else {
                 Unclear(model.count, newest, model.canCategorise)
             }
@@ -106,6 +108,7 @@ private fun Unclear(count: Int, newest: Entry, canCategorise: Boolean) {
                     onClick = choice.action,
                     width = column,
                     modifier = GlanceModifier.defaultWeight(),
+                    sizedFor = choices.maxBy { it.label.length }.label,
                 )
             }
         }

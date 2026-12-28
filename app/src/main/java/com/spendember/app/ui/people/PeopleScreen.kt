@@ -1,6 +1,7 @@
 package com.spendember.app.ui.people
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,19 +22,25 @@ import androidx.compose.ui.unit.dp
 import com.spendember.app.core.total
 import com.spendember.app.ledger.DueDirection
 import com.spendember.app.ui.AmountLine
+import com.spendember.app.ui.Art
 import com.spendember.app.ui.ButtonKind
 import com.spendember.app.ui.Hint
 import com.spendember.app.ui.LIST_END
 import com.spendember.app.ui.LedgerView
 import com.spendember.app.ui.ListRow
+import com.spendember.app.ui.PART_GAP
 import com.spendember.app.ui.Panel
 import com.spendember.app.ui.PersonItem
+import com.spendember.app.ui.PictureCard
 import com.spendember.app.ui.PillButton
 import com.spendember.app.ui.Progress
+import com.spendember.app.ui.RowsCard
+import com.spendember.app.ui.SIDE
 import com.spendember.app.ui.SectionTitle
 import com.spendember.app.ui.TaskScreen
 import com.spendember.app.ui.Warning
 import com.spendember.app.ui.formatDate
+import com.spendember.app.ui.signed
 import com.spendember.app.ui.theme.Tone
 import com.spendember.app.ui.theme.asAmount
 
@@ -42,16 +48,31 @@ import com.spendember.app.ui.theme.asAmount
 fun PeopleScreen(view: LedgerView, onPerson: (Long) -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = LIST_END),
+        contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 12.dp, bottom = LIST_END),
     ) {
         if (view.people.isEmpty()) {
-            item { Hint("Nobody yet. A person appears here when you add money lent, borrowed or shared.") }
+            item {
+                PictureCard(Art.PEOPLE, "Nobody yet") {
+                    SectionTitle("Who owes", leaning = "whom")
+                    Hint("A person appears here when you add money lent, borrowed or shared.")
+                }
+            }
         } else {
-            item { DuesTotal(view) }
-            item { SectionTitle("People", Modifier.padding(top = 16.dp, bottom = 8.dp)) }
+            item { Box(Modifier.padding(bottom = PART_GAP)) { DuesTotal(view) } }
         }
-        itemsIndexed(view.people, key = { _, item -> item.person.id }) { index, item ->
-            PersonRow(item, late = view.lateDues.any { it.person.id == item.person.id }, first = index == 0, onClick = { onPerson(item.person.id) })
+        if (view.people.isNotEmpty()) {
+            item {
+                RowsCard {
+                    view.people.forEachIndexed { index, item ->
+                        PersonRow(
+                            item,
+                            late = view.lateDues.any { it.person.id == item.person.id },
+                            first = index == 0,
+                            onClick = { onPerson(item.person.id) },
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -60,14 +81,15 @@ fun PeopleScreen(view: LedgerView, onPerson: (Long) -> Unit) {
 @Composable
 private fun DuesTotal(view: LedgerView) {
     val toPay = view.balances.toPay
-    Panel("Dues total") {
+    val count = view.people.size
+    PictureCard(Art.PEOPLE, if (count == 1) "1 person" else "$count people") {
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Total("To receive", "+" + view.balances.toReceive.format(), Tone.income, Alignment.Start)
-            Total("To pay", "−" + toPay.format(), if (toPay.isPositive) Tone.warning else Tone.muted, Alignment.End)
+            Total("To receive", signed("+", view.balances.toReceive), Tone.income, Alignment.Start)
+            Total("To pay", signed("−", toPay), if (toPay.isPositive) Tone.warning else Tone.muted, Alignment.End)
         }
     }
 }
@@ -152,7 +174,7 @@ fun PersonScreen(
         if (found.history.isEmpty()) {
             Hint("No entries with this person.")
         }
-        Column {
+        if (found.history.isNotEmpty()) RowsCard {
             found.history.forEachIndexed { index, event ->
                 val date = formatDate(event.at.atZone(view.zone).toLocalDate())
                 val due = event.stillDue
@@ -188,7 +210,7 @@ private fun DuePanel(view: LedgerView, personId: Long, direction: DueDirection) 
         AmountLine("Original", original.format(), labelColor = Tone.muted)
         AmountLine(
             "Paid",
-            (if (receiving) "+" else "−") + paid.format(),
+            signed(if (receiving) "+" else "−", paid),
             labelColor = Tone.muted,
             amountColor = if (receiving) Tone.income else Tone.text,
         )

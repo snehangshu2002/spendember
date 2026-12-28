@@ -9,6 +9,7 @@ import androidx.glance.action.actionStartActivity
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
@@ -27,7 +28,8 @@ private const val BUTTON_WIDTH = 116f
 private const val ROW_HEIGHT = 54f
 
 class DuesWidget : LedgerWidget<List<Receivable>>() {
-    override val title = "Dues"
+    override val title = "Who owes"
+    override val slanted = "you"
 
     override fun read(data: LedgerSnapshot, balances: Balances): List<Receivable> = receivables(balances)
 
@@ -37,13 +39,17 @@ class DuesWidget : LedgerWidget<List<Receivable>>() {
         // At most 10 children fit in a widget column.
         val fits = ((LocalSize.current.height.value - frameHeight()) / ROW_HEIGHT).toInt().coerceIn(2, 8)
         val room = innerWidth() - BUTTON_WIDTH - 8f
-        WidgetFrame(title, onClick = if (model.isEmpty()) actionStartActivity<MainActivity>() else null) {
+        WidgetFrame(title, slanted, onClick = if (model.isEmpty()) actionStartActivity<MainActivity>() else null) {
             if (model.isEmpty()) {
                 Text("No dues", style = words(14f, WidgetTone.muted))
             }
             model.take(fits).forEachIndexed { index, due ->
                 Column(GlanceModifier.fillMaxWidth()) {
-                    if (index > 0) Spacer(GlanceModifier.height(6.dp))
+                    if (index > 0) {
+                        Spacer(GlanceModifier.height(2.dp))
+                        Spacer(GlanceModifier.fillMaxWidth().height(1.dp).background(WidgetTone.line))
+                        Spacer(GlanceModifier.height(3.dp))
+                    }
                     Row(
                         GlanceModifier.fillMaxWidth().height(48.dp),
                         verticalAlignment = Alignment.CenterVertically,

@@ -19,9 +19,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -31,6 +34,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.spendember.app.core.crypto.DatabaseKeyLostException
 import com.spendember.app.ui.Loading
+import com.spendember.app.ui.LocalCovered
+import com.spendember.app.ui.OpeningScene
 import com.spendember.app.ui.SpendemberRoot
 import com.spendember.app.ui.theme.SpendemberTheme
 import com.spendember.app.ui.voice.VoiceActivity
@@ -54,23 +59,37 @@ class MainActivity : ComponentActivity() {
         setContent {
             SpendemberTheme {
                 Surface(Modifier.fillMaxSize()) {
-                    when (startup.status) {
-                        Startup.OPENING -> Loading()
-                        Startup.READY -> SpendemberRoot(
-                            app.graph.store,
-                            app.graph.writer,
-                            onVoice = { startActivity(VoiceActivity.intent(this)) },
-                            editEntryId = editEntryId,
-                            onEditOpened = { editEntryId = 0 },
-                        )
-                        Startup.KEY_LOST -> CannotOpen(
-                            "Your data cannot be opened",
-                            "The key that unlocks the saved ledger is no longer on this phone. " +
-                                "Nothing was deleted. Keep the app installed and do not clear its storage.",
-                        )
-                        Startup.FAILED -> CannotOpen(
-                            "Spendember could not start",
-                            "Nothing was deleted. Close the app and open it again.",
+                    // Not when a widget opened the app to edit something.
+                    var opening by rememberSaveable { mutableStateOf(editEntryId == 0L) }
+                    var covered by rememberSaveable { mutableStateOf(opening) }
+                    var landed by remember { mutableStateOf(!opening) }
+                    CompositionLocalProvider(LocalCovered provides covered) {
+                        if (landed) when (startup.status) {
+                            Startup.OPENING -> if (!opening) Loading()
+                            Startup.READY -> SpendemberRoot(
+                                app.graph.store,
+                                app.graph.writer,
+                                onVoice = { startActivity(VoiceActivity.intent(this)) },
+                                editEntryId = editEntryId,
+                                onEditOpened = { editEntryId = 0 },
+                            )
+                            Startup.KEY_LOST -> CannotOpen(
+                                "Your data cannot be opened",
+                                "The key that unlocks the saved ledger is no longer on this phone. " +
+                                    "Nothing was deleted. Keep the app installed and do not clear its storage.",
+                            )
+                            Startup.FAILED -> CannotOpen(
+                                "Spendember could not start",
+                                "Nothing was deleted. Close the app and open it again.",
+                            )
+                        }
+                    }
+                    if (opening) {
+                        OpeningScene(
+                            ready = startup.status != Startup.OPENING,
+                            onLanded = { landed = true },
+                            onLift = { covered = false },
+                            onDone = { opening = false },
                         )
                     }
                 }

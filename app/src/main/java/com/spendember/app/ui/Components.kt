@@ -1,6 +1,10 @@
 package com.spendember.app.ui
 
 import android.text.format.DateFormat
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,13 +27,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
@@ -45,7 +50,9 @@ import androidx.compose.material3.TimeInput
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -54,10 +61,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -70,14 +79,12 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -85,6 +92,7 @@ import com.spendember.app.core.Money
 import com.spendember.app.ledger.Direction
 import com.spendember.app.ui.theme.CardShape
 import com.spendember.app.ui.theme.FieldShape
+import com.spendember.app.ui.theme.Leaning
 import com.spendember.app.ui.theme.PillShape
 import com.spendember.app.ui.theme.Tone
 import com.spendember.app.ui.theme.asAmount
@@ -93,32 +101,55 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 
-// The parts every screen is built from. Cards are soft fills without lines; only main buttons have an
-// outline and a hard shadow.
+// The parts every screen is built from: paper cards with a pen line around them and a hard shadow.
+// Pressing a card or a button pushes it onto its shadow.
 
 /** Room at the end of a tab's list so the add button never covers the last row. */
 val LIST_END = 96.dp
 
+/** Space at the sides of every screen. */
+val SIDE = 20.dp
+
+/** Space between the parts of a screen. */
+val PART_GAP = 24.dp
+
 // ---------- Headers and page frames ----------
 
-/** The name and the light or dark switch at the top of the tabs. */
+/**
+ * The top of the sections. Home has the app's name, the others "Your" and their own. The titles slide with
+ * the pages, following [position], as in 1.5 for halfway between the second and the third.
+ */
 @Composable
-fun AppHeader() {
+fun AppHeader(position: () -> Float) {
     val context = LocalContext.current
     val dark = isSystemInDarkTheme()
     Row(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().padding(start = SIDE, end = SIDE - 2.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            buildAnnotatedString {
-                append("spend")
-                withStyle(ACCENT_WORD.copy(color = Tone.accentText)) { append("ember") }
-            },
-            style = MaterialTheme.typography.headlineLarge,
-            modifier = Modifier.weight(1f).clearAndSetSemantics { contentDescription = "Spendember"; heading() },
-        )
+        val near by remember {
+            derivedStateOf { floor(position()).toInt()..ceil(position()).toInt() }
+        }
+        Box(Modifier.weight(1f)) {
+            Tab.entries.filter { it.ordinal in near }.forEach { tab ->
+                key(tab) {
+                    val slide = Modifier.graphicsLayer {
+                        val away = tab.ordinal - position()
+                        translationX = away * size.width
+                        alpha = (1f - abs(away) * 1.4f).coerceIn(0f, 1f)
+                    }
+                    // As wide as the header, so that two titles never touch.
+                    Box(slide.fillMaxWidth()) {
+                        if (tab == Tab.HOME) Wordmark("spend", "ember", "Spendember", size = 32.dp, underline = true)
+                        else Wordmark("Your ", tab.label.lowercase(), tab.label, size = 32.dp, leaningInk = Tone.text)
+                    }
+                }
+            }
+        }
         IconButton(
             icon = if (dark) Icons.Sun else Icons.Moon,
             description = if (dark) "Use light colours" else "Use dark colours",
@@ -127,17 +158,13 @@ fun AppHeader() {
     }
 }
 
-/** The one word in a title that leans, as in "spend*ember*". */
-private val ACCENT_WORD =
-    SpanStyle(fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Normal)
-
 /** A title with a back button, for screens opened from a tab. */
 @Composable
 fun TaskHeader(title: String, onBack: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(start = SIDE, end = SIDE, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         IconButton(Icons.Back, "Back", onBack)
         Text(
@@ -159,13 +186,14 @@ fun TaskScreen(
     Column(Modifier.fillMaxSize()) {
         TaskHeader(title, onBack)
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = SIDE, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
             content = content,
         )
         if (footer != null) {
             Column(
-                Modifier.fillMaxWidth().background(Tone.surface).padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().background(Tone.surface).padding(horizontal = SIDE, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 content = footer,
             )
@@ -175,10 +203,14 @@ fun TaskScreen(
 
 // ---------- Text ----------
 
+/** [leaning] is the end of the title, set in the slanted type. */
 @Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+fun SectionTitle(text: String, modifier: Modifier = Modifier, leaning: String = "") {
     Text(
-        text,
+        buildAnnotatedString {
+            append(text)
+            if (leaning.isNotEmpty()) withStyle(Leaning) { append(" $leaning") }
+        },
         style = MaterialTheme.typography.headlineMedium,
         modifier = modifier.semantics { heading() },
     )
@@ -201,7 +233,7 @@ fun ErrorText(message: String?, modifier: Modifier = Modifier) {
         message,
         color = Tone.danger,
         style = MaterialTheme.typography.bodyMedium,
-        modifier = modifier.fillMaxWidth().background(Tone.dangerFill, FieldShape)
+        modifier = modifier.fillMaxWidth().background(Tone.dangerFill, FieldShape).border(1.5.dp, Tone.danger, FieldShape)
             .padding(horizontal = 16.dp, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
     )
 }
@@ -213,7 +245,7 @@ fun Warning(text: String, modifier: Modifier = Modifier) {
         text,
         style = MaterialTheme.typography.bodyMedium,
         color = Tone.warning,
-        modifier = modifier.fillMaxWidth().background(Tone.warningFill, FieldShape)
+        modifier = modifier.fillMaxWidth().background(Tone.warningFill, FieldShape).border(1.5.dp, Tone.warning, FieldShape)
             .padding(horizontal = 16.dp, vertical = 12.dp),
     )
 }
@@ -226,7 +258,7 @@ fun Hint(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun Loading(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-        Text("Opening your ledger...", color = Tone.muted)
+        Text("Opening your ledger", color = Tone.muted)
     }
 }
 
@@ -268,44 +300,117 @@ fun BigAmount(
             .copy(color = color, lineHeight = TextUnit.Unspecified, textAlign = textAlign),
         maxLines = 1,
         softWrap = false,
-        autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 38.sp),
+        autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 40.sp),
     )
 }
 
 /** How much of something is used, from 0 to 100. The words beside it say the same. */
 @Composable
 fun Progress(percent: Int, modifier: Modifier = Modifier, color: Color = Tone.accent) {
-    Box(modifier.fillMaxWidth().height(8.dp).background(Tone.field, PillShape)) {
-        val part = percent.coerceIn(0, 100) / 100f
-        if (part > 0f) Box(Modifier.fillMaxWidth(part).fillMaxHeight().background(color, PillShape))
+    val grown by rememberEntrance(200, tween(800))
+    val part by animateFloatAsState(percent.coerceIn(0, 100) / 100f, label = "progress")
+    Box(
+        modifier.fillMaxWidth().height(14.dp).clip(PillShape).background(Tone.field).border(1.5.dp, Tone.outline, PillShape),
+    ) {
+        if (percent > 0) Box(Modifier.fillMaxWidth(part * grown).fillMaxHeight().background(color).border(1.5.dp, Tone.outline))
     }
 }
 
 // ---------- Panels and rows ----------
 
-/** A soft card. [warning] tints it for something that needs attention. */
+/**
+ * A paper card with a pen line and a hard shadow. It pops up when it first appears and, with [onClick],
+ * is pushed onto its shadow by a finger.
+ */
+@Composable
+fun Stamped(
+    modifier: Modifier = Modifier,
+    fill: Color = Tone.panel,
+    shape: RoundedCornerShape = CardShape,
+    depth: Dp = 4.dp,
+    padding: Dp = 18.dp,
+    gap: Dp = 8.dp,
+    onClick: (() -> Unit)? = null,
+    action: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val push by animateFloatAsState(if (pressed) 1f else 0f, spring(stiffness = 1500f), label = "push")
+    val risen by rememberEntrance()
+    val line = Tone.outline
+    Box(modifier.fillMaxWidth().hardShadow(line, depth, shape).padding(end = depth, bottom = depth)) {
+        Column(
+            Modifier.fillMaxWidth()
+                .graphicsLayer {
+                    val down = depth.toPx() * (push + 1f - risen)
+                    translationX = down
+                    translationY = down
+                }
+                .clip(shape).background(fill).border(2.dp, line, shape)
+                .then(
+                    if (onClick == null) Modifier
+                    else Modifier.clickable(source, indication = null, onClickLabel = action, role = Role.Button, onClick = onClick),
+                )
+                .padding(padding),
+            verticalArrangement = Arrangement.spacedBy(gap),
+            content = content,
+        )
+    }
+}
+
+private fun Modifier.hardShadow(color: Color, depth: Dp, shape: RoundedCornerShape): Modifier = drawBehind {
+    val gap = depth.toPx()
+    val face = Size(size.width - gap, size.height - gap)
+    translate(gap, gap) { drawOutline(shape.createOutline(face, layoutDirection, this), color) }
+}
+
+/** A card with a title. [leaning] is the end of the title, set in the slanted type. */
 @Composable
 fun Panel(
     title: String,
     modifier: Modifier = Modifier,
-    warning: Boolean = false,
+    leaning: String = "",
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(
-        modifier.fillMaxWidth().background(if (warning) Tone.warningFill else Tone.panel, CardShape).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            title,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (warning) Tone.warning else Tone.muted,
-            modifier = Modifier.semantics { heading() },
-        )
+    Stamped(modifier) {
+        SectionTitle(title, leaning = leaning)
         content()
     }
 }
 
-/** Title and detail on the left, amount on the right. Rows leave a small gap, except above the [first]. */
+/** A card with a picture on top. [note] is a small line above its content. */
+@Composable
+fun PictureCard(
+    art: Art,
+    note: String,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    action: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Stamped(modifier, padding = 0.dp, gap = 0.dp, onClick = onClick, action = action) {
+        PictureBand(art)
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(note, style = MaterialTheme.typography.labelSmall, color = Tone.muted)
+            content()
+        }
+    }
+}
+
+/** Rows that share one card. */
+@Composable
+fun RowsCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
+    Stamped(modifier, padding = 0.dp, gap = 0.dp, content = content)
+
+/** A thin line along the top edge, between one row and the next. */
+@Composable
+fun Modifier.lineAbove(show: Boolean = true): Modifier {
+    val color = Tone.line
+    return if (!show) this else drawBehind { drawLine(color, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }
+}
+
+/** Title and detail on the left, amount on the right. A thin line parts the rows. Goes in a [RowsCard]. */
 @Composable
 fun ListRow(
     title: String,
@@ -319,10 +424,9 @@ fun ListRow(
     detailColor: Color = Tone.muted,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(top = if (first) 0.dp else 6.dp)
-            .clip(FieldShape).background(Tone.panel)
+        modifier = modifier.fillMaxWidth().lineAbove(!first)
             .clickable(onClickLabel = "Open details", onClick = onClick)
-            .heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+            .heightIn(min = 68.dp).padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
@@ -337,6 +441,9 @@ fun ListRow(
         )
     }
 }
+
+/** The amount with its [sign], which nothing at all does not need. */
+fun signed(sign: String, amount: Money): String = if (amount == Money.ZERO) amount.format() else sign + amount.format()
 
 /** "+" or "−" as money joins or leaves what I own; nothing when it does neither. */
 fun signOf(item: EntryItem): String = when {
@@ -371,19 +478,21 @@ fun EntryRow(item: EntryItem, first: Boolean, onClick: () -> Unit, modifier: Mod
 
 enum class ButtonKind { PRIMARY, SECONDARY, ACCENT, DANGER }
 
-private val SHADOW = 3.dp
-
-/** The outlined pill with a hard shadow. Pressing pushes it onto its shadow. */
+/** A button with a pen line and a hard shadow. Pressing pushes it onto its shadow. */
 @Composable
 private fun MainFrame(
     onClick: () -> Unit,
     description: String,
     fill: Color,
     modifier: Modifier = Modifier,
+    size: Dp = 52.dp,
+    depth: Dp = 3.dp,
+    side: Dp = 14.dp,
     content: @Composable RowScope.() -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
+    val push by animateFloatAsState(if (pressed) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 1500f), label = "push")
     val line = Tone.outline
     Box(
         modifier
@@ -393,19 +502,17 @@ private fun MainFrame(
                 role = Role.Button
                 onClick { onClick(); true }
             }
-            .drawBehind {
-                val gap = SHADOW.toPx()
-                val face = Size(size.width - gap, size.height - gap)
-                drawRoundRect(line, Offset(gap, gap), face, CornerRadius(face.height / 2))
-            }
-            .padding(end = SHADOW, bottom = SHADOW),
+            .hardShadow(line, depth, PillShape)
+            .padding(end = depth, bottom = depth),
         propagateMinConstraints = true,
     ) {
-        val push = if (pressed) SHADOW else 0.dp
         Row(
-            Modifier.offset(push, push).heightIn(min = 52.dp).widthIn(min = 52.dp)
+            Modifier.graphicsLayer {
+                translationX = depth.toPx() * push
+                translationY = depth.toPx() * push
+            }.heightIn(min = size).widthIn(min = size)
                 .background(fill, PillShape).border(2.dp, line, PillShape)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .padding(horizontal = side, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
             content = content,
@@ -413,22 +520,37 @@ private fun MainFrame(
     }
 }
 
-/** The round microphone beside the add button. */
+/** The microphone and the add button over every tab. They bounce in, one after the other. */
 @Composable
-fun MicButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    MainFrame(onClick, "Add by voice", Tone.panel, modifier) {
-        Icon(Icons.Mic, contentDescription = null, tint = Tone.text)
+fun AddButtons(onVoice: () -> Unit, onAdd: () -> Unit) {
+    val mic by rememberEntrance(350)
+    val add by rememberEntrance(470)
+    fun Modifier.bounce(part: () -> Float) = graphicsLayer {
+        scaleX = part()
+        scaleY = part()
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        MainFrame(onVoice, "Add by voice", Tone.panel, Modifier.bounce { mic }) {
+            Icon(Icons.Mic, null, Modifier.graphicsLayer { rotationZ = (1f - mic) * 60f }, tint = Tone.text)
+        }
+        MainFrame(onAdd, "Add", Tone.accent, Modifier.bounce { add }) {
+            Icon(Icons.Plus, null, Modifier.graphicsLayer { rotationZ = (1f - add) * -180f }, tint = Tone.onAccent)
+            Text(
+                "Add",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = Tone.onAccent,
+                modifier = Modifier.padding(horizontal = 6.dp),
+            )
+        }
     }
 }
 
 /** A small round button with only an icon. */
 @Composable
 fun IconButton(icon: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Box(
-        modifier.size(48.dp).clip(PillShape).background(Tone.panel).clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = description, tint = Tone.text)
+    MainFrame(onClick, description, Tone.panel, modifier, size = 46.dp, depth = 2.dp, side = 8.dp) {
+        Icon(icon, contentDescription = null, Modifier.size(22.dp), tint = Tone.text)
     }
 }
 
@@ -443,42 +565,38 @@ fun PillButton(
     description: String = label,
     icon: ImageVector? = null,
 ) {
-    if (kind == ButtonKind.PRIMARY && enabled) {
-        MainFrame(onClick, description, Tone.accent, modifier) {
-            if (icon != null) Icon(icon, contentDescription = null, tint = Tone.onAccent)
-            Text(
-                label,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = Tone.onAccent,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 6.dp),
-            )
-        }
-        return
-    }
-    val (fill, ink) = when {
-        !enabled -> Tone.field to Tone.muted
-        kind == ButtonKind.ACCENT -> Tone.accentFill to Tone.accentText
-        kind == ButtonKind.DANGER -> Tone.dangerFill to Tone.danger
-        else -> Tone.field to Tone.text
-    }
-    Row(
-        modifier.heightIn(min = 48.dp).clip(PillShape).background(fill)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) Icon(icon, contentDescription = null, tint = ink)
+    @Composable
+    fun Label(ink: Color, bold: Boolean) {
+        if (icon != null) Icon(icon, contentDescription = null, Modifier.size(20.dp), tint = ink)
         Text(
             label,
             style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.SemiBold,
             color = ink,
             textAlign = TextAlign.Center,
             modifier = Modifier.clearAndSetSemantics { contentDescription = description },
         )
     }
+    if (enabled && (kind == ButtonKind.PRIMARY || kind == ButtonKind.ACCENT)) {
+        MainFrame(
+            onClick, description, Tone.accent, modifier,
+            size = if (kind == ButtonKind.PRIMARY) 52.dp else 46.dp, side = 20.dp,
+        ) { Label(Tone.onAccent, bold = true) }
+        return
+    }
+    val (fill, ink) = when {
+        !enabled -> Tone.field to Tone.muted
+        kind == ButtonKind.DANGER -> Tone.dangerFill to Tone.danger
+        else -> Tone.panel to Tone.text
+    }
+    Row(
+        modifier.heightIn(min = 48.dp).clip(PillShape).background(fill)
+            .border(1.5.dp, if (enabled) ink else Tone.line, PillShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) { Label(ink, bold = false) }
 }
 
 /** What is chosen turns orange and, with [tick], also gets a tick. */
@@ -487,21 +605,23 @@ private fun ChoiceBox(
     text: String,
     selected: Boolean,
     modifier: Modifier,
+    shape: RoundedCornerShape = FieldShape,
     ink: Color = Tone.text,
     tick: Boolean = true,
 ) {
+    val fill by animateColorAsState(if (selected) Tone.accent else Tone.panel, label = "choice")
     Row(
-        modifier.heightIn(min = 48.dp).background(if (selected) Tone.accentFill else Tone.field)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier.heightIn(min = 48.dp).background(fill).border(if (selected) 2.dp else 1.5.dp, Tone.outline, shape)
+            .padding(horizontal = if (tick) 16.dp else 13.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (selected && tick) Icon(Icons.Check, null, Modifier.size(18.dp), tint = Tone.accentText)
+        if (selected && tick) Icon(Icons.Check, null, Modifier.size(18.dp), tint = Tone.onAccent)
         Text(
             text,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) Tone.accentText else ink,
+            color = if (selected) Tone.onAccent else ink,
         )
     }
 }
@@ -519,6 +639,7 @@ fun FilterChoice(label: String, selected: Boolean, onSelect: () -> Unit, ink: Co
         text = label,
         selected = selected,
         modifier = Modifier.clip(PillShape).selectable(selected, role = Role.RadioButton, onClick = onSelect),
+        shape = PillShape,
         ink = ink,
         tick = false,
     )
@@ -573,7 +694,8 @@ private fun PickerField(label: String, value: String, onClick: () -> Unit, modif
     Column(modifier) {
         FieldLabel(label, Modifier.clearAndSetSemantics {})
         Box(
-            Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(FieldShape).background(Tone.field)
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(FieldShape).background(Tone.panel)
+                .border(1.5.dp, Tone.outline, FieldShape)
                 .clickable(role = Role.Button, onClickLabel = "Change", onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             contentAlignment = Alignment.CenterStart,

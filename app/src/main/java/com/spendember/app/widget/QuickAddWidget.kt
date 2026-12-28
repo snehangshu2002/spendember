@@ -12,7 +12,6 @@ import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
-import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -23,16 +22,12 @@ import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.currentState
 import androidx.glance.layout.Alignment
-import androidx.glance.layout.Box
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.width
-import androidx.glance.semantics.contentDescription
-import androidx.glance.semantics.semantics
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.Text
 import com.spendember.app.MainActivity
@@ -58,7 +53,8 @@ data class QuickAddModel(
 private data class Choice(val label: String, val description: String, val action: Action, val accent: Boolean)
 
 class QuickAddWidget : LedgerWidget<QuickAddModel>() {
-    override val title = "Quick add"
+    override val title = "Quick"
+    override val slanted = "add"
 
     override fun read(data: LedgerSnapshot, balances: Balances) = QuickAddModel(
         hasCash = cashAccount(data) != null,
@@ -105,8 +101,9 @@ class QuickAddWidget : LedgerWidget<QuickAddModel>() {
             ),
         )
 
-        WidgetFrame(title) {
+        WidgetFrame(title, slanted) {
             listOf(choices, others).forEachIndexed { index, line ->
+                val longest = line.maxBy { it.label.length }.label
                 val column = (innerWidth() - 4f * (line.size - 1)) / line.size
                 if (index > 0) Spacer(GlanceModifier.height(4.dp))
                 Row(GlanceModifier.fillMaxWidth()) {
@@ -119,6 +116,7 @@ class QuickAddWidget : LedgerWidget<QuickAddModel>() {
                             width = column,
                             modifier = GlanceModifier.defaultWeight(),
                             accent = choice.accent,
+                            sizedFor = longest,
                         )
                     }
                 }
@@ -144,13 +142,13 @@ private fun UndoRow(name: String) {
             style = words(fit(added, innerWidth() - 108f, 14f)),
             maxLines = 1,
         )
-        Box(
-            GlanceModifier.width(96.dp).fillMaxHeight().clickable(actionRunCallback<UndoAction>())
-                .semantics { contentDescription = "Undo $name" },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("Undo", style = words(14f, WidgetTone.accentText, bold = true), maxLines = 1)
-        }
+        WidgetButton(
+            label = "Undo",
+            description = "Undo $name",
+            onClick = actionRunCallback<UndoAction>(),
+            width = 96f,
+            modifier = GlanceModifier.width(96.dp),
+        )
     }
 }
 

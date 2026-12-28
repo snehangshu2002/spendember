@@ -9,8 +9,10 @@ import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -134,6 +136,7 @@ private fun QuickEntry(model: QuickEntryViewModel, onClose: () -> Unit, onOpenAp
         shape = CardShape,
         color = Tone.surface,
         contentColor = Tone.text,
+        border = BorderStroke(2.dp, Tone.outline),
     ) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
@@ -155,7 +158,7 @@ private fun QuickEntry(model: QuickEntryViewModel, onClose: () -> Unit, onOpenAp
                     Hint("Your ledger could not be opened here.")
                     PillButton("Open Spendember", onOpenApp, Modifier.fillMaxWidth())
                 }
-                data == null -> Hint("Opening your ledger...")
+                data == null -> Hint("Opening your ledger")
                 personId == null -> SpendingForm(model, data, onOpenApp)
                 else -> ReceivedForm(model, data, personId)
             }
@@ -233,7 +236,7 @@ private fun AmountBox(amount: String) {
     val style = MaterialTheme.typography.displayMedium.asAmount()
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .background(Tone.accentFill, FieldShape)
+            .background(Tone.accentFill, FieldShape).border(2.dp, Tone.outline, FieldShape)
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .clearAndSetSemantics {
                 contentDescription = "Amount ${amount.ifEmpty { "0" }} rupees"
@@ -280,7 +283,7 @@ private fun PadAndSave(model: QuickEntryViewModel) {
 private fun PadKey(key: String, onClick: () -> Unit, modifier: Modifier) {
     val back = key == BACKSPACE
     Box(
-        modifier.heightIn(min = 52.dp).clip(FieldShape).background(Tone.field)
+        modifier.heightIn(min = 52.dp).clip(FieldShape).background(Tone.panel).border(1.5.dp, Tone.outline, FieldShape)
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

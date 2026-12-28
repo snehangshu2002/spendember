@@ -1,16 +1,20 @@
 package com.spendember.app.widget
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceModifier
 import androidx.glance.action.actionStartActivity
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.width
 import androidx.glance.text.Text
-import androidx.glance.text.TextAlign
 import com.spendember.app.MainActivity
 import com.spendember.app.core.Money
 import com.spendember.app.ledger.Balances
@@ -18,22 +22,29 @@ import com.spendember.app.ledger.LedgerSnapshot
 import java.time.Instant
 import java.time.ZoneId
 
+/** The line between the two figures, and the space after it. */
+private const val GAP = 16f
+
 class TodayWidget : LedgerWidget<Spending>() {
-    override val title = "Today"
+    override val title = "Your"
+    override val slanted = "spending"
 
     override fun read(data: LedgerSnapshot, balances: Balances): Spending =
         spending(balances, Instant.now(), ZoneId.systemDefault())
 
     @Composable
     override fun Body(model: Spending) {
-        val column = innerWidth() / 2
-        WidgetFrame(title, onClick = actionStartActivity<MainActivity>()) {
-            Row(GlanceModifier.fillMaxWidth()) {
+        val column = (innerWidth() - GAP) / 2
+        WidgetFrame(title, slanted, onClick = actionStartActivity<MainActivity>()) {
+            if (isTall()) Spacer(GlanceModifier.defaultWeight())
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(GlanceModifier.defaultWeight()) {
-                    Figure("Spent today", model.today, column, TextAlign.Start)
+                    Figure("Spent today", model.today, column)
                 }
-                Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.End) {
-                    Figure("This month", model.month, column, TextAlign.End)
+                Spacer(GlanceModifier.width(2.dp).height(if (isTall()) 54.dp else 40.dp).background(WidgetTone.outline))
+                Spacer(GlanceModifier.width((GAP - 2f).dp))
+                Column(GlanceModifier.defaultWeight()) {
+                    Figure("This month", model.month, column)
                 }
             }
         }
@@ -41,18 +52,18 @@ class TodayWidget : LedgerWidget<Spending>() {
 }
 
 @Composable
-private fun Figure(label: String, amount: Money, width: Float, align: TextAlign) {
+private fun Figure(label: String, amount: Money, width: Float) {
     val text = amount.format()
     Text(
         label,
         modifier = GlanceModifier.fillMaxWidth(),
-        style = words(fit(label, width, 14f), WidgetTone.muted, align = align),
+        style = words(fit(label, width, 14f), WidgetTone.muted),
         maxLines = 1,
     )
     Text(
         text,
         modifier = GlanceModifier.fillMaxWidth(),
-        style = words(fit(text, width, 18f), bold = true, align = align),
+        style = words(fit(text, width, if (isTall()) 26f else 20f), bold = true),
         maxLines = 1,
     )
 }

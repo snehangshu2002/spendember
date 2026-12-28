@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,7 +20,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.spendember.app.core.Money
@@ -34,6 +31,7 @@ import com.spendember.app.ledger.SafeToSpend
 import com.spendember.app.reminder.rememberNotificationRequest
 import com.spendember.app.ui.AmountField
 import com.spendember.app.ui.AmountLine
+import com.spendember.app.ui.Art
 import com.spendember.app.ui.ButtonKind
 import com.spendember.app.ui.ChoiceRow
 import com.spendember.app.ui.DateButton
@@ -46,15 +44,19 @@ import com.spendember.app.ui.InputField
 import com.spendember.app.ui.LIST_END
 import com.spendember.app.ui.LedgerView
 import com.spendember.app.ui.ListRow
-import com.spendember.app.ui.Panel
+import com.spendember.app.ui.PART_GAP
+import com.spendember.app.ui.PictureCard
 import com.spendember.app.ui.PillButton
 import com.spendember.app.ui.Progress
+import com.spendember.app.ui.RowsCard
+import com.spendember.app.ui.SIDE
 import com.spendember.app.ui.SectionTitle
 import com.spendember.app.ui.TaskScreen
 import com.spendember.app.ui.asInput
 import com.spendember.app.ui.dayCount
 import com.spendember.app.ui.formatDate
-import com.spendember.app.ui.theme.CardShape
+import com.spendember.app.ui.lineAbove
+import com.spendember.app.ui.signed
 import com.spendember.app.ui.theme.Tone
 import com.spendember.app.ui.theme.asAmount
 import java.time.LocalDate
@@ -79,20 +81,26 @@ fun PlanScreen(
     val repeating = view.data.repeating.sortedBy { it.nextOn }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = LIST_END),
+        contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 12.dp, bottom = LIST_END),
     ) {
         item { SafeToSpendPanel(view.safe, onSalaryDay) }
 
-        item { SectionTitle("Budgets this month", Modifier.padding(top = 24.dp, bottom = 8.dp)) }
+        item { SectionTitle("Budgets", Modifier.padding(top = PART_GAP, bottom = 10.dp), leaning = "this month") }
         if (view.budgets.isEmpty()) {
             item { Hint("Choose a category to set how much you want to spend on it each month.") }
         }
-        items(view.budgets, key = { "budget-${it.category.id}" }) { budget ->
-            BudgetCard(budget, onClick = { onBudget(budget.category.id) })
+        if (view.budgets.isNotEmpty()) {
+            item {
+                RowsCard {
+                    view.budgets.forEachIndexed { index, budget ->
+                        BudgetCard(budget, first = index == 0, onClick = { onBudget(budget.category.id) })
+                    }
+                }
+            }
         }
         val without = view.categories.filter { category -> view.budgets.none { it.category.id == category.id } }
         item {
-            FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = GAP, verticalArrangement = GAP) {
+            FlowRow(Modifier.padding(top = 14.dp), horizontalArrangement = GAP, verticalArrangement = GAP) {
                 without.forEach { category ->
                     PillButton(
                         category.name,
@@ -104,24 +112,30 @@ fun PlanScreen(
             }
         }
 
-        item { SectionTitle("Repeating", Modifier.padding(top = 24.dp, bottom = 8.dp)) }
+        item { SectionTitle("Repeating", Modifier.padding(top = PART_GAP, bottom = 10.dp), leaning = "payments") }
         if (repeating.isEmpty()) {
             item { Hint("Rent, recharge or subscriptions. On the day, Home asks if you paid. Nothing is saved by itself.") }
         }
-        itemsIndexed(repeating, key = { _, item -> "repeat-${item.id}" }) { index, item ->
-            ListRow(
-                title = item.name,
-                detail = "${everyLabel(item.every)}, next ${formatDate(item.nextOn)}",
-                amount = item.amount.format(),
-                first = index == 0,
-                onClick = { onRepeat(item.id) },
-            )
+        if (repeating.isNotEmpty()) {
+            item {
+                RowsCard {
+                    repeating.forEachIndexed { index, item ->
+                        ListRow(
+                            title = item.name,
+                            detail = "${everyLabel(item.every)}, next ${formatDate(item.nextOn)}",
+                            amount = item.amount.format(),
+                            first = index == 0,
+                            onClick = { onRepeat(item.id) },
+                        )
+                    }
+                }
+            }
         }
         item {
             PillButton(
                 "Add repeating entry",
                 { onRepeat(0) },
-                Modifier.fillMaxWidth().padding(top = 8.dp),
+                Modifier.fillMaxWidth().padding(top = 14.dp),
                 icon = Icons.Plus,
             )
         }
@@ -131,11 +145,12 @@ fun PlanScreen(
 /** The figure, and the sum it comes from. */
 @Composable
 private fun SafeToSpendPanel(safe: SafeToSpend?, onSalaryDay: () -> Unit) {
-    Panel("Safe to spend") {
+    PictureCard(Art.CALENDAR, if (safe == null) "Salary day not set" else "Salary on ${formatDate(safe.payday)}") {
+        SectionTitle("Safe", leaning = "to spend")
         if (safe == null) {
-            Hint("Tell the app when your salary comes, and it shows what you can spend each day until then.")
+            Hint("Set your salary day to see what you can spend each day until then.")
             PillButton("Set salary day", onSalaryDay, kind = ButtonKind.ACCENT)
-            return@Panel
+            return@PictureCard
         }
         Text(
             "${safe.perDay.format()} a day",
@@ -143,38 +158,39 @@ private fun SafeToSpendPanel(safe: SafeToSpend?, onSalaryDay: () -> Unit) {
             color = if (safe.left.isPositive) Tone.text else Tone.danger,
         )
         AmountLine("Available now", safe.available.format())
-        AmountLine("What you owe", "−" + safe.toPay.format())
-        AmountLine("Repeating before your salary", "−" + safe.upcoming.format())
+        AmountLine("What you owe", signed("−", safe.toPay))
+        AmountLine("Repeating before your salary", signed("−", safe.upcoming))
         AmountLine(
             "Left for ${dayCount(safe.days)}",
             safe.left.format(),
             labelStyle = MaterialTheme.typography.titleMedium,
             amountColor = if (safe.left.isPositive) Tone.text else Tone.danger,
         )
-        Hint("Next salary ${formatDate(safe.payday)}. Money still owed to you is not counted.")
+        Hint("Money still owed to you is not counted.")
         PillButton("Change salary day", onSalaryDay)
     }
 }
 
 @Composable
-private fun BudgetCard(budget: BudgetStatus, onClick: () -> Unit) {
+private fun BudgetCard(budget: BudgetStatus, first: Boolean, onClick: () -> Unit) {
     val color = when {
         budget.isOver -> Tone.danger
         budget.isClose -> Tone.warning
         else -> Tone.text
     }
-    Panel(
-        budget.category.name,
-        Modifier.padding(bottom = 6.dp).clip(CardShape).clickable(onClickLabel = "Change budget", onClick = onClick),
+    Column(
+        Modifier.fillMaxWidth().lineAbove(!first).clickable(onClickLabel = "Change budget", onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         AmountLine(
+            budget.category.name,
             if (budget.isOver) "${(-budget.left).format()} over" else "${budget.left.format()} left",
-            "${budget.spent.format()} of ${budget.limit.format()}",
             labelStyle = MaterialTheme.typography.titleMedium,
-            amountStyle = MaterialTheme.typography.bodyMedium,
-            labelColor = color,
+            amountColor = color,
         )
         Progress(budget.percent, color = if (budget.isOver) Tone.danger else Tone.accent)
+        Hint("${budget.spent.format()} spent of ${budget.limit.format()}")
     }
 }
 

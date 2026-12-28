@@ -1,25 +1,36 @@
 package com.spendember.app.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarData
@@ -31,12 +42,25 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -46,7 +70,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -74,26 +97,38 @@ import com.spendember.app.ui.plan.PlanViewModel
 import com.spendember.app.ui.plan.RepeatScreen
 import com.spendember.app.ui.plan.SalaryDayScreen
 import com.spendember.app.ui.theme.CardShape
-import com.spendember.app.ui.theme.PillShape
+import com.spendember.app.ui.theme.FieldShape
 import com.spendember.app.ui.theme.Tone
+import kotlin.math.PI
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.sin
+import kotlinx.coroutines.launch
 
-private val TABS = listOf("home", "entries", "plan", "people", "accounts")
+/** The sections, in the order they lie side by side. */
+enum class Tab(val label: String, val icon: ImageVector) {
+    HOME("Home", Icons.Home),
+    ENTRIES("Entries", Icons.Entries),
+    PLAN("Plan", Icons.Plan),
+    PEOPLE("People", Icons.People),
+    ACCOUNTS("Accounts", Icons.Accounts),
+}
+
+/** The one screen that holds all sections. */
+private const val TABS = "tabs"
 
 private const val ADD = "add?entryId={entryId}&personId={personId}&way={way}"
 
 private fun addRoute(entryId: Long = 0, personId: Long = 0, way: String = "in") =
     "add?entryId=$entryId&personId=$personId&way=$way"
 
-private fun NavHostController.openTab(route: String) {
-    val start = graph.findStartDestination().id
-    navigate(route) {
-        popUpTo(start) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
-    }
-}
-
 private fun NavHostController.open(route: String) = navigate(route) { launchSingleTop = true }
+
+private val SLIDE = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+
+/** 1 when a screen opens over the sections or another screen, -1 on the way back to the sections. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.way(): Int =
+    if (targetState.destination.route == TABS) -1 else 1
 
 /** Goes back once, even if two taps or a finished save both ask for it. */
 private fun NavHostController.close(from: NavBackStackEntry) {
@@ -116,7 +151,14 @@ fun SpendemberRoot(
     val snackbar = remember { SnackbarHostState() }
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
-    val onTab = route in TABS
+    val onTab = route == TABS
+    val pager = rememberPagerState { Tab.entries.size }
+    val scope = rememberCoroutineScope()
+    fun go(tab: Tab) {
+        scope.launch { pager.animateScrollToPage(tab.ordinal, animationSpec = tween(420, easing = SLIDE)) }
+    }
+    // Where the finger is between the sections: 1.5 is halfway from Entries to Plan.
+    val position = { pager.currentPage + pager.currentPageOffsetFraction }
 
     // Waits for the first screen, because there is nothing to navigate from before it.
     val started = backStack != null
@@ -154,56 +196,67 @@ fun SpendemberRoot(
 
     Scaffold(
         containerColor = Tone.surface,
-        topBar = { if (onTab) Box(Modifier.background(Tone.surface).statusBarsPadding()) { AppHeader() } },
+        topBar = {
+            if (onTab) Box(Modifier.background(Tone.surface).statusBarsPadding()) { AppHeader(position) }
+        },
         snackbarHost = { SnackbarHost(snackbar) { Message(it) } },
-        bottomBar = { if (onTab) BottomBar(route, onSelect = { nav.openTab(it) }) },
+        bottomBar = { if (onTab) BottomBar(pager.currentPage, position, onSelect = { go(it) }) },
         floatingActionButton = {
             if (onTab) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MicButton(onVoice)
-                    PillButton("Add", { nav.open(addRoute()) }, kind = ButtonKind.PRIMARY, icon = Icons.Plus)
-                }
+                AddButtons(onVoice, onAdd = { nav.open(addRoute()) })
             }
         },
     ) { inner ->
         NavHost(
             navController = nav,
-            startDestination = "home",
-            enterTransition = { fadeIn(tween(80)) },
-            exitTransition = { fadeOut(tween(80)) },
+            startDestination = TABS,
+            enterTransition = { slideInHorizontally(tween(320, easing = SLIDE)) { it / 5 * way() } + fadeIn(tween(200)) },
+            exitTransition = { slideOutHorizontally(tween(320, easing = SLIDE)) { -it / 5 * way() } + fadeOut(tween(140)) },
             modifier = Modifier.padding(inner).consumeWindowInsets(inner).imePadding(),
         ) {
-            composable("home") {
-                WhenReady(state.value) { view ->
-                    HomeScreen(
-                        view = view,
-                        model = ledger,
-                        onEntry = { openEntry(it) },
-                        onPeople = { nav.openTab("people") },
-                        onPerson = { nav.open("person/$it") },
-                        onPlan = { nav.openTab("plan") },
-                        onUnclear = {
-                            ledger.query = ""
-                            ledger.filter = EntryKind.UNCLEAR
-                            nav.openTab("entries")
-                        },
-                        onAddAccount = { nav.open("account?accountId=0") },
-                    )
-                }
-            }
-            composable("entries") {
-                WhenReady(state.value) { view ->
-                    EntriesScreen(view, ledger, onEntry = { openEntry(it) })
-                }
-            }
-            composable("plan") {
-                WhenReady(state.value) { view ->
-                    PlanScreen(
-                        view = view,
-                        onSalaryDay = { nav.open("salary") },
-                        onBudget = { nav.open("budget/$it") },
-                        onRepeat = { nav.open("repeat/$it") },
-                    )
+            composable(TABS) {
+                // Back goes to Home first, then out of the app.
+                BackHandler(enabled = pager.currentPage != 0) { go(Tab.HOME) }
+                HorizontalPager(pager, Modifier.fillMaxSize(), key = { Tab.entries[it] }) { page ->
+                    when (Tab.entries[page]) {
+                        Tab.HOME -> WhenReady(state.value) { view ->
+                            HomeScreen(
+                                view = view,
+                                model = ledger,
+                                onEntry = { openEntry(it) },
+                                onPeople = { go(Tab.PEOPLE) },
+                                onPerson = { nav.open("person/$it") },
+                                onPlan = { go(Tab.PLAN) },
+                                onUnclear = {
+                                    ledger.query = ""
+                                    ledger.filter = EntryKind.UNCLEAR
+                                    go(Tab.ENTRIES)
+                                },
+                                onAddAccount = { nav.open("account?accountId=0") },
+                            )
+                        }
+                        Tab.ENTRIES -> WhenReady(state.value) { view ->
+                            EntriesScreen(view, ledger, onEntry = { openEntry(it) })
+                        }
+                        Tab.PLAN -> WhenReady(state.value) { view ->
+                            PlanScreen(
+                                view = view,
+                                onSalaryDay = { nav.open("salary") },
+                                onBudget = { nav.open("budget/$it") },
+                                onRepeat = { nav.open("repeat/$it") },
+                            )
+                        }
+                        Tab.PEOPLE -> WhenReady(state.value) { view ->
+                            PeopleScreen(view, onPerson = { nav.open("person/$it") })
+                        }
+                        Tab.ACCOUNTS -> WhenReady(state.value) { view ->
+                            AccountsScreen(
+                                view = view,
+                                onEdit = { nav.open("account?accountId=$it") },
+                                onCount = { nav.open("count/$it") },
+                            )
+                        }
+                    }
                 }
             }
             composable("salary") { screen ->
@@ -221,20 +274,6 @@ fun SpendemberRoot(
                 val form = viewModel<PlanViewModel> { PlanViewModel(writer) }
                 WhenReady(state.value) { view ->
                     RepeatScreen(form, view, screen.arguments?.getLong("id") ?: 0L, onClose = { nav.close(screen) })
-                }
-            }
-            composable("people") {
-                WhenReady(state.value) { view ->
-                    PeopleScreen(view, onPerson = { nav.open("person/$it") })
-                }
-            }
-            composable("accounts") {
-                WhenReady(state.value) { view ->
-                    AccountsScreen(
-                        view = view,
-                        onEdit = { nav.open("account?accountId=$it") },
-                        onCount = { nav.open("count/$it") },
-                    )
                 }
             }
             composable(
@@ -332,32 +371,65 @@ private fun WhenReady(state: LedgerState, content: @Composable (LedgerView) -> U
 }
 
 @Composable
-private fun BottomBar(current: String?, onSelect: (String) -> Unit) {
+private fun Modifier.penLineAbove(): Modifier {
+    val ink = Tone.outline
+    return drawBehind { drawLine(ink, Offset(0f, 1.dp.toPx()), Offset(size.width, 1.dp.toPx()), 2.dp.toPx()) }
+}
+
+/** The sections by name. One orange stamp slides between them as the finger moves the page. */
+@Composable
+private fun BottomBar(current: Int, position: () -> Float, onSelect: (Tab) -> Unit) {
+    val spots = remember { mutableStateMapOf<Int, Rect>() }
+    var bar by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val orange = Tone.accent
+    val edge = Tone.outline
     Row(
-        Modifier.fillMaxWidth().background(Tone.panel).navigationBarsPadding()
-            .padding(horizontal = 8.dp, vertical = 8.dp).selectableGroup(),
+        Modifier.fillMaxWidth().background(Tone.panel).penLineAbove().navigationBarsPadding()
+            .onPlaced { bar = it }
+            .drawBehind {
+                val at = position().coerceIn(0f, Tab.entries.lastIndex.toFloat())
+                val from = spots[floor(at).toInt()] ?: return@drawBehind
+                val to = spots[ceil(at).toInt()] ?: return@drawBehind
+                val part = at - floor(at)
+                val middle = lerp(from.center, to.center, part)
+                // Stretches on its way.
+                val face = Size(from.width * (1f + 0.45f * sin(part * PI.toFloat())), from.height)
+                val corner = Offset(middle.x - face.width / 2, middle.y - face.height / 2)
+                val round = CornerRadius(face.height / 2)
+                val gap = 2.dp.toPx()
+                drawRoundRect(edge, corner + Offset(gap, gap), face, round)
+                drawRoundRect(orange, corner, face, round)
+                drawRoundRect(edge, corner, face, round, style = Stroke(2.dp.toPx()))
+            }
+            .padding(horizontal = 8.dp, vertical = 6.dp).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        TABS.forEach { tab ->
-            val active = tab == current
-            Box(
-                Modifier.weight(1f).heightIn(min = 48.dp).clip(PillShape)
-                    .background(if (active) Tone.accent else Color.Transparent)
+        Tab.entries.forEachIndexed { index, tab ->
+            val active = index == current
+            Column(
+                Modifier.weight(1f).heightIn(min = 56.dp).clip(FieldShape)
                     .selectable(active, role = Role.Tab) { onSelect(tab) }
-                    .padding(horizontal = 6.dp),
-                contentAlignment = Alignment.Center,
+                    .padding(horizontal = 2.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                Box(
+                    Modifier.size(52.dp, 30.dp).onGloballyPositioned { spot -> bar?.let { spots[index] = it.localBoundingBoxOf(spot) } },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(tab.icon, null, Modifier.size(20.dp), tint = if (active) Tone.onAccent else Tone.muted)
+                }
                 // The tabs share one row, so a long name shrinks to fit when the font is set large.
                 BasicText(
-                    tab.replaceFirstChar { it.uppercase() },
+                    tab.label,
                     style = MaterialTheme.typography.labelMedium.copy(
-                        color = if (active) Tone.onAccent else Tone.muted,
+                        color = if (active) Tone.text else Tone.muted,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                         textAlign = TextAlign.Center,
                     ),
                     maxLines = 1,
                     softWrap = false,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 14.sp),
+                    autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp),
                 )
             }
         }
@@ -369,7 +441,7 @@ private fun BottomBar(current: String?, onSelect: (String) -> Unit) {
 private fun Message(data: SnackbarData) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-            .shadow(6.dp, CardShape).background(Tone.panel, CardShape)
+            .background(Tone.panel, CardShape).border(2.dp, Tone.outline, CardShape)
             .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

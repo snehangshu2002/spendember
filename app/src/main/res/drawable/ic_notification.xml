@@ -1,13 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The coin from the icon picture in one colour. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <path
-        android:pathData="M7 4h10M7 8.5h10M7 4c7 0 7 9 0 9l7 7"
-        android:strokeWidth="2"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+    <group
+        android:scaleX="0.02056"
+        android:scaleY="0.02056"
+        android:translateX="-7.738"
+        android:translateY="-8.252">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M960 450a535 535 0 1 0 0 1070a535 535 0 1 0 0 -1070zM800 698L1118 706Q1150 708 1140 735L1118 772Q1108 786 1090 785L1030 785Q1040 808 1042 836L1110 838Q1142 840 1134 868L1112 905Q1104 918 1088 918L1036 918Q1000 1030 884 1048L1028 1238Q1044 1275 1005 1280L955 1278Q935 1276 922 1258L762 1052Q750 1036 752 1000Q752 970 785 970L840 972Q915 970 934 914L775 910Q742 905 750 878L770 845Q780 830 800 830L937 832Q925 780 860 780L780 778Q750 772 758 745L775 712Q784 698 800 698z" />
+    </group>
 </vector>

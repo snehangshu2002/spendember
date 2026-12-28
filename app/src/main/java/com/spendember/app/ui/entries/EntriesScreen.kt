@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.spendember.app.ui.Art
 import com.spendember.app.ui.EntryKind
 import com.spendember.app.ui.EntryRow
 import com.spendember.app.ui.FilterChoice
@@ -26,7 +26,11 @@ import com.spendember.app.ui.InputField
 import com.spendember.app.ui.LIST_END
 import com.spendember.app.ui.LedgerView
 import com.spendember.app.ui.LedgerViewModel
+import com.spendember.app.ui.PictureCard
 import com.spendember.app.ui.PillButton
+import com.spendember.app.ui.RowsCard
+import com.spendember.app.ui.SIDE
+import com.spendember.app.ui.SectionTitle
 import com.spendember.app.ui.dayLabel
 import com.spendember.app.ui.theme.Tone
 
@@ -46,7 +50,7 @@ fun EntriesScreen(view: LedgerView, model: LedgerViewModel, onEntry: (Long) -> U
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = LIST_END),
+        contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 12.dp, bottom = LIST_END),
     ) {
         item(key = "search") {
             InputField(
@@ -75,14 +79,14 @@ fun EntriesScreen(view: LedgerView, model: LedgerViewModel, onEntry: (Long) -> U
         }
         if (days.isEmpty()) {
             item(key = "empty") {
-                Hint(
-                    if (view.entries.isEmpty()) {
-                        "No entries yet. Use the add button to record the first one."
-                    } else {
-                        "Nothing matches this search and filter."
-                    },
-                    Modifier.padding(top = 16.dp),
-                )
+                if (view.entries.isEmpty()) {
+                    PictureCard(Art.RECEIPT, "No entries yet", Modifier.padding(top = 20.dp)) {
+                        SectionTitle("Record your", leaning = "first payment")
+                        Hint("Tap Add, or tap the microphone and say it.")
+                    }
+                } else {
+                    Hint("Nothing matches this search and filter.", Modifier.padding(top = 16.dp))
+                }
             }
             if (view.entries.isNotEmpty()) {
                 item(key = "show-all") {
@@ -101,13 +105,15 @@ fun EntriesScreen(view: LedgerView, model: LedgerViewModel, onEntry: (Long) -> U
             item(key = "day-$date") {
                 Text(
                     dayLabel(date, view.today),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     color = Tone.muted,
-                    modifier = Modifier.padding(top = 20.dp, bottom = 8.dp).semantics { heading() },
+                    modifier = Modifier.padding(top = 24.dp, bottom = 10.dp).semantics { heading() },
                 )
             }
-            itemsIndexed(dayEntries, key = { _, item -> item.entry.id }) { index, item ->
-                EntryRow(item, first = index == 0, onClick = { onEntry(item.entry.id) })
+            item(key = "entries-$date") {
+                RowsCard {
+                    dayEntries.forEachIndexed { index, item -> EntryRow(item, first = index == 0, onClick = { onEntry(item.entry.id) }) }
+                }
             }
         }
     }

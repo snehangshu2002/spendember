@@ -11,6 +11,9 @@ import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalSize
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
@@ -26,6 +29,7 @@ import androidx.glance.layout.Alignment
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
@@ -35,6 +39,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.spendember.app.R
 import com.spendember.app.core.Money
 import com.spendember.app.ledger.Balances
 import com.spendember.app.ledger.LedgerSnapshot
@@ -47,8 +52,13 @@ private val SHOW = ActionParameters.Key<Boolean>("show")
 
 private const val BUTTON_WIDTH = 84f
 
+/** The coin and the gap after it, where the widget is wide enough. */
+private const val COIN = 52f
+private val COIN_FROM = 300.dp
+
 class BalanceWidget : LedgerWidget<Money>() {
-    override val title = "Balance"
+    override val title = "Available"
+    override val slanted = "now"
 
     override fun read(data: LedgerSnapshot, balances: Balances): Money = balances.availableNow
 
@@ -63,16 +73,28 @@ class BalanceWidget : LedgerWidget<Money>() {
             expired = true
         }
 
+        val tall = isTall()
+        val coin = !tall && LocalSize.current.width >= COIN_FROM
         val text = balanceText(model, shown)
         val toggle = actionRunCallback<ToggleBalanceAction>(actionParametersOf(SHOW to !shown))
-        val room = innerWidth() - BUTTON_WIDTH - 8f
-        WidgetFrame(title) {
+        val room = innerWidth() - BUTTON_WIDTH - 8f - if (coin) COIN else 0f
+        WidgetFrame(title, slanted, Card.ORANGE) {
+            if (tall) {
+                Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+                    Image(ImageProvider(R.drawable.coin), contentDescription = null, GlanceModifier.size(72.dp))
+                }
+                Spacer(GlanceModifier.defaultWeight())
+            }
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (coin) {
+                    Image(ImageProvider(R.drawable.coin), contentDescription = null, GlanceModifier.size((COIN - 10f).dp))
+                    Spacer(GlanceModifier.width(10.dp))
+                }
                 Text(
                     text,
                     modifier = GlanceModifier.defaultWeight().clickable(toggle)
                         .semantics { contentDescription = if (shown) "Available now $text" else "Balance hidden" },
-                    style = words(fit(text, room, 22f), bold = true),
+                    style = words(fit(text, room, if (tall) 32f else 24f), WidgetTone.onAccent, bold = true),
                     maxLines = 1,
                 )
                 Spacer(GlanceModifier.width(8.dp))
@@ -82,7 +104,6 @@ class BalanceWidget : LedgerWidget<Money>() {
                     onClick = toggle,
                     width = BUTTON_WIDTH,
                     modifier = GlanceModifier.width(BUTTON_WIDTH.dp),
-                    accent = true,
                 )
             }
         }

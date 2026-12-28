@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="surface">#0E0D0B</color>
-    <color name="widget_preview">#1B1916</color>
-    <color name="widget_preview_text">#F3F0E8</color>
     <style name="Theme.Spendember" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/surface</item>
+        <item name="android:windowSplashScreenBackground">@color/ic_launcher_background</item>
+        <!-- Plain orange, because the app's own opening rolls the coin in. -->
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
     </style>
 </resources>

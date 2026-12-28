@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The rupee coin in one colour, for themed icons. -->
+<!-- The coin from the icon picture in one colour, for themed icons. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:pathData="M54 29a25 25 0 1 0 0 50a25 25 0 1 0 0 -50z"
-        android:strokeWidth="5"
-        android:strokeColor="#FFFFFF" />
-    <path
-        android:pathData="M46.5 42h15M46.5 48.75h15M46.5 42c10.5 0 10.5 13.5 0 13.5l10.5 10.5"
-        android:strokeWidth="4"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+    <group
+        android:scaleX="0.04673"
+        android:scaleY="0.04673"
+        android:translateX="9.140"
+        android:translateY="7.972">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M960 450a535 535 0 1 0 0 1070a535 535 0 1 0 0 -1070zM800 698L1118 706Q1150 708 1140 735L1118 772Q1108 786 1090 785L1030 785Q1040 808 1042 836L1110 838Q1142 840 1134 868L1112 905Q1104 918 1088 918L1036 918Q1000 1030 884 1048L1028 1238Q1044 1275 1005 1280L955 1278Q935 1276 922 1258L762 1052Q750 1036 752 1000Q752 970 785 970L840 972Q915 970 934 914L775 910Q742 905 750 878L770 845Q780 830 800 830L937 832Q925 780 860 780L780 778Q750 772 758 745L775 712Q784 698 800 698z" />
+    </group>
 </vector>

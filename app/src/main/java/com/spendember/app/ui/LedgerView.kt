@@ -159,7 +159,7 @@ fun buildLedgerView(data: LedgerSnapshot, today: LocalDate, zone: ZoneId): Ledge
         val title = when {
             kind == EntryKind.TRANSFER && partner != null -> {
                 val other = partner.accountId?.let { accountById[it]?.name } ?: "Unknown account"
-                if (entry.direction == Direction.OUT) "$accountName -> $other" else "$other -> $accountName"
+                if (entry.direction == Direction.OUT) "$accountName to $other" else "$other to $accountName"
             }
             payee != null -> payee
             (kind == EntryKind.LENT || kind == EntryKind.BORROWED || kind == EntryKind.PAID_BACK) &&

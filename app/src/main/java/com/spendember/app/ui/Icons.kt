@@ -20,6 +20,15 @@ private fun icon(name: String, path: String): ImageVector =
     ).build()
 
 object Icons {
+    val Home = icon("home", "M4 11l8-7 8 7v9h-5v-6H9v6H4z")
+    val Entries = icon("entries", "M4 6h16M4 12h16M4 18h10")
+    val Plan = icon("plan", "M4 6h16v14H4zM4 11h16M8.5 3.5V8M15.5 3.5V8")
+    val People = icon(
+        "people",
+        "M9 4.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7zM2.5 20c0-4 3-5.5 6.5-5.5s6.5 1.5 6.5 5.5" +
+            "M16 5a3.5 3.5 0 0 1 0 6.2M18.5 15c2 .8 3 2.6 3 5",
+    )
+    val Accounts = icon("accounts", "M4 8h16v12H4zM4 8l12-4v4M15.5 14h.5")
     val Back = icon("back", "M19 12H5M11 6l-6 6 6 6")
     val Forward = icon("forward", "M9 6l6 6-6 6")
     val Plus = icon("plus", "M12 5v14M5 12h14")
