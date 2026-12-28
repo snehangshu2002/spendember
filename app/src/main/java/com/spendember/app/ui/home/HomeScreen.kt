@@ -33,9 +33,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.spendember.app.backup.BackupController
 import com.spendember.app.core.Money
@@ -85,6 +85,7 @@ fun HomeScreen(
     onPeople: () -> Unit,
     onPerson: (Long) -> Unit,
     onPlan: () -> Unit,
+    onReports: () -> Unit,
     onUnclear: () -> Unit,
     onAddAccount: () -> Unit,
     backup: BackupController,
@@ -99,7 +100,7 @@ fun HomeScreen(
         contentPadding = PaddingValues(top = 4.dp, bottom = LIST_END),
         verticalArrangement = Arrangement.spacedBy(PART_GAP),
     ) {
-        item { Box(side) { Available(balances.availableNow, view.spentToday, view.spentThisMonth) } }
+        item { Box(side) { Available(balances.availableNow, view.spentToday, view.spentThisMonth, onReports) } }
         backup.restored?.let { note ->
             item(key = "restored") {
                 Box(side) { RestoredCard(note.backupAt, backup.canGoBack, backup::keep, backup::goBack) }
@@ -183,7 +184,7 @@ fun HomeScreen(
 
 /** The number the app is opened for, with the coin from the app's icon, and what is spent of it. */
 @Composable
-private fun Available(amount: Money, today: Money, month: Money) {
+private fun Available(amount: Money, today: Money, month: Money, onReports: () -> Unit) {
     val large = LocalDensity.current.fontScale > 1.3f
     val edge = Tone.outline
     Stamped(fill = Tone.accent, depth = 5.dp, padding = 0.dp, gap = 0.dp) {
@@ -205,16 +206,24 @@ private fun Available(amount: Money, today: Money, month: Money) {
         }
         val strip = Modifier.fillMaxWidth().background(Tone.panel)
             .drawBehind { drawLine(edge, Offset.Zero, Offset(size.width, 0f), 2.dp.toPx()) }
-        if (large) {
-            Column(strip) {
+        // What was spent, and the way into the reports about it.
+        Column(strip.clickable(onClickLabel = "Open reports", role = Role.Button, onClick = onReports)) {
+            if (large) {
                 Spent("Spent today", today, Modifier)
                 Spent("This month", month, Modifier)
+            } else {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                    Spent("Spent today", today, Modifier.weight(1f))
+                    Box(Modifier.width(2.dp).fillMaxHeight().background(edge))
+                    Spent("This month", month, Modifier.weight(1f))
+                }
             }
-        } else {
-            Row(strip.height(IntrinsicSize.Min)) {
-                Spent("Spent today", today, Modifier.weight(1f))
-                Box(Modifier.width(2.dp).fillMaxHeight().background(edge))
-                Spent("This month", month, Modifier.weight(1f))
+            Row(
+                Modifier.fillMaxWidth().lineAbove().heightIn(min = 48.dp).padding(start = 20.dp, end = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("See reports", style = MaterialTheme.typography.labelLarge, color = Tone.accentText, modifier = Modifier.weight(1f))
+                Icon(Icons.Forward, contentDescription = null, tint = Tone.accentText)
             }
         }
     }
@@ -222,7 +231,8 @@ private fun Available(amount: Money, today: Money, month: Money) {
 
 @Composable
 private fun Spent(label: String, amount: Money, modifier: Modifier) {
-    Column(modifier.padding(horizontal = 20.dp, vertical = 12.dp).semantics(mergeDescendants = true) {}) {
+    // Read together with the rest of the strip, which opens the reports.
+    Column(modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
         Hint(label)
         Text(amount.format(), style = MaterialTheme.typography.headlineMedium.asAmount(), color = Tone.text)
     }

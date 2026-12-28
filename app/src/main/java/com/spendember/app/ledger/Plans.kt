@@ -96,11 +96,13 @@ data class SafeToSpend(
     val perDay: Money get() = if (left.isPositive) Money(left.paise / days / 100 * 100) else Money.ZERO
 }
 
-/** The next salary date after [today]. A day the month does not have means its last day. */
+/** The salary date in [month]. A day the month does not have means its last day. */
+fun salaryDate(salaryDay: Int, month: YearMonth): LocalDate = month.atDay(minOf(salaryDay, month.lengthOfMonth()))
+
+/** The next salary date after [today]. */
 fun nextPayday(salaryDay: Int, today: LocalDate): LocalDate {
-    fun inMonth(month: YearMonth) = month.atDay(minOf(salaryDay, month.lengthOfMonth()))
     val month = YearMonth.from(today)
-    return inMonth(month).takeIf { it > today } ?: inMonth(month.plusMonths(1))
+    return salaryDate(salaryDay, month).takeIf { it > today } ?: salaryDate(salaryDay, month.plusMonths(1))
 }
 
 /** Null until a salary day is chosen. */

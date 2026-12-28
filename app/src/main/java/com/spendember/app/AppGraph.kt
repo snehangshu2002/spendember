@@ -11,6 +11,7 @@ import com.spendember.app.ledger.AccountKind
 import com.spendember.app.ledger.DefaultLedgerWriter
 import com.spendember.app.ledger.LedgerStore
 import com.spendember.app.ledger.LedgerWriter
+import com.spendember.app.report.ReportExporter
 import com.spendember.app.update.Updater
 import com.spendember.app.voice.SmartReader
 import com.spendember.app.widget.RefreshingLedgerWriter
@@ -35,6 +36,7 @@ class AppGraph(context: Context, private val onLedgerChanged: () -> Unit = {}) {
 
     val smartReader: SmartReader by lazy { SmartReader(appContext) }
     val updater: Updater by lazy { Updater(appContext) }
+    val reportExporter: ReportExporter by lazy { ReportExporter(appContext) }
 
     /** Does not open the ledger, so it also works when the key is lost. */
     val backup: BackupController by lazy { BackupController(BackupService(appContext)) { restartApp(appContext) } }

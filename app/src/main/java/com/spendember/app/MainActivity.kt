@@ -104,6 +104,7 @@ class MainActivity : ComponentActivity() {
                                     onVoice = { startActivity(VoiceActivity.intent(this)) },
                                     smartReader = app.graph.smartReader,
                                     backup = app.graph.backup,
+                                    exporter = app.graph.reportExporter,
                                     opens = opens,
                                     onOpened = { opens = null },
                                 )

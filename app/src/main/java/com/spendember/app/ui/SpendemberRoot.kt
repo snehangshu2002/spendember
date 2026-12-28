@@ -80,6 +80,8 @@ import androidx.navigation.navArgument
 import com.spendember.app.backup.BackupController
 import com.spendember.app.ledger.LedgerStore
 import com.spendember.app.ledger.LedgerWriter
+import com.spendember.app.ledger.PeriodKind
+import com.spendember.app.report.ReportExporter
 import com.spendember.app.ui.accounts.AccountEditScreen
 import com.spendember.app.ui.accounts.AccountViewModel
 import com.spendember.app.ui.accounts.AccountsScreen
@@ -102,12 +104,15 @@ import com.spendember.app.ui.plan.PlanScreen
 import com.spendember.app.ui.plan.PlanViewModel
 import com.spendember.app.ui.plan.RepeatScreen
 import com.spendember.app.ui.plan.SalaryDayScreen
+import com.spendember.app.ui.reports.ReportEntriesScreen
+import com.spendember.app.ui.reports.ReportScreen
 import com.spendember.app.ui.settings.SettingsScreen
 import com.spendember.app.ui.settings.SettingsViewModel
 import com.spendember.app.ui.theme.CardShape
 import com.spendember.app.ui.theme.FieldShape
 import com.spendember.app.ui.theme.Tone
 import com.spendember.app.voice.SmartReader
+import java.time.YearMonth
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -138,6 +143,7 @@ const val SETTINGS_ROUTE = "settings"
 
 private const val BACKUP = "backup?save={save}&change={change}"
 private const val RESTORE = "restore"
+private const val REPORTS = "reports"
 
 private fun backupRoute(save: Boolean = false, change: Boolean = false) = "backup?save=$save&change=$change"
 
@@ -163,6 +169,7 @@ fun SpendemberRoot(
     onVoice: () -> Unit,
     smartReader: SmartReader,
     backup: BackupController,
+    exporter: ReportExporter,
     opens: String? = null,
     onOpened: () -> Unit = {},
 ) {
@@ -211,6 +218,14 @@ fun SpendemberRoot(
         }
     }
 
+    val exported = exporter.result
+    LaunchedEffect(exported) {
+        if (exported != null) {
+            snackbar.showSnackbar(exported.message, withDismissAction = true, duration = SnackbarDuration.Long)
+            exporter.toldResult()
+        }
+    }
+
     fun openEntry(id: Long) {
         ledger.clearDeleteError()
         nav.open(entryRoute(id))
@@ -251,6 +266,7 @@ fun SpendemberRoot(
                                 onPeople = { go(Tab.PEOPLE) },
                                 onPerson = { nav.open("person/$it") },
                                 onPlan = { go(Tab.PLAN) },
+                                onReports = { nav.open(REPORTS) },
                                 onUnclear = {
                                     ledger.query = ""
                                     ledger.filter = EntryKind.UNCLEAR
@@ -334,6 +350,25 @@ fun SpendemberRoot(
                 val id = screen.arguments?.getLong("id") ?: 0L
                 WhenReady(state.value) { view ->
                     ButtonScreen(form, view, id, onMove = { ledger.moveButton(id, it) }, onClose = { nav.close(screen) })
+                }
+            }
+            composable(REPORTS) { screen ->
+                WhenReady(state.value) { view ->
+                    ReportScreen(
+                        view = view,
+                        exporter = exporter,
+                        onLine = { kind, start, line -> nav.open("$REPORTS/$kind/$start/$line") },
+                        onSalaryDay = { nav.open("salary") },
+                        onClose = { nav.close(screen) },
+                    )
+                }
+            }
+            composable("$REPORTS/{kind}/{start}/{line}") { screen ->
+                val kind = PeriodKind.valueOf(screen.arguments?.getString("kind") ?: PeriodKind.MONTH.name)
+                val start = YearMonth.parse(screen.arguments?.getString("start"))
+                val line = screen.arguments?.getString("line").orEmpty()
+                WhenReady(state.value) { view ->
+                    ReportEntriesScreen(view, kind, start, line, onEntry = { openEntry(it) }, onClose = { nav.close(screen) })
                 }
             }
             composable("salary") { screen ->
