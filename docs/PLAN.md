@@ -2,21 +2,20 @@
 
 Spendember is a private money tracker for Android: one user, one phone, all data on the phone. This document holds the requirements, accounting rules, architecture, build order and tests. For an overview with screenshots, see the [README](../README.md).
 
-**Built so far:** the ledger, voice, widgets, budgets, repeating entries and reminders. **Not built yet:** backup, bank SMS, statement import, reports and app lock. Sections on those describe the plan, not the current app.
+**Built so far:** the ledger, voice, widgets, budgets, repeating entries and reminders. **Not built yet:** backup, statement import, reports and app lock. Sections on those describe the plan, not the current app.
 
 ## 1. What the app must do
 
 | # | Requirement |
 |---|---|
 | R1 | Show how much money is available now: every bank account plus cash |
-| R2 | Read bank SMS and save each credit or debit automatically |
-| R3 | Import a bank statement and correct anything the SMS missed |
-| R4 | Record cash spending by hand, day by day |
-| R5 | Track who owes the user, whom the user owes, and what has been paid back |
-| R6 | Accept voice notes in mixed Bengali and English, such as "gave Rahul 3000" |
-| R7 | Show where money went, by day, month, salary cycle, category and person |
-| R8 | Work from home screen widgets without opening the full app |
-| R9 | Keep everything local: no server, no account, no analytics |
+| R2 | Import a bank statement, and add or correct what was not typed in |
+| R3 | Record cash spending by hand, day by day |
+| R4 | Track who owes the user, whom the user owes, and what has been paid back |
+| R5 | Accept voice notes in mixed Bengali and English, such as "gave Rahul 3000" |
+| R6 | Show where money went, by day, month, salary cycle, category and person |
+| R7 | Work from home screen widgets without opening the full app |
+| R8 | Keep everything local: no server, no account, no analytics |
 
 **Not in version 1:** iPhone, multiple users, cloud sync, making payments, investment tracking, Play Store release.
 
@@ -24,15 +23,15 @@ Spendember is a private money tracker for Android: one user, one phone, all data
 
 | Topic | Decision | Reason |
 |---|---|---|
-| App type | Native Kotlin with Jetpack Compose | SMS, widgets, speech and the on-device model are all native Android features. Flutter is installed on the laptop, but it would need native code for each of these. |
+| App type | Native Kotlin with Jetpack Compose | Widgets, speech and the on-device model are all native Android features. Flutter is installed on the laptop, but it would need native code for each of these. |
 | Widgets | Jetpack Glance (1.2.0 was the latest stable release found) | Written in a Compose style |
 | Database | Room (SQLite), encrypted with SQLCipher, key protected by Android Keystore | Reliable local queries and tested migrations |
-| Background work | WorkManager | Catch-up SMS scans and backup reminders |
-| SMS reading | Fixed rules (regex) per bank | Predictable. A model could invent an amount. |
-| Voice parsing | Fixed rules, with Gemma 4 E2B on the phone as an optional helper | The rules read every amount, so nothing is invented. The model hears Bengali offline and says what each event was. See 5.5 for the rest |
+| Background work | WorkManager | Reminders, including for backups |
+| Statement reading | Fixed rules | Predictable. A model could invent an amount. |
+| Voice parsing | Fixed rules, with Gemma 4 E2B on the phone as an optional helper | The rules read every amount, so nothing is invented. The model hears Bengali offline and says what each event was. See 5.4 for the rest |
 | Internet | **Off by default. Only for an online provider the user chose, downloading a model, or app updates from GitHub** | The phone may not recognise Bengali offline, and small phones cannot run a model. The network security config lists every address, and the build fails if that changes |
 | Money values | Whole paise in a `Long`, never `Double` | No rounding errors |
-| Installation | Installed directly from the laptop with `adb` | Google Play restricts SMS permissions |
+| Installation | The APK from GitHub releases, or `adb` from the laptop | No store account is needed |
 
 ## 3. The accounting rule that matters most
 
@@ -60,7 +59,6 @@ These are always two separate numbers. Money not yet received is never shown as 
 ## 4. Structure
 
 ```text
-  Bank SMS ----> SMS parser --------+
   Statement ---> Statement reader --+
   Voice -------> Speech to text ----+--> Candidate --> Duplicate --> Confirm --> Encrypted
                  -> rules           |    entry         check         if needed   database
@@ -81,7 +79,6 @@ app/src/main/java/.../
   data/        Room entities, DAOs, migrations, repositories
   ledger/      Posting, splits, balances, dues (plain Kotlin, no Android code)
   ingest/
-    sms/       Receiver, inbox scan, one parser per bank
     statement/ File readers, column mapping, reconciliation
     voice/     Speech recogniser, rule parser
   dedupe/      Matching between sources
@@ -104,10 +101,9 @@ app/src/test/  Parser, ledger, dedupe and golden-file tests
 | `settlement` | id, due, repayment split, amount |
 | `category` | id, name, icon, parent |
 | `payee_rule` | id, match text, type, category, person, priority |
-| `raw_sms` | id, sender, time, body, content hash, parser version, parse result |
 | `import_batch` | id, file hash, account, date range, opening and closing balance, status |
 | `statement_row` | id, batch, row number, date, description, amount, balance, matched entry |
-| `balance_check` | id, account, time, balance reported by SMS, statement or cash count |
+| `balance_check` | id, account, time, balance reported by statement or cash count |
 | `budget` | category, monthly limit |
 | `repeating` | id, name, amount, category, account, how often, first date, next date |
 | `quick_button` | id, name, price (empty asks each time), category, account, place in the row |
@@ -123,20 +119,7 @@ Rules enforced in code and tested:
 
 ## 5. How each input works
 
-### 5.1 Bank SMS
-
-1. A receiver gets the new message (`RECEIVE_SMS`).
-2. The sender is checked against a list of known bank sender IDs.
-3. OTPs, offers, failed payments, payment requests and "will be debited" notices are rejected.
-4. The bank's parser extracts amount, direction, account digits, date, payee, reference number and available balance.
-5. A clean result is saved automatically. A bank message that cannot be read goes to **Needs review**; it is never silently dropped.
-6. If the message gives an available balance, the app compares it with its own balance and shows any gap.
-
-A daily inbox scan (`READ_SMS`) catches messages missed while the phone was off or the app was stopped. The first run can also import old messages from a date the user chooses.
-
-**Known limit:** a bank may not send an SMS for every small payment. Statement import must fill that gap.
-
-### 5.2 Statement import
+### 5.1 Statement import
 
 1. Pick a file with Android's file picker. Support CSV and XLSX first, then PDF.
 2. Detect the columns. If unsure, ask once and remember the mapping for that bank.
@@ -147,7 +130,7 @@ A daily inbox scan (`READ_SMS`) catches messages missed while the phone was off 
 
 Test with a real SBI export early. Files may be password protected, and a file named `.xls` may really be plain text.
 
-### 5.3 Duplicate check
+### 5.2 Duplicate check
 
 | Order | Test | Result |
 |---|---|---|
@@ -158,7 +141,7 @@ Test with a real SBI export early. Files may be password protected, and a file n
 
 The statement is the authority for bank amounts and dates. Categories, splits and notes are kept when it updates an entry.
 
-### 5.4 Voice
+### 5.3 Voice
 
 1. Tap the microphone in the app or on a widget.
 2. Android's **on-device** recogniser turns speech into text. With **smart reading**, Gemma does it on the phone. If the user chose an online provider to hear them, it does it instead.
@@ -179,7 +162,7 @@ The statement is the authority for bank amounts and dates. Categories, splits an
 
 The words the rules know are in `voice/Words.kt`, and the test sentences are in `VoiceParserTest`. Add every sentence that was read wrongly to both.
 
-Once SMS works: if a spoken entry matches a recent bank payment, the app offers to **add details to that payment** instead of creating a second one.
+Once statements can be imported: if a spoken entry matches a bank payment already in the ledger, the app offers to **add details to that payment** instead of creating a second one.
 
 **Offline Bengali does not work on the tablet** (Acer Iconia Tab iM10-22): Bengali is not supported there, and English and Hindi are only available as downloads. The phone is not confirmed. Fallbacks, in order: smart reading, an online provider, English offline, then typing one sentence.
 
@@ -220,9 +203,9 @@ Once SMS works: if a spoken entry matches a recent bank payment, the app offers 
 - If nobody speaks, nothing is sent. Tapping to finish always sends what was recorded.
 - Sarvam uses `saaras:v4` for hearing and its chat API (`/v2/chat/completions`) for understanding. It may use what is sent to improve its models unless that is turned off in the Sarvam account.
 
-### 5.5 Where a language model may help
+### 5.4 Where a language model may help
 
-SMS and statements are read by fixed rules. The model chosen under "Who understands you", on the phone or at a provider, may do four things:
+Statements are read by fixed rules. The model chosen under "Who understands you", on the phone or at a provider, may do four things:
 
 - **Sort a sentence:** something to add, a question, or a change. It is asked only when the rules in `voice/Commands.kt` are not sure, and answers with a kind and words from the sentence. A word or amount that was not said is dropped.
 - **Find a category** for spending that neither the rules nor older entries know. It must be one from the list, and the card shows it.
@@ -231,13 +214,13 @@ SMS and statements are read by fixed rules. The model chosen under "Who understa
 
 **Changes by voice** cover entries, widget buttons, budgets, the salary day and repeating payments. Each shows what is there now and what it will become, offers other entries that fit, and waits for a tap. Without a model, the rules still understand the usual sentences.
 
-### 5.6 Cash
+### 5.5 Cash
 
 - An ATM withdrawal moves money from bank to cash. It is not spending.
 - Cash spending comes from quick add, voice or a widget.
 - **Count cash:** enter what is actually in the wallet. The app records the difference as "unexplained cash", so forgotten spending stays visible.
 
-### 5.7 Budgets, salary day and repeating entries
+### 5.6 Budgets, salary day and repeating entries
 
 - **Budget:** a limit for one category in a calendar month. Home warns at 80% and when it is used up.
 - **Safe to spend per day:** money available, minus what the user owes, minus repeating entries due before the next salary, divided by the days left. Money owed to the user is not counted, because it may come late.
@@ -273,17 +256,17 @@ The look is warm paper by day and near black by night, with orange for main acti
 5. **People:** balance and history for each person
 6. **Reports:** calendar month or salary cycle; food, online shopping and other categories; unclear money always listed separately
 7. **Import:** file, preview, reconciliation result
-8. **Settings:** opened by a button on the top bar and from the voice box. Now: who hears, who understands, phone models, and providers with their keys. Later: bank senders, rules, lock, backup
+8. **Settings:** opened by a button on the top bar and from the voice box. Now: who hears, who understands, phone models, and providers with their keys. Later: payee rules, lock, backup
 
 ## 8. Privacy and safety
 
 - No analytics, crash uploader or ads. The `INTERNET` permission is for the online providers, model downloads and app updates from GitHub. The network security config lists the only addresses that are trusted, and an automated check fails the build if that changes.
 - Encrypted database, plus fingerprint or PIN lock.
 - `allowBackup=false`, so Android does not copy the data to the cloud automatically.
-- Offline speech recognition is done by a separate system service, and only the on-device recogniser is used. If it is unavailable, never switch silently to a provider (see 5.4). Never log a key, recordings, spoken words or what the model writes.
-- Never store OTP messages. Never write message bodies or amounts to logs.
+- Offline speech recognition is done by a separate system service, and only the on-device recogniser is used. If it is unavailable, never switch silently to a provider (see 5.3). Never log a key, recordings, spoken words or what the model writes.
+- Never write amounts, payees or statement rows to logs.
 - **Backup:** an encrypted file protected by a passphrase and saved where the user chooses. Losing both the phone and the backup, or forgetting the passphrase, means the data cannot be recovered.
-- Real statements and SMS never go into Git. The repository uses invented samples; real test files stay in an ignored `private/` folder.
+- Real statements never go into Git. The repository uses invented samples; real test files stay in an ignored `private/` folder.
 
 ## 9. Build order
 
@@ -291,22 +274,20 @@ Each phase ends with something usable on the phone.
 
 | Phase | Build | Done when |
 |---|---|---|
-| **0. Phone checks** | Tiny test app for SMS permission, offline Bengali speech, widget pop-up | Each has a yes/no result on the real phone, and fallbacks are chosen |
+| **0. Phone checks** | Tiny test app for offline Bengali speech, widget pop-up | Each has a yes/no result on the real phone, and fallbacks are chosen |
 | **1. Ledger** | Database, accounts, cash, entries, splits, people, dues, Home and Add screens | A day of cash and a five-way rent split give correct balances |
 | **Backup** | Encrypted export and restore | A backup restores on a clean install with identical totals |
-| **2. SMS** | Receiver, inbox scan, SBI parser, review list, then PNB parser | Sample messages parse correctly; OTPs and failed payments add nothing |
-| **3. Statements** | CSV/XLSX, reconciliation, duplicate check, then PDF | The same month from SMS and statement is counted once and matches the bank's closing balance |
-| **4. Widgets** (built early) | Balance and Quick add, then Dues, Today and Needs review | Tea can be added and a due settled without opening the full app |
-| **5. Voice rules** | Speech, rule parser, confirmation card | A list of 50 real sentences is tested; no wrong amount is saved without confirmation |
-| **6. Reports and safety** | Reports, app lock, database upgrade tests | Totals exclude transfers and dues, and an upgrade keeps all data |
+| **2. Statements** | CSV/XLSX, reconciliation, duplicate check, then PDF | A month that was partly typed in is counted once and matches the bank's closing balance |
+| **3. Widgets** (built early) | Balance and Quick add, then Dues, Today and Needs review | Tea can be added and a due settled without opening the full app |
+| **4. Voice rules** | Speech, rule parser, confirmation card | A list of 50 real sentences is tested; no wrong amount is saved without confirmation |
+| **5. Reports and safety** | Reports, app lock, database upgrade tests | Totals exclude transfers and dues, and an upgrade keeps all data |
 
-Phases 1 to 4 are the useful first version. **Do not rely on the app with real data before the backup step is done.**
+Phases 1 to 3 are the useful first version. **Do not rely on the app with real data before the backup step is done.**
 
 ## 10. Testing
 
 - **Ledger:** splits, partial repayments, transfers, edits, undo and month boundaries
-- **SMS:** anonymised samples for every known format, including messages that must be rejected
-- **Duplicates:** SMS then statement, statement then SMS, same file twice, two equal payments on one day
+- **Duplicates:** typed then statement, statement then typed, same file twice, two equal payments on one day
 - **Voice:** fixed sentence list with expected amount, person and type; real answers and hearings from Gemma, mistakes included (`EventsTest`); who hears for each choice and what an old setup becomes (`HearingTest`, `SmartReaderTest`); a download finished once (`ModelDownloadsTest`); what is sent to each provider and each failure message, using a pretend connection
 - **Phone:** restart, app stopped, battery saver, no network, full storage
 - **Real check:** import one real monthly statement from the ignored `private/` folder. Row count, total debits, total credits and closing balance must match the bank's own summary exactly.
@@ -317,11 +298,10 @@ The existing `bank-statement-expense-analysis` skill is a useful reference for b
 
 | Risk | What to do |
 |---|---|
-| Android blocks SMS permission for a directly installed app | Test in phase 0. If blocked: App info > three-dot menu > **Allow restricted settings**, then grant SMS |
 | New Android developer verification rules affect installation | Check the current rules for India before phase 1. Google has described free limited accounts for hobbyists and an advanced installation option. |
-| The bank changes its SMS format | Unread messages go to review; add a sample and update the parser; statements remain the final check |
-| Battery saver stops background work | Daily inbox scan, plus a scan each time the app opens |
-| Scope grows too large | Finish phases 1 to 4 before starting voice |
+| A bank changes its statement layout | The balance check stops a wrong import; ask for the columns again |
+| Battery saver stops background work | The daily reminder check covers the days since it last ran |
+| Scope grows too large | Finish phases 1 to 3 before starting voice |
 
 ## 12. Starting point
 
@@ -340,14 +320,10 @@ The existing `bank-statement-expense-analysis` skill is a useful reference for b
 **Needed from the user**
 
 1. Phone model, Android version, RAM and free storage
-2. About 10 to 20 SBI and PNB messages with names, account digits and references changed, covering debit, credit, ATM and failed payments
-3. One SBI Excel or CSV export
-4. Whether PNB sends SMS to the same phone
+2. One SBI Excel or CSV export
 
 ## Sources
 
 - [Android SpeechRecognizer](https://developer.android.com/reference/android/speech/SpeechRecognizer)
 - [Jetpack Glance releases](https://developer.android.com/jetpack/androidx/releases/glance)
 - [Android developer verification](https://android-developers.googleblog.com/2026/03/android-developer-verification.html)
-- [Google Play SMS permission policy](https://support.google.com/googleplay/android-developer/answer/10208820?hl=en)
-- [SMS permission reports on Android 16](https://community.appinventor.mit.edu/t/sendmessagedirect-messagereceived-setting-sms-permissions-on-android-16/173745) (user reports, not official documentation)

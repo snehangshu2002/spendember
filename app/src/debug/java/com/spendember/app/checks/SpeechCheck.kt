@@ -304,7 +304,7 @@ fun SpeechCheck(store: CheckStore) {
     CheckCard(
         store = store,
         id = "speech",
-        title = "2. Offline speech",
+        title = "1. Offline speech",
         instructions = "1. Allow the microphone.\n" +
             "2. Check the languages.\n" +
             "3. Turn on airplane mode, with Wi-Fi off too.\n" +

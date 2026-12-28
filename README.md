@@ -47,7 +47,7 @@ Spendember is in active development.
 | Voice entry, questions and changes in Bengali and English | Working |
 | Home screen widgets | Working |
 | Encrypted backup and restore | Next |
-| Bank SMS and statement import | Planned |
+| Bank statement import | Planned |
 | Reports and app lock | Planned |
 
 > [!WARNING]
@@ -179,9 +179,9 @@ Every release must use the same key, or it cannot update the installed app. Debu
 ## Documentation
 
 - [Plan](docs/PLAN.md): requirements, accounting rules, architecture, data model, build order and tests
-- [Phone checks](app/src/debug/README.md): SMS, offline speech and widget checks in debug builds
+- [Phone checks](app/src/debug/README.md): offline speech and widget checks in debug builds
 
-Never commit real SMS messages, statements, backups or signing keys. Put real test files in `private/`, which Git ignores.
+Never commit real statements, backups or signing keys. Put real test files in `private/`, which Git ignores.
 
 ## Contributing
 

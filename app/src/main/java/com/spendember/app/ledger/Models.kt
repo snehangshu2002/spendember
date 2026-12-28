@@ -10,7 +10,7 @@ import java.time.LocalDate
 enum class AccountKind { BANK, CASH, WALLET }
 enum class Direction { IN, OUT }
 enum class SplitType { EXPENSE, TRANSFER, LENT, BORROWED, REPAYMENT, INCOME, UNCLEAR }
-enum class Source { MANUAL, WIDGET, SMS, STATEMENT, VOICE }
+enum class Source { MANUAL, WIDGET, STATEMENT, VOICE }
 enum class DueDirection { TO_RECEIVE, TO_PAY }
 
 /** Entries before [openingAt] are history: they appear in lists but never change the balance. */

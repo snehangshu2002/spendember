@@ -7,30 +7,14 @@ import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Plain text for the clipboard. Only counts, times, lengths and verdicts. */
+/** Plain text for the clipboard. Only counts, times and verdicts. */
 suspend fun buildSummary(context: Context, store: CheckStore): String = withContext(Dispatchers.IO) {
-    val records = store.smsRecords()
-    val delays = records.map { (it.receivedAt - it.sentAt) / 1000 }
     buildString {
         appendLine("Spendember phone checks, ${formatTime(System.currentTimeMillis())}")
         appendLine("Phone: ${Build.MANUFACTURER} ${Build.MODEL}")
         appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
         appendLine("HyperOS: ${readProperty("ro.mi.os.version.name").ifEmpty { "not readable" }}")
         appendLine("Build: ${Build.VERSION.INCREMENTAL}")
-
-        appendLine()
-        appendLine("SMS: ${store.verdict("sms")}")
-        appendLine("RECEIVE_SMS: ${yesNo(store.isGranted(Manifest.permission.RECEIVE_SMS))}")
-        appendLine("READ_SMS: ${yesNo(store.isGranted(Manifest.permission.READ_SMS))}")
-        appendLine("Test started: ${formatTime(store.number("sms.since"))}")
-        appendLine(
-            "Received: ${store.number("sms.count")} " +
-                "(business ${records.count { it.business }}, phone ${records.count { !it.business }})",
-        )
-        if (delays.isNotEmpty()) {
-            appendLine("Delay in seconds: last ${delays.last()}, longest ${delays.maxOrNull()}")
-        }
-        appendLine(store.text("sms.inbox").ifEmpty { "Inbox not counted" })
 
         appendLine()
         appendLine("Speech: ${store.verdict("speech")}")

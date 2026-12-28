@@ -12,7 +12,7 @@ Thank you for helping. Spendember handles people's money and private data, so co
 Say what you did, what you expected and what happened, with the app version, phone model and Android version.
 
 > [!IMPORTANT]
-> Never post real bank messages, statements, balances, names, account numbers or API keys. Use invented ones, also in screenshots.
+> Never post real bank statements, balances, names, account numbers or API keys. Use invented ones, also in screenshots.
 
 If you found a way to reach someone's data or keys, do not describe it in a public issue. Use **Security > Report a vulnerability** on GitHub if it is offered, or open an issue that only asks for a private contact.
 

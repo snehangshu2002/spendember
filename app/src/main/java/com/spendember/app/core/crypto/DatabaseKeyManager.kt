@@ -21,7 +21,7 @@ class DatabaseKeyLostException(cause: Throwable? = null) :
 
 /**
  * A random database key, stored encrypted by a Keystore key that never leaves the phone's
- * Keystore. No user authentication is required, because SMS and widgets write while locked.
+ * Keystore. No user authentication is required, because widgets write while locked.
  */
 class DatabaseKeyManager(
     context: Context,

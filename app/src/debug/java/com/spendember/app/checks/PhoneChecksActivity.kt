@@ -1,6 +1,5 @@
 package com.spendember.app.checks
 
-import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Bundle
@@ -44,11 +43,6 @@ class PhoneChecksActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        val store = CheckStore(this)
-        // Messages are compared with the inbox from the first moment the receiver could see them.
-        if (store.isGranted(Manifest.permission.RECEIVE_SMS) && store.number("sms.since") == 0L) {
-            store.putNumber("sms.since", System.currentTimeMillis())
-        }
         // Permissions and settings may have changed while we were away.
         CheckStore.refresh()
     }
@@ -72,7 +66,6 @@ private fun ChecksScreen() {
         ) {
             Text("Phone checks", style = MaterialTheme.typography.headlineMedium)
             Text("Do each check, then tap Pass or Fail. At the end, copy the results.")
-            SmsCheck(store)
             SpeechCheck(store)
             WidgetCheck(store)
             ActionButton("Copy results") {
@@ -83,7 +76,7 @@ private fun ChecksScreen() {
                     copied = true
                 }
             }
-            if (copied) Text("Copied. It has no message text, phone numbers or spoken words.")
+            if (copied) Text("Copied. It has no spoken words.")
         }
     }
 }

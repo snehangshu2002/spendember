@@ -30,7 +30,7 @@ data class CandidateSplit(
     val settlesDueId: Long? = null,
 )
 
-/** What every source (typing, widget, SMS, statement, voice) produces before anything is saved. */
+/** What every source (typing, widget, statement, voice) produces before anything is saved. */
 data class CandidateEntry(
     val account: AccountRef,
     val occurredAt: Instant,

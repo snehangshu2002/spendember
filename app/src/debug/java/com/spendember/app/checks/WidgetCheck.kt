@@ -106,7 +106,7 @@ fun WidgetCheck(store: CheckStore) {
     CheckCard(
         store = store,
         id = "widget",
-        title = "3. Widget pop-up",
+        title = "2. Widget pop-up",
         instructions = "1. Add the widget to the home screen.\n" +
             "2. Swipe this app out of recent apps.\n" +
             "3. Tap Open pop-up. A small box with a number field and keyboard should show over the home screen.\n" +
