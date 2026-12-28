@@ -67,4 +67,4 @@ tools\gw.cmd testDebugUnitTest assembleDebug
 
 ## Licence
 
-By contributing, you agree that your work is released under the [MIT Licence](LICENSE) of this project.
+By contributing, you agree that your work is released under the [GNU General Public License, version 3](LICENSE), like the rest of this project.

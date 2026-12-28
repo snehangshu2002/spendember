@@ -189,4 +189,8 @@ Reports, corrections and pull requests are welcome. Read [CONTRIBUTING.md](CONTR
 
 ## Licence
 
-The code is under the [MIT Licence](LICENSE). The bundled fonts are under the SIL Open Font License; see [docs/licenses](docs/licenses). Models you download have their own licences.
+Copyright (C) 2026 snehangshu2002
+
+Spendember is free software under the [GNU General Public License, version 3](LICENSE) (GPL-3.0-only). You may use, study, change and share it. If you give a changed version to others, you must also give them its source code under the same licence. It comes with no warranty.
+
+The bundled fonts are under the SIL Open Font License; see [docs/licenses](docs/licenses). Models you download have their own licences.
