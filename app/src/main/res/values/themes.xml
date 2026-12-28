@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Only the window behind Compose. The app's own colours are in ui/theme. -->
+    <style name="Theme.MoneyTrail" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

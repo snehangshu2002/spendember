@@ -7,6 +7,12 @@
 *.db
 *.sqlite
 
+# Invented test samples only. Never put real bank data here.
+!/app/src/test/resources/fixtures/**/*.csv
+!/app/src/test/resources/fixtures/**/*.xls
+!/app/src/test/resources/fixtures/**/*.xlsx
+!/app/src/test/resources/fixtures/**/*.pdf
+
 # Secrets and signing
 .env
 *.jks
@@ -34,3 +40,6 @@ captures/
 .idea/
 *.iml
 .DS_Store
+
+# App backups
+*.mtbak

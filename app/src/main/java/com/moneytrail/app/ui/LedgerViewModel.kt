@@ -1,0 +1,115 @@
+package com.moneytrail.app.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.moneytrail.app.ledger.LedgerStore
+import com.moneytrail.app.ledger.LedgerWriter
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.ZoneId
+
+sealed interface LedgerState {
+    data object Loading : LedgerState
+    data class Ready(val view: LedgerView) : LedgerState
+    data class Failed(val message: String) : LedgerState
+}
+
+class LedgerViewModel(
+    private val store: LedgerStore,
+    private val writer: LedgerWriter,
+) : ViewModel() {
+    // Moves "today" and "this month" on when the date or the phone's time zone changes.
+    private val clock = flow {
+        while (true) {
+            val zone = ZoneId.systemDefault()
+            emit(LocalDate.now(zone) to zone)
+            delay(60_000)
+        }
+    }.distinctUntilChanged()
+
+    val state: StateFlow<LedgerState> =
+        combine(store.snapshot, clock) { data, (today, zone) ->
+            LedgerState.Ready(buildLedgerView(data, today, zone)) as LedgerState
+        }
+            .flowOn(Dispatchers.Default)
+            .catch { emit(LedgerState.Failed("Your ledger could not be read. Nothing was deleted. Close the app and open it again.")) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LedgerState.Loading)
+
+    // Search and filter on the Entries screen.
+    var query by mutableStateOf("")
+    var filter by mutableStateOf<EntryKind?>(null)
+
+    /** The entry that can be brought back with Undo. */
+    var undoEntryId by mutableStateOf<Long?>(null)
+        private set
+
+    /** Why the last delete of an entry failed, with that entry's id. */
+    var deleteError by mutableStateOf<Pair<Long, String>?>(null)
+        private set
+
+    /** A message for the snackbar. */
+    var notice by mutableStateOf<String?>(null)
+        private set
+
+    var deleting by mutableStateOf(false)
+        private set
+
+    fun delete(entryId: Long) {
+        if (deleting) return
+        deleting = true
+        deleteError = null
+        viewModelScope.launch {
+            try {
+                val error = withContext(Dispatchers.IO) { writer.delete(entryId) }
+                if (error == null) undoEntryId = entryId else deleteError = entryId to error.message
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                deleteError = entryId to "Could not delete. Try again."
+            } finally {
+                deleting = false
+            }
+        }
+    }
+
+    fun restore(entryId: Long) {
+        undoEntryId = null
+        viewModelScope.launch {
+            try {
+                val error = withContext(Dispatchers.IO) { writer.restore(entryId) }
+                if (error != null) notice = error.message
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                notice = "Could not bring the entry back."
+            }
+        }
+    }
+
+    fun clearDeleteError() {
+        deleteError = null
+    }
+
+    fun clearUndo() {
+        undoEntryId = null
+    }
+
+    fun clearNotice() {
+        notice = null
+    }
+}

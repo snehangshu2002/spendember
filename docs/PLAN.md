@@ -27,7 +27,7 @@ Working name: **MoneyTrail**. Personal use, one user, one Android phone, all dat
 | Database | Room (SQLite), encrypted with SQLCipher, key protected by Android Keystore | Reliable local queries and tested migrations |
 | Background work | WorkManager | Catch-up SMS scans and backup reminders |
 | SMS reading | Fixed rules (regex) per bank | Predictable. A model could invent an amount. |
-| Voice parsing | Rules first, small Gemma model only when rules fail | Fast and accurate for normal sentences |
+| Voice parsing | Fixed rules only, no LLM | Fast, predictable, and never invents an amount |
 | Internet | **No `INTERNET` permission in the manifest** | Android itself then stops the app from opening network connections |
 | Money values | Whole paise in a `Long`, never `Double` | No rounding errors |
 | Installation | Installed directly from the laptop with `adb` | Google Play restricts SMS permissions |
@@ -61,7 +61,7 @@ These are always two separate numbers. Money not yet received is never shown as 
   Bank SMS ----> SMS parser --------+
   Statement ---> Statement reader --+
   Voice -------> Speech to text ----+--> Candidate --> Duplicate --> Confirm --> Encrypted
-                 -> rules -> Gemma  |    entry         check         if needed   database
+                 -> rules           |    entry         check         if needed   database
   Manual/widget --------------------+                                               |
                                                                                     v
                                                       App screens, widgets, reports, backup
@@ -81,7 +81,7 @@ app/src/main/java/.../
   ingest/
     sms/       Receiver, inbox scan, one parser per bank
     statement/ File readers, column mapping, reconciliation
-    voice/     Speech recogniser, rule parser, model fallback
+    voice/     Speech recogniser, rule parser
   dedupe/      Matching between sources
   classify/    Payee rules and categories
   widget/      Glance widgets and quick-entry activity
@@ -157,7 +157,7 @@ The statement is the authority for bank amounts and dates. My categories, splits
 1. Tap the microphone in the app or on a widget.
 2. Android's **on-device** recogniser turns speech into text.
 3. Rules look for amount, person, direction and purpose. They understand "3000", "3 হাজার", "teen hajar", "dilam", "pelam", "gave" and "got".
-4. If the rules fail, Gemma returns a fixed JSON shape.
+4. If the rules fail, the app asks for the missing part or lets me type it.
 5. Safety checks: the amount must exist in the original words, a new person must be confirmed, and missing information stays blank.
 6. A confirmation card appears. **Nothing from voice is saved without a tap.**
 
@@ -169,16 +169,11 @@ The statement is the authority for bank amounts and dates. My categories, splits
 
 If a spoken entry matches a recent bank payment, the app offers to **add details to that payment** instead of creating a second one.
 
-**Offline Bengali recognition is not confirmed for this phone.** Test it before building the voice screen. Fallbacks, in order: English or Hindi recognition, Gemma audio input, a bundled offline speech model, then typing one sentence.
+**Offline Bengali recognition is not confirmed for this phone.** Test it before building the voice screen. Fallbacks, in order: English or Hindi recognition, a bundled offline speech model, then typing one sentence.
 
-### 5.5 Gemma model
+### 5.5 No LLM
 
-- Google's page lists **Gemma 4 E2B at about 2.58 GB**, slightly above the 2 GB target. Test speed and memory on the phone.
-- Use LiteRT-LM, which has a Kotlin API.
-- The app has no internet, so download the model separately and import it with the file picker.
-- Load it only when needed and release it afterwards.
-- The app must work fully without it.
-- Gemma may suggest a person, purpose or category. It never calculates balances or changes saved entries.
+The app uses no language model. SMS, statements and voice are read by fixed rules.
 
 ### 5.6 Cash
 
@@ -228,16 +223,16 @@ Each phase ends with something usable on the phone.
 
 | Phase | Build | Done when |
 |---|---|---|
-| **0. Phone checks** | Tiny test app for SMS permission, offline Bengali speech, Gemma speed, widget pop-up | Each has a yes/no result on the real phone, and fallbacks are chosen |
+| **0. Phone checks** | Tiny test app for SMS permission, offline Bengali speech, widget pop-up | Each has a yes/no result on the real phone, and fallbacks are chosen |
 | **1. Ledger** | Database, accounts, cash, entries, splits, people, dues, Home and Add screens | A day of cash and a five-way rent split give correct balances |
+| **Backup** | Encrypted export and restore | A backup restores on a clean install with identical totals |
 | **2. SMS** | Receiver, inbox scan, SBI parser, review list, then PNB parser | Sample messages parse correctly; OTPs and failed payments add nothing |
 | **3. Statements** | CSV/XLSX, reconciliation, duplicate check, then PDF | The same month from SMS and statement is counted once and matches the bank's closing balance |
 | **4. Widgets** | Balance and Quick add, then Dues, Today and Needs review | Tea can be added and a due settled without opening the full app |
 | **5. Voice rules** | Speech, rule parser, confirmation card | A list of 50 real sentences is tested; no wrong amount is saved without confirmation |
-| **6. Gemma** | Model import, fallback parsing, category suggestions | It improves the failed sentences from phase 5; otherwise leave it out |
-| **7. Reports and safety** | Reports, app lock, encrypted backup and restore, database upgrade tests | A backup restores on a clean install with identical totals |
+| **6. Reports and safety** | Reports, app lock, database upgrade tests | Totals exclude transfers and dues, and an upgrade keeps all data |
 
-Phases 1 to 4 are the useful first version. **Before relying on the app with real data, bring encrypted backup forward from phase 7.**
+Phases 1 to 4 are the useful first version. **Do not rely on the app with real data before the backup step is done.**
 
 ## 10. Testing
 
@@ -258,12 +253,13 @@ The existing `bank-statement-expense-analysis` skill is a useful reference for b
 | New Android developer verification rules affect installation | Check the current rules for India before phase 1. Google has described free limited accounts for hobbyists and an advanced installation option. |
 | The bank changes its SMS format | Unread messages go to review; add a sample and update the parser; statements remain the final check |
 | Battery saver stops background work | Daily inbox scan, plus a scan each time the app opens |
-| The model is too slow or large | Keep it optional; rules and manual entry still work |
-| Scope grows too large | Finish phases 1 to 4 before starting voice or Gemma |
+| Scope grows too large | Finish phases 1 to 4 before starting voice |
 
 ## 12. Starting point
 
-**Laptop:** Java 17, Android SDK (platforms 34, 35, 36 and 37), `adb` and Flutter are installed. Android Studio was not found in the usual locations. It is optional, because Gradle can build from the command line.
+**Phone:** POCO F7, 12 GB RAM, HyperOS. Lower-end phones come later.
+
+**Laptop:** Android Studio with its bundled Java 21, Android SDK platforms 35 and 36, and `adb`. Build with `tools\gw.cmd`, which sets Java for that command only. The installed Android Studio is too old to open this project, so build from the command line or update it.
 
 **Default choices, changeable before phase 1**
 
@@ -280,14 +276,8 @@ The existing `bank-statement-expense-analysis` skill is a useful reference for b
 3. One SBI Excel or CSV export
 4. Whether PNB sends SMS to the same phone
 
-### Prompt for the new session
-
-> Read `README.md` and `docs/PLAN.md` fully. Create a new Android project in this repository using Kotlin, Compose, Room and Glance. Do phase 0 only: build a small test app that checks SMS permission, on-device Bengali speech, Gemma loading and a widget that opens a small pop-up. Do not add the INTERNET permission. Ask me to connect the phone by USB when you are ready to install. Report each check as pass or fail, recommend fallbacks, then stop before phase 1.
-
 ## Sources
 
-- [Gemma 4 on LiteRT-LM](https://developers.google.com/edge/litert-lm/models/gemma-4)
-- [LiteRT-LM overview](https://developers.google.com/edge/litert-lm/overview)
 - [Android SpeechRecognizer](https://developer.android.com/reference/android/speech/SpeechRecognizer)
 - [Jetpack Glance releases](https://developer.android.com/jetpack/androidx/releases/glance)
 - [Android developer verification](https://android-developers.googleblog.com/2026/03/android-developer-verification.html)
