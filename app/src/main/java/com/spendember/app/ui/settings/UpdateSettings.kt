@@ -14,23 +14,22 @@ import com.spendember.app.ui.ButtonKind
 import com.spendember.app.ui.ErrorText
 import com.spendember.app.ui.Hint
 import com.spendember.app.ui.PillButton
-import com.spendember.app.ui.Progress
 import com.spendember.app.ui.SectionTitle
 import com.spendember.app.ui.ToggleChoice
-import com.spendember.app.update.Release
 import com.spendember.app.update.UpdateState
 import com.spendember.app.update.Updater
+import com.spendember.app.update.downloadIntent
 
 /** Which version this is, a newer one from GitHub, and whether to look for it every day. */
 @Composable
-internal fun UpdateSettings(updater: Updater, onCheck: () -> Unit, onDownload: (Release) -> Unit) {
+internal fun UpdateSettings(updater: Updater, onCheck: () -> Unit) {
     val context = LocalContext.current
     val askToNotify = rememberNotificationRequest()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionTitle("App", leaning = "updates")
         AmountLine("Installed version", updater.installed)
         ToggleChoice(
-            "Update automatically",
+            "Check for updates every day",
             updater.automatic,
             {
                 updater.automatic = !updater.automatic
@@ -38,44 +37,28 @@ internal fun UpdateSettings(updater: Updater, onCheck: () -> Unit, onDownload: (
             },
             Modifier.fillMaxWidth(),
         )
-        Hint(
-            "Looks on GitHub once a day and downloads a new version on Wi-Fi. Android asks you before it is installed. " +
-                "Nothing about you is sent, and your entries stay as they are.",
-        )
-        updater.ready?.let { version ->
+        Hint("Looks on GitHub once a day and tells you about a new version. Nothing about you is sent.")
+        updater.newer?.let { release ->
             PillButton(
-                "Install version $version",
+                "Download version ${release.version} (${release.bytes / 1_000_000} MB)",
                 {
                     try {
-                        updater.installIntent()?.let(context::startActivity)
-                            ?: updater.failed("The downloaded file is gone. Check for updates again.")
+                        context.startActivity(downloadIntent(release))
                     } catch (e: ActivityNotFoundException) {
-                        updater.failed("This phone does not let apps be installed this way.")
+                        updater.failed("There is no browser on this phone to download it with.")
                     }
                 },
                 Modifier.fillMaxWidth(),
                 kind = ButtonKind.ACCENT,
             )
-            Hint("The first time, Android asks you to allow installs from Spendember.")
+            Hint("Your browser downloads it. Open the file there to install it. Your entries stay as they are.")
         }
         when (val state = updater.state) {
-            is UpdateState.Downloading -> {
-                Progress((state.part * 100).toInt())
-                Hint("Downloading version ${state.release.version}")
-            }
-            is UpdateState.Available -> PillButton(
-                "Download version ${state.release.version} (${state.release.bytes / 1_000_000} MB)",
-                { onDownload(state.release) },
-                Modifier.fillMaxWidth(),
-                kind = ButtonKind.ACCENT,
-            )
             is UpdateState.Failed -> ErrorText(state.message)
             UpdateState.UpToDate -> Hint("You have the newest version.")
             UpdateState.Checking, UpdateState.Idle -> Unit
         }
-        if (updater.state !is UpdateState.Downloading) {
-            val checking = updater.state == UpdateState.Checking
-            PillButton(if (checking) "Checking" else "Check for updates", onCheck, Modifier.fillMaxWidth(), enabled = !checking)
-        }
+        val checking = updater.state == UpdateState.Checking
+        PillButton(if (checking) "Checking" else "Check for updates", onCheck, Modifier.fillMaxWidth(), enabled = !checking)
     }
 }

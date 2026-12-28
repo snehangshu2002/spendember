@@ -2,7 +2,6 @@ package com.spendember.app.update
 
 import android.os.Build
 import java.io.IOException
-import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import javax.net.ssl.SSLException
@@ -13,7 +12,7 @@ private const val REPOSITORY = "snehangshu2002/spendember"
 private const val FILES = "https://github.com/$REPOSITORY/releases/download/"
 
 /** One release on GitHub, with the app file in it. */
-data class Release(val version: String, val address: String, val bytes: Long, val sha256: String)
+data class Release(val version: String, val address: String, val bytes: Long)
 
 /** The message can be shown as it is. */
 class UpdateException(message: String) : Exception(message)
@@ -39,22 +38,22 @@ internal fun fileName(version: String, abis: List<String>): String? = when {
 }
 
 /** Reads the public releases on GitHub. It sends nothing about the user or the phone. */
-class ReleaseClient(private val open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }) {
+class ReleaseClient(
+    private val abis: List<String> = Build.SUPPORTED_ABIS.toList(),
+    private val open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
+) {
 
     /** Blocks. Call off the main thread. */
     fun latest(): Release {
-        val answer = get(LATEST) { it.readBytes().decodeToString() }
+        val answer = get(LATEST)
         return try {
-            read(answer)
+            read(answer, abis)
         } catch (e: JSONException) {
             throw UpdateException("GitHub sent an answer the app does not understand.")
         }
     }
 
-    /** Blocks while [use] reads the file. Call off the main thread. */
-    fun <T> file(release: Release, use: (InputStream) -> T): T = get(release.address, use)
-
-    private fun <T> get(address: String, use: (InputStream) -> T): T {
+    private fun get(address: String): String {
         val connection = open(URL(address))
         try {
             connection.connectTimeout = 10_000
@@ -63,11 +62,11 @@ class ReleaseClient(private val open: (URL) -> HttpURLConnection = { it.openConn
             connection.setRequestProperty("User-Agent", "Spendember")
             val status = connection.responseCode
             if (status != 200) throw UpdateException(problem(status))
-            return connection.inputStream.use(use)
+            return connection.inputStream.use { it.readBytes().decodeToString() }
         } catch (e: SSLException) {
             throw UpdateException("Could not connect safely to GitHub.")
         } catch (e: IOException) {
-            throw UpdateException("Could not get an answer from GitHub. Check your internet and free storage, then try again.")
+            throw UpdateException("Could not get an answer from GitHub. Check your internet and try again.")
         } finally {
             connection.disconnect()
         }
@@ -83,8 +82,8 @@ class ReleaseClient(private val open: (URL) -> HttpURLConnection = { it.openConn
             else -> "GitHub did not give the update (answer $status)."
         }
 
-        /** The release workflow names the file. Anything without a checksum is refused. */
-        fun read(answer: String, abis: List<String> = Build.SUPPORTED_ABIS.toList()): Release {
+        /** The release workflow names the file. A file from anywhere else is refused. */
+        fun read(answer: String, abis: List<String>): Release {
             val release = JSONObject(answer)
             val version = release.getString("tag_name").removePrefix("v")
             if (versionOf(version) == null) throw UpdateException("The newest release has no usable version number.")
@@ -94,11 +93,8 @@ class ReleaseClient(private val open: (URL) -> HttpURLConnection = { it.openConn
                 .firstOrNull { it.getString("name") == name }
                 ?: throw UpdateException("The newest release has no app file for this phone.")
             val address = file.getString("browser_download_url")
-            val digest = file.optString("digest")
-            if (!address.startsWith(FILES) || !digest.matches(Regex("sha256:[0-9a-f]{64}"))) {
-                throw UpdateException("The newest release cannot be checked, so it is not used.")
-            }
-            return Release(version, address, file.getLong("size"), digest.removePrefix("sha256:"))
+            if (!address.startsWith(FILES)) throw UpdateException("The newest release is not from this project, so it is not used.")
+            return Release(version, address, file.getLong("size"))
         }
     }
 }

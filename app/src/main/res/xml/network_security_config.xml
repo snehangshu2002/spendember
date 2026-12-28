@@ -5,7 +5,7 @@
     certificate is trusted, so a connection fails. The build checks this file, see app/build.gradle.kts.
     Models come from huggingface.co, which hands over to a server under hf.co. Android's download service
     fetches them and follows this file as well. The addresses are fixed in voice/PhoneModels.kt.
-    Updates come from github.com, which hands over to release-assets.githubusercontent.com. See update/Releases.kt.
+    api.github.com says which version is the newest. The browser downloads it. See update/Releases.kt.
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">
@@ -21,8 +21,6 @@
         <domain includeSubdomains="false">huggingface.co</domain>
         <domain includeSubdomains="true">hf.co</domain>
         <domain includeSubdomains="false">api.github.com</domain>
-        <domain includeSubdomains="false">github.com</domain>
-        <domain includeSubdomains="false">release-assets.githubusercontent.com</domain>
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>

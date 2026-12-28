@@ -20,13 +20,13 @@ import java.util.concurrent.TimeUnit
 private const val WORK = "updates"
 private const val CHANNEL = "updates"
 
-/** Looks now and then once a day, only on Wi-Fi. Android remembers this after a restart. */
+/** Looks now and then once a day. Android remembers this after a restart. */
 internal fun scheduleUpdates(context: Context) {
     WorkManager.getInstance(context).enqueueUniquePeriodicWork(
         WORK,
-        ExistingPeriodicWorkPolicy.KEEP,
+        ExistingPeriodicWorkPolicy.UPDATE,
         PeriodicWorkRequestBuilder<UpdateWorker>(1, TimeUnit.DAYS)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build())
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build(),
     )
 }
@@ -35,11 +35,12 @@ internal fun cancelUpdates(context: Context) {
     WorkManager.getInstance(context).cancelUniqueWork(WORK)
 }
 
-/** Downloads a newer version and tells the user it can be installed. Tomorrow is soon enough after a failure. */
+/** Tells the user about a newer version. Tomorrow is soon enough after a failure. */
 class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val updater = (applicationContext as SpendemberApp).graph.updater
-        val version = updater.checkAndDownload() ?: return Result.success()
+        updater.check()
+        val version = updater.untold() ?: return Result.success()
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         if (manager.areNotificationsEnabled()) {
             show(applicationContext, manager, version)
@@ -58,8 +59,8 @@ private fun show(context: Context, manager: NotificationManager, version: String
         2,
         Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Spendember $version is ready")
-            .setContentText("Open Settings to install it")
+            .setContentTitle("Spendember $version is out")
+            .setContentText("Open Settings to download it")
             .setContentIntent(open)
             .setAutoCancel(true)
             .build(),
