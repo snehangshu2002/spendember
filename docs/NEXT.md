@@ -1,6 +1,6 @@
 # Next: backup, imports, lock and reports
 
-The plan for the three open rows in the README, made on 28 December 2026. Nothing here is built yet. [PLAN.md](PLAN.md) still holds the accounting rules; where the two differ, this file wins.
+The plan for the three open rows in the README, made on 28 December 2026. Steps 1, 2, 3 and 6 are built. Reading statement files (steps 4 and 5) waits for samples. [PLAN.md](PLAN.md) still holds the accounting rules; where the two differ, this file wins.
 
 ## 1. What was decided
 
@@ -21,12 +21,12 @@ The plan for the three open rows in the README, made on 28 December 2026. Nothin
 
 | Step | Build | Needs first |
 |---|---|---|
-| 1 | Backup and restore | Nothing |
-| 2 | App lock | Nothing |
-| 3 | Import base: matching, joining, payee rules, review list | Step 1, because it changes the database |
-| 4 | Excel and CSV statements | Step 3 and a sample statement |
+| 1 | Backup and restore | Built |
+| 2 | App lock | Built |
+| 3 | Import base: matching, joining, payee rules | Built, without screens. The review list comes with step 4 |
+| 4 | Excel and CSV statements | A sample statement |
 | 5 | PDF statements | Step 4 and a sample PDF |
-| 6 | Reports and export | Nothing. Can move up while samples are missing |
+| 6 | Reports and export | Built |
 
 Backup is first because every later step changes the database. The lock comes before statements, which fill the app with bank data. Each step is one release.
 
@@ -41,7 +41,7 @@ Backup is first because every later step changes the database. The lock comes be
 3. A checksum over the whole file (HMAC-SHA256, with a key derived from the data key), so a damaged or changed file is refused.
 
 - The passphrase is stretched with PBKDF2-HMAC-SHA256, 600,000 rounds. It is built into Android, so no new library is needed.
-- The spare code is 128 random bits, written as grouped letters and digits with a check character.
+- The spare code is 128 random bits, written as grouped letters and digits with two check characters.
 - The two locking keys are kept with `SecretFile`, so later backups need no typing. The passphrase itself is not stored. A new passphrase or code applies to new backups only; old files keep their old ones.
 - The copy is made with `sqlcipher_export`. It does not copy `user_version`, so that must be set by hand, or Room treats the file as the wrong version.
 - After saving, the file is read back and checked before the app says "Backed up".
@@ -56,7 +56,7 @@ Backup is first because every later step changes the database. The lock comes be
 4. On confirmation, write a new database under **this phone's** key, restart the app, and swap the files before the database opens. The old one is kept until the user confirms the result looks right.
 
 - A backup from a newer app is refused with "Update the app first".
-- Restore is offered on first start, and on the "Your data cannot be opened" screen, which today is a dead end.
+- Restore is offered on first start, and on the "Your data cannot be opened" screen. There the unreadable database and its key are kept, not replaced.
 - If the app stops at any point, the old ledger is still whole.
 
 **Code:** new `backup/` package; small changes to `DatabaseFactory`, `AppGraph`, `StartupViewModel` and `Reminders`.
@@ -76,7 +76,7 @@ Backup is first because every later step changes the database. The lock comes be
 |---|---|
 | Quick add widget, adding by voice | Works |
 | Balance, Today, Dues and Needs review widgets | No amounts and no names; a tap asks for the fingerprint |
-| Questions and changes by voice | Ask for the fingerprint first, because answers show balances |
+| Questions and changes by voice | Ask for the fingerprint first, because answers show balances. So do "gave" and "got" with a person's name, which depend on what is owed |
 | Widget links into the app, such as editing an entry | Ask for the fingerprint, then go on to that screen |
 
 **Done when:** each row above is checked on the phone, also after rotation, a restart, and with every time choice.
@@ -148,7 +148,7 @@ Put these in `private/`, which Git ignores. Change names, account digits and ref
 - [ ] One month's SBI statement as Excel or CSV
 - [ ] One bank PDF
 
-Steps 1, 2, 3 and 6 can be built without them.
+Steps 4 and 5 cannot be finished without them.
 
 ## 9. Still open
 

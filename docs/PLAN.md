@@ -2,7 +2,7 @@
 
 Spendember is a private money tracker for Android: one user, one phone, all data on the phone. This document holds the requirements, accounting rules, architecture, build order and tests. For an overview with screenshots, see the [README](../README.md).
 
-**Built so far:** the ledger, voice, widgets, budgets, repeating entries and reminders. **Not built yet:** backup, statement import, reports and app lock. Sections on those describe the plan, not the current app.
+**Built so far:** the ledger, voice, widgets, budgets, repeating entries, reminders, backup, app lock, reports, and the matching for statements. **Not built yet:** reading statement files. Sections on those describe the plan, not the current app.
 
 ## 1. What the app must do
 
@@ -241,7 +241,7 @@ The look is warm paper by day and near black by night, with orange for main acti
 5. **People:** balance and history for each person
 6. **Reports:** calendar month or salary cycle; food, online shopping and other categories; unclear money always listed separately
 7. **Import:** file, preview, reconciliation result
-8. **Settings:** opened by a button on the top bar and from the voice box. Now: app updates, who hears, who understands, and providers with their keys. Later: payee rules, lock, backup
+8. **Settings:** opened by a button on the top bar and from the voice box. Now: app updates, who hears, who understands, and providers with their keys. Also: app lock and backup. Later: payee rules
 
 ## 8. Privacy and safety
 
@@ -250,7 +250,7 @@ The look is warm paper by day and near black by night, with orange for main acti
 - `allowBackup=false`, so Android does not copy the data to the cloud automatically.
 - Offline speech recognition is done by a separate system service, and only the on-device recogniser is used. If it is unavailable, never switch silently to a provider (see 5.3). Never log a key, recordings, spoken words or what the model writes.
 - Never write amounts, payees or statement rows to logs.
-- **Backup:** an encrypted file protected by a passphrase and saved where the user chooses. Losing both the phone and the backup, or forgetting the passphrase, means the data cannot be recovered.
+- **Backup:** an encrypted file protected by a passphrase and saved where the user chooses. Losing both the phone and the backup, or forgetting both the passphrase and the spare code, means the data cannot be recovered.
 - Real statements never go into Git. The repository uses invented samples; real test files stay in an ignored `private/` folder.
 
 ## 9. Build order
@@ -267,7 +267,7 @@ Each phase ends with something usable on the phone.
 | **4. Voice rules** | Speech, rule parser, confirmation card | A list of 50 real sentences is tested; no wrong amount is saved without confirmation |
 | **5. Reports and safety** | Reports, app lock, database upgrade tests | Totals exclude transfers and dues, and an upgrade keeps all data |
 
-Phases 1 to 3 are the useful first version. **Do not rely on the app with real data before the backup step is done.**
+Phases 1 to 3 are the useful first version. **Save a backup before relying on the app with real data.**
 
 ## 10. Testing
 
@@ -300,7 +300,7 @@ The existing `bank-statement-expense-analysis` skill is a useful reference for b
 - App language: English; voice: mixed Bengali and English
 - Minimum version: Android 12 (API 31), needed for the on-device speech API
 - Banks: SBI first, PNB second
-- Reports: salary cycle by default, with calendar month available
+- Reports: calendar month first, with salary to salary once a salary day is set
 
 **Needed from the user**
 

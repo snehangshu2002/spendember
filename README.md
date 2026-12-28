@@ -46,12 +46,13 @@ Spendember is in active development.
 | Budgets, salary day, repeating entries and due reminders | Working |
 | Voice entry, questions and changes in Bengali and English | Working |
 | Home screen widgets | Working |
-| Encrypted backup and restore | Next |
-| Bank statement import | Planned |
-| Reports and app lock | Planned |
+| Encrypted backup and restore | Working |
+| App lock | Working |
+| Spending reports, with CSV and PDF export | Working |
+| Bank statement import | Next. The matching behind it is built, but files cannot be read yet |
 
 > [!WARNING]
-> There is no backup yet. If the phone is lost or the app is uninstalled, the data is gone. Do not rely on it as your only record.
+> Your data is only on your phone until you save a backup. Go to **Settings > Backup**, and keep the file somewhere other than the phone. If you lose both the passphrase and the spare code, nobody can open it.
 
 ## Features
 
@@ -60,6 +61,9 @@ Spendember is in active development.
 - **Shared bills and loans.** Split a payment, record who owes what, and settle dues in full or in part.
 - **Safe to spend.** A daily amount that lasts until the next salary, after dues and repeating payments.
 - **Budgets and reminders.** Monthly limits by category, repeating payments, and a notice when a due is late.
+- **Reports.** Spending by category, by calendar month or from salary to salary, next to the periods before. Save it as CSV or PDF.
+- **Backup.** One locked file, saved where you choose. It opens with your passphrase, or a spare code on paper.
+- **App lock.** Fingerprint, face or the phone's PIN. Widgets hide amounts and names, and can still add.
 - **Ask your ledger.** "How much did I spend on food this month?" is answered by the app from your own entries.
 - **Mixed Bengali and English.** "Biryani 900, Amit er kache 300 pabo" becomes a shared bill with a due.
 - **Remembers your account.** A new entry starts with the account you used last.
@@ -83,11 +87,13 @@ The answer shows the entries behind each figure, so it can be checked.
 |:---:|:---:|:---:|
 | <img src="docs/images/widget-balance.png" width="240" alt="Balance widget with the amount shown"> | <img src="docs/images/widget-quick-add.png" width="240" alt="Quick add widget with buttons for tea, lunch and auto"> | <img src="docs/images/widget-dues.png" width="240" alt="Dues widget with a Received button for each person"> |
 
-There are also **Today**, **Needs review** and **Say it or ask** widgets. The balance stays hidden until you tap **Show**.
+There are also **Today**, **Needs review** and **Say it or ask** widgets. The balance stays hidden until you tap **Show**. With the app lock on, widgets show no amounts or names at all.
 
 ## Privacy
 
 - **All saved data stays on the phone.** The database is encrypted with SQLCipher, and its key is protected by the Android Keystore.
+- **Backups are encrypted** before they leave the app. API keys and app settings are not in them. A report saved as CSV or PDF is **not** encrypted, and the app says so first.
+- **The app lock protects the screens.** The database stays usable while locked, so that widgets can add.
 - **Online providers are off by default.** They work only with your own key, and the app says what will be sent before you enter it.
 - **App updates come from GitHub**, only when you tap **Check for updates** or turn on **Check for updates every day**. Nothing about you is sent. Your browser downloads the file, so the app has no permission to install apps.
 - **Your list of entries, people and balances is never sent** to anyone.
@@ -148,15 +154,19 @@ Checks for a new phone are described in [app/src/debug/README.md](app/src/debug/
 | Room and SQLCipher | The encrypted ledger |
 | Jetpack Glance | Home screen widgets |
 | WorkManager | Reminders |
+| Android's BiometricPrompt | The app lock |
 
 ## Project structure
 
 ```text
 app/src/main/java/com/spendember/app/
+  backup/     Locked backups and restoring them
   core/       Money and encryption
   data/       Database, migrations and storage
-  ledger/     Posting, splits, balances, dues and plans (plain Kotlin)
-  reminder/   Notices for late dues and repeating entries
+  ledger/     Posting, splits, balances, dues, plans, reports and matching (plain Kotlin)
+  lock/       The app lock
+  reminder/   Notices for late dues, repeating entries and old backups
+  report/     Reports as text, PDF and CSV files
   ui/         Compose screens
   update/     Newer versions from GitHub releases
   voice/      Speech, rules and providers
@@ -178,6 +188,7 @@ Every release must use the same key, or it cannot update the installed app. Debu
 ## Documentation
 
 - [Plan](docs/PLAN.md): requirements, accounting rules, architecture, data model, build order and tests
+- [Next steps](docs/NEXT.md): backup, app lock, reports and statement import, with what is built and what is not
 - [Phone checks](app/src/debug/README.md): offline speech and widget checks in debug builds
 
 Never commit real statements, backups or signing keys. Put real test files in `private/`, which Git ignores.
