@@ -1,7 +1,7 @@
 # Run once. Makes the key that signs Spendember releases and saves it as GitHub secrets.
 # Back up the key file and its password: without them, a new version cannot update the installed app.
 $ErrorActionPreference = 'Stop'
-$repo = 'snehangshu2002/moneytrail'
+$repo = 'snehangshu2002/spendember'
 $folder = Join-Path $HOME 'moneytrail-signing'
 $keystore = Join-Path $folder 'moneytrail-release.jks'
 $jdk = if ($env:MT_JDK) { $env:MT_JDK } else { 'C:\Program Files\Android\Android Studio\jbr' }

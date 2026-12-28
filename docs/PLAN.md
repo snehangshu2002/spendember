@@ -1,16 +1,18 @@
-# Personal money tracker for Android: end-to-end plan
+# Spendember: product and engineering plan
 
-Name: **Spendember**. Personal use, one user, one Android phone, all data on the phone.
+Spendember is a private money tracker for Android: one user, one phone, all data on the phone. This document holds the requirements, accounting rules, architecture, build order and tests. For an overview with screenshots, see the [README](../README.md).
+
+**Built so far:** the ledger, voice, widgets, budgets, repeating entries and reminders. **Not built yet:** backup, bank SMS, statement import, reports and app lock. Sections on those describe the plan, not the current app.
 
 ## 1. What the app must do
 
 | # | Requirement |
 |---|---|
-| R1 | Show how much money I have now: every bank account plus cash |
+| R1 | Show how much money is available now: every bank account plus cash |
 | R2 | Read bank SMS and save each credit or debit automatically |
 | R3 | Import a bank statement and correct anything the SMS missed |
 | R4 | Record cash spending by hand, day by day |
-| R5 | Track who owes me, whom I owe, and what has been paid back |
+| R5 | Track who owes the user, whom the user owes, and what has been paid back |
 | R6 | Accept voice notes in mixed Bengali and English, such as "gave Rahul 3000" |
 | R7 | Show where money went, by day, month, salary cycle, category and person |
 | R8 | Work from home screen widgets without opening the full app |
@@ -28,7 +30,7 @@ Name: **Spendember**. Personal use, one user, one Android phone, all data on the
 | Background work | WorkManager | Catch-up SMS scans and backup reminders |
 | SMS reading | Fixed rules (regex) per bank | Predictable. A model could invent an amount. |
 | Voice parsing | Fixed rules, with Gemma 4 E2B on the phone as an optional helper | The rules read every amount, so nothing is invented. The model hears Bengali offline and says what each event was. See 5.5 for the rest |
-| Internet | **Off by default. Only for an online provider I chose, or downloading a model** | The phone may not recognise Bengali offline, and small phones cannot run a model. The network security config lists every address, and the build fails if that changes |
+| Internet | **Off by default. Only for an online provider the user chose, or downloading a model** | The phone may not recognise Bengali offline, and small phones cannot run a model. The network security config lists every address, and the build fails if that changes |
 | Money values | Whole paise in a `Long`, never `Double` | No rounding errors |
 | Installation | Installed directly from the laptop with `adb` | Google Play restricts SMS permissions |
 
@@ -38,13 +40,13 @@ Name: **Spendember**. Personal use, one user, one Android phone, all data on the
 
 | Type | Example | Counts as spending? |
 |---|---|---|
-| Expense | Food, shopping, my share of rent, a phone instalment | Yes |
+| Expense | Food, shopping, the user's share of rent, a phone instalment | Yes |
 | Transfer | Bank to bank, ATM withdrawal, UPI swapped for cash | No |
 | Lent / to receive | A friend's share of a movie ticket | No, creates a due |
-| Borrowed / to pay | A friend paid for me | My share is spending, and I owe it |
-| Repayment | A friend pays me back | No, reduces the due |
+| Borrowed / to pay | A friend paid for the user | The user's share is spending, and is owed |
+| Repayment | A friend pays the user back | No, reduces the due |
 | Income | Salary, interest | No |
-| Unclear | Unknown payee | Shown separately until I answer |
+| Unclear | Unknown payee | Shown separately until the user answers |
 
 One payment often needs a **split**. Example: a ₹10,000 rent payment for five people becomes ₹2,000 expense and ₹8,000 to receive. The parts must always add up to the original payment.
 
@@ -114,7 +116,7 @@ app/src/test/  Parser, ledger, dedupe and golden-file tests
 Rules enforced in code and tested:
 
 1. Splits of an entry add up to the entry amount.
-2. A transfer between my own accounts has two linked sides.
+2. A transfer between the user's own accounts has two linked sides.
 3. A due's remaining amount is calculated from settlements, never typed over.
 4. Deletes are soft and can be undone.
 5. An import either completes fully or changes nothing.
@@ -130,7 +132,7 @@ Rules enforced in code and tested:
 5. A clean result is saved automatically. A bank message that cannot be read goes to **Needs review**; it is never silently dropped.
 6. If the message gives an available balance, the app compares it with its own balance and shows any gap.
 
-A daily inbox scan (`READ_SMS`) catches messages missed while the phone was off or the app was stopped. The first run can also import old messages from a date I choose.
+A daily inbox scan (`READ_SMS`) catches messages missed while the phone was off or the app was stopped. The first run can also import old messages from a date the user chooses.
 
 **Known limit:** a bank may not send an SMS for every small payment. Statement import must fill that gap.
 
@@ -151,17 +153,17 @@ Test with a real SBI export early. Files may be password protected, and a file n
 |---|---|---|
 | 1 | Same account, reference number, direction and amount | Same payment, link automatically |
 | 2 | No reference: same account, direction, amount and near date, with one possible match | Link and mark as "matched by amount" |
-| 3 | Several possible matches | Ask me |
+| 3 | Several possible matches | Ask the user |
 | 4 | Same payee and amount, but different references | Two real payments, keep both |
 
-The statement is the authority for bank amounts and dates. My categories, splits and notes are kept when it updates an entry.
+The statement is the authority for bank amounts and dates. Categories, splits and notes are kept when it updates an entry.
 
 ### 5.4 Voice
 
 1. Tap the microphone in the app or on a widget.
-2. Android's **on-device** recogniser turns speech into text. With **smart reading**, Gemma does it on the phone. If I chose an online provider to hear me, it does it instead.
+2. Android's **on-device** recogniser turns speech into text. With **smart reading**, Gemma does it on the phone. If the user chose an online provider to hear them, it does it instead.
 3. Rules look for amount, person, direction and purpose. They understand "3000", "3 হাজার", "teen hajar", "dilam", "pelam", "gave" and "got".
-4. If the rules fail, the app asks for the missing part or lets me type it.
+4. If the rules fail, the app asks for the missing part or offers typing.
 5. Safety checks: the amount must exist in the original words, a new person must be confirmed, and missing information stays blank.
 6. A confirmation card appears for each event: "canteen 50, Ayan ke 50 dilam" gives two cards, and each can be skipped. **Nothing from voice is saved without a tap.**
 
@@ -197,7 +199,7 @@ Once SMS works: if a spoken entry matches a recent bank payment, the app offers 
 
 - Android's download service fetches the file from Hugging Face, by Wi-Fi unless mobile data is allowed. It goes on when the app is closed, and one follower for the whole app checks and uses the finished file, whichever screen is open. The file is used only if its SHA-256 is right.
 - Only the Gemma models take a recording. The Qwen models read words, so Android or a provider must hear.
-- **Providers** work on any phone with my own key, one key for both uses: Sarvam, OpenAI, Gemini, Claude, Groq or OpenRouter. The app asks which models it has now, and uses one to understand only after it answered a test question. Sarvam, OpenAI and Groq also hear.
+- **Providers** work on any phone with the user's own key, one key for both uses: Sarvam, OpenAI, Gemini, Claude, Groq or OpenRouter. The app asks which models it has now, and uses one to understand only after it answered a test question. Sarvam, OpenAI and Groq also hear.
 - A provider gets the sentences the rules are not sure about, spending without a category, and the facts of the summary. It gets recordings only if it was chosen to hear. Never the ledger. Settings says so before the key is entered. The app never switches to an online one by itself.
 
 **Smart reading** uses the chosen model on the phone through LiteRT-LM. What follows was measured with Gemma 4 E2B:
@@ -206,14 +208,14 @@ Once SMS works: if a spoken entry matches a recent bank payment, the app offers 
 - The rules find every amount, and each amount becomes one event. The model only says what each event was. It cannot add or leave out an amount, and a name that was not said is dropped.
 - If the model and the rules disagree about which way the money went, the card asks.
 - The model loads when the voice box opens, and stays ready for 5 minutes after it closes unless the phone needs the memory. The box says whether it is loading, and whether it runs on the GPU or the processor. If the app stops twice in a row while it starts, it is turned off.
-- To save time, hearing starts in the first short pause and is thrown away if I go on. The model is asked what happened only when the rules are not sure.
+- To save time, hearing starts in the first short pause and is thrown away if the speaker goes on. The model is asked what happened only when the rules are not sure.
 - On a POCO F7 the first start took 14 seconds and later ones about 5. The words show after 0.5 to 1 second, and the card is ready after 1 to 2 seconds.
 - Multi-token prediction is off: it saved about a tenth of the time, but misspelled Bengali.
 
 **Hearing by a provider** is optional and off by default:
 
 - It gets the recording and its language, and nothing else. Saved entries, people and balances are never sent, but the recording holds whatever is said, such as names and amounts.
-- It starts only after I enter my own key and choose it. The voice box says so while it is on.
+- It starts only after the user enters their own key and chooses it. The voice box says so while it is on.
 - The key is encrypted with Android Keystore. The recording stays in memory, is never saved on the phone, and is dropped when the words are back.
 - If nobody speaks, nothing is sent. Tapping to finish always sends what was recorded.
 - Sarvam uses `saaras:v4` for hearing and its chat API (`/v2/chat/completions`) for understanding. It may use what is sent to improve its models unless that is turned off in the Sarvam account.
@@ -238,8 +240,8 @@ SMS and statements are read by fixed rules. The model chosen under "Who understa
 ### 5.7 Budgets, salary day and repeating entries
 
 - **Budget:** a limit for one category in a calendar month. Home warns at 80% and when it is used up.
-- **Safe to spend per day:** money available, minus what I owe, minus repeating entries due before the next salary, divided by the days left. Money owed to me is not counted, because it may come late.
-- **Repeating entries:** suggested on their date and saved only when I confirm. Each missed date is suggested separately.
+- **Safe to spend per day:** money available, minus what the user owes, minus repeating entries due before the next salary, divided by the days left. Money owed to the user is not counted, because it may come late.
+- **Repeating entries:** suggested on their date and saved only when the user confirms. Each missed date is suggested separately.
 - **Due reminders:** a due can have an expected date. Once a day the app checks for dues that became late and repeating entries that fall due, and notifies once for each. Notifications never show amounts, and show no names on a locked screen.
 
 ## 6. Widgets
@@ -247,7 +249,7 @@ SMS and statements are read by fixed rules. The model chosen under "Who understa
 | Widget | Shows | Actions |
 |---|---|---|
 | **Balance** | Bank, cash, to receive, last updated | Hide amounts, microphone |
-| **Quick add** | My own buttons, and one thing I often buy that has no button yet | One tap saves a button with a price, others ask the amount; add the suggested button; custom; microphone |
+| **Quick add** | The user's own buttons, and one thing often bought that has no button yet | One tap saves a button with a price, others ask the amount; add the suggested button; custom; microphone |
 | **Say it or ask** | A microphone, and nothing from the ledger | Speak or type to add, ask or change |
 | **Today** | Spent today and this month, top categories | Open the app, microphone |
 | **Dues** | People and remaining amounts | Mark received: full or partial; microphone |
@@ -280,7 +282,7 @@ The look is warm paper by day and near black by night, with orange for main acti
 - `allowBackup=false`, so Android does not copy the data to the cloud automatically.
 - Offline speech recognition is done by a separate system service, and only the on-device recogniser is used. If it is unavailable, never switch silently to a provider (see 5.4). Never log a key, recordings, spoken words or what the model writes.
 - Never store OTP messages. Never write message bodies or amounts to logs.
-- **Backup:** an encrypted file protected by a passphrase and saved where I choose. Losing both the phone and the backup, or forgetting the passphrase, means the data cannot be recovered.
+- **Backup:** an encrypted file protected by a passphrase and saved where the user chooses. Losing both the phone and the backup, or forgetting the passphrase, means the data cannot be recovered.
 - Real statements and SMS never go into Git. The repository uses invented samples; real test files stay in an ignored `private/` folder.
 
 ## 9. Build order
@@ -335,7 +337,7 @@ The existing `bank-statement-expense-analysis` skill is a useful reference for b
 - Banks: SBI first, PNB second
 - Reports: salary cycle by default, with calendar month available
 
-**Needed from me**
+**Needed from the user**
 
 1. Phone model, Android version, RAM and free storage
 2. About 10 to 20 SBI and PNB messages with names, account digits and references changed, covering debit, credit, ATM and failed payments
