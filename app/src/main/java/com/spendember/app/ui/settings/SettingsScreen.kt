@@ -1,10 +1,13 @@
 package com.spendember.app.ui.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.spendember.app.SpendemberApp
 import com.spendember.app.ui.TaskScreen
 import com.spendember.app.voice.SmartReader
+import kotlinx.coroutines.launch
 
 class SettingsViewModel(smart: SmartReader) : ViewModel() {
     val models = ModelChoices(viewModelScope, smart)
@@ -12,5 +15,15 @@ class SettingsViewModel(smart: SmartReader) : ViewModel() {
 
 @Composable
 fun SettingsScreen(model: SettingsViewModel, onClose: () -> Unit) {
-    TaskScreen("Settings", onClose) { ModelSettings(model.models) }
+    val app = LocalContext.current.applicationContext as SpendemberApp
+    val updater = app.graph.updater
+    TaskScreen("Settings", onClose) {
+        // In the app's scope, so a download goes on when this screen is closed.
+        UpdateSettings(
+            updater,
+            onCheck = { app.scope.launch { updater.check() } },
+            onDownload = { app.scope.launch { updater.download(it) } },
+        )
+        ModelSettings(model.models)
+    }
 }

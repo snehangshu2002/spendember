@@ -30,7 +30,7 @@ Spendember is a private money tracker for Android: one user, one phone, all data
 | Background work | WorkManager | Catch-up SMS scans and backup reminders |
 | SMS reading | Fixed rules (regex) per bank | Predictable. A model could invent an amount. |
 | Voice parsing | Fixed rules, with Gemma 4 E2B on the phone as an optional helper | The rules read every amount, so nothing is invented. The model hears Bengali offline and says what each event was. See 5.5 for the rest |
-| Internet | **Off by default. Only for an online provider the user chose, or downloading a model** | The phone may not recognise Bengali offline, and small phones cannot run a model. The network security config lists every address, and the build fails if that changes |
+| Internet | **Off by default. Only for an online provider the user chose, downloading a model, or app updates from GitHub** | The phone may not recognise Bengali offline, and small phones cannot run a model. The network security config lists every address, and the build fails if that changes |
 | Money values | Whole paise in a `Long`, never `Double` | No rounding errors |
 | Installation | Installed directly from the laptop with `adb` | Google Play restricts SMS permissions |
 
@@ -277,7 +277,7 @@ The look is warm paper by day and near black by night, with orange for main acti
 
 ## 8. Privacy and safety
 
-- No analytics, crash uploader or ads. The `INTERNET` permission is for the online providers and model downloads. The network security config lists the only addresses that are trusted, and an automated check fails the build if that changes.
+- No analytics, crash uploader or ads. The `INTERNET` permission is for the online providers, model downloads and app updates from GitHub. The network security config lists the only addresses that are trusted, and an automated check fails the build if that changes.
 - Encrypted database, plus fingerprint or PIN lock.
 - `allowBackup=false`, so Android does not copy the data to the cloud automatically.
 - Offline speech recognition is done by a separate system service, and only the on-device recogniser is used. If it is unavailable, never switch silently to a provider (see 5.4). Never log a key, recordings, spoken words or what the model writes.

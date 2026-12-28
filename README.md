@@ -88,8 +88,9 @@ There are also **Today**, **Needs review** and **Say it or ask** widgets. The ba
 - **All saved data stays on the phone.** The database is encrypted with SQLCipher, and its key is protected by the Android Keystore.
 - **Online providers are off by default.** They work only with your own key, and the app says what will be sent before you enter it.
 - **Models are downloaded only when you ask.** They come from Hugging Face, and nothing about you is sent.
+- **App updates come from GitHub**, only when you tap **Check for updates** or turn on **Update automatically**. Nothing about you is sent.
 - **Your list of entries, people and balances is never sent** to anyone.
-- **The app never goes online by itself.** If the phone cannot hear you, it says so instead of switching to an online service.
+- **The app never goes online by itself**, unless you turned on automatic updates. If the phone cannot hear you, it says so instead of switching to an online service.
 - **Allowed addresses are fixed.** They are listed in [`network_security_config.xml`](app/src/main/res/xml/network_security_config.xml), and the build fails if the list changes unnoticed.
 - **Amounts are read by fixed rules**, never by a model, so an amount that was not said cannot be added.
 
@@ -157,6 +158,7 @@ app/src/main/java/com/spendember/app/
   ledger/     Posting, splits, balances, dues and plans (plain Kotlin)
   reminder/   Notices for late dues and repeating entries
   ui/         Compose screens
+  update/     Newer versions from GitHub releases
   voice/      Speech, rules, models and providers
   widget/     Home screen widgets and quick entry
 docs/         Plan, images and font licences
@@ -167,7 +169,9 @@ tools/        Build and signing helpers
 
 1. Once only: run `tools\setup-signing.ps1`, then back up the key file and its password.
 2. On GitHub, open **Actions > Release APK > Run workflow** and enter a version, or push a tag such as `v0.3.0`.
-3. Install the APK from the **Releases** page.
+3. Install the APK from the **Releases** page. Later versions can be installed from **Settings > App updates** in the app.
+
+Updates in the app need this repository to be public, and a release with the file `spendember-<version>.apk`, which the workflow makes.
 
 Every release must use the same key, or it cannot update the installed app. Debug builds install next to it as "Spendember debug".
 

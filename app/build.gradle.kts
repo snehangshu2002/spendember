@@ -62,7 +62,7 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
-/** Fails the build if the app could talk to anything but Sarvam, the AI providers and the place models come from. */
+/** Fails the build if the app could talk to anything but the AI providers and the places models and updates come from. */
 abstract class CheckNetworkTask : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
@@ -82,7 +82,8 @@ abstract class CheckNetworkTask : DefaultTask() {
         val domains = Regex("<domain [^>]*>([^<]*)</domain>").findAll(config).map { it.groupValues[1].trim() }.toList()
         val allowed = listOf(
             "api.sarvam.ai", "api.openai.com", "generativelanguage.googleapis.com", "api.anthropic.com", "api.groq.com",
-            "openrouter.ai", "huggingface.co", "hf.co",
+            "openrouter.ai", "huggingface.co", "hf.co", "api.github.com", "github.com",
+            "release-assets.githubusercontent.com",
         )
         val problem = when {
             "android:networkSecurityConfig=\"@xml/network_security_config\"" !in manifest ->
@@ -95,7 +96,7 @@ abstract class CheckNetworkTask : DefaultTask() {
             "debug-overrides" in config -> "debug-overrides would trust other addresses."
             else -> null
         }
-        if (problem != null) throw GradleException("$problem Spendember may only talk to the AI providers and Hugging Face.")
+        if (problem != null) throw GradleException("$problem Spendember may only talk to the AI providers, Hugging Face and GitHub.")
         report.get().asFile.writeText("ok\n")
     }
 }
