@@ -60,7 +60,6 @@ import com.spendember.app.MainActivity
 import com.spendember.app.core.Money
 import com.spendember.app.lock.HoldBackUntilLocked
 import com.spendember.app.lock.LockedPart
-import com.spendember.app.lock.appLock
 import com.spendember.app.lock.rememberAppLock
 import com.spendember.app.ui.AmountField
 import com.spendember.app.ui.AmountLine
@@ -90,7 +89,6 @@ import com.spendember.app.ui.add.LocalSavedHidden
 import com.spendember.app.ui.add.PersonField
 import com.spendember.app.ui.add.RestChoice
 import com.spendember.app.ui.formatDate
-import com.spendember.app.ui.hideFromScreenshots
 import com.spendember.app.ui.theme.CardShape
 import com.spendember.app.ui.theme.Leaning
 import com.spendember.app.ui.theme.PillShape
@@ -108,7 +106,6 @@ class VoiceActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        hideFromScreenshots(window, appLock.isOn)
         setContent {
             SpendemberTheme {
                 HoldBackUntilLocked()
@@ -117,12 +114,6 @@ class VoiceActivity : ComponentActivity() {
         }
         window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         window.setGravity(Gravity.BOTTOM)
-    }
-
-    override fun onStart() {
-        super.onStart()
-        // The lock may have been turned on while this box waited behind other screens.
-        hideFromScreenshots(window, appLock.isOn)
     }
 
     /** Tells the Quick add box what was bought, or that everything is saved already. */

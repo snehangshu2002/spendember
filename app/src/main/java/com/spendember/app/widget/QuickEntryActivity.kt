@@ -65,7 +65,6 @@ import com.spendember.app.ledger.Balances
 import com.spendember.app.ledger.LedgerSnapshot
 import com.spendember.app.lock.HoldBackUntilLocked
 import com.spendember.app.lock.LockedPart
-import com.spendember.app.lock.appLock
 import com.spendember.app.lock.rememberAppLock
 import com.spendember.app.ui.ButtonKind
 import com.spendember.app.ui.ChoiceRow
@@ -78,7 +77,6 @@ import com.spendember.app.ui.Icons
 import com.spendember.app.ui.InputField
 import com.spendember.app.ui.PillButton
 import com.spendember.app.ui.ToggleChoice
-import com.spendember.app.ui.hideFromScreenshots
 import com.spendember.app.ui.theme.CardShape
 import com.spendember.app.ui.theme.FieldShape
 import com.spendember.app.ui.theme.SpendemberTheme
@@ -97,7 +95,6 @@ class QuickEntryActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        hideFromScreenshots(window, appLock.isOn)
         if (savedInstanceState == null) clearWidgetUndo()
         setContent {
             SpendemberTheme {
@@ -107,12 +104,6 @@ class QuickEntryActivity : ComponentActivity() {
         }
         window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         window.setGravity(Gravity.BOTTOM)
-    }
-
-    override fun onStart() {
-        super.onStart()
-        // The lock may have been turned on while this box waited behind other screens.
-        hideFromScreenshots(window, appLock.isOn)
     }
 
     private fun openApp() {

@@ -68,7 +68,7 @@ Backup is first because every later step changes the database. The lock comes be
 - Android's own `BiometricPrompt`: fingerprint or face, with the phone's PIN as the way back in. No separate app PIN, so there is nothing more to forget and no new library.
 - Off until turned on in Settings. Turning it on or off asks for the fingerprint. Choices: at once, 1 minute, 5 minutes. After a restart the app is always locked.
 - It protects the **screens**. The database key stays usable without a fingerprint, because widgets must write while the app is locked. Settings says this in one line.
-- While it is on, the app's screens are hidden from the recent apps view and from screenshots.
+- While it is on, the app's screens are hidden from the recent apps view, on Android 13 and newer. Screenshots and screen recording are allowed everywhere.
 - Picking a backup or statement file leaves the app for a moment. That trip must not lock it.
 - If the phone's own screen lock was removed, the app opens, turns its lock off and says so. Otherwise the user would be shut out.
 

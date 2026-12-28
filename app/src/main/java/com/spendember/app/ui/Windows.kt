@@ -1,13 +1,13 @@
 package com.spendember.app.ui
 
-import android.view.Window
-import android.view.WindowManager.LayoutParams.FLAG_SECURE
-import com.spendember.app.BuildConfig
+import android.app.Activity
+import android.os.Build
 
 /**
- * For the boxes that open over the home screen: amounts never reach a screenshot. Call it before
- * any content. Test builds allow screenshots, so that the look can be checked, unless the app lock is on.
+ * Keeps the last picture of a screen out of the recent apps view, which can be opened without passing the
+ * app lock. The user can still take screenshots and record the screen. Android 12 cannot do one without
+ * the other, so there the picture stays.
  */
-fun hideFromScreenshots(window: Window, lockOn: Boolean) {
-    if (lockOn || !BuildConfig.DEBUG) window.setFlags(FLAG_SECURE, FLAG_SECURE)
+fun Activity.hideFromRecents(hide: Boolean) {
+    if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!hide)
 }

@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
-import android.view.WindowManager.LayoutParams.FLAG_SECURE
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -57,6 +56,7 @@ import com.spendember.app.ui.addRoute
 import com.spendember.app.ui.backup.BackupViewModel
 import com.spendember.app.ui.backup.RestoreScreen
 import com.spendember.app.ui.entryRoute
+import com.spendember.app.ui.hideFromRecents
 import com.spendember.app.ui.theme.SpendemberTheme
 import com.spendember.app.ui.voice.VoiceActivity
 import kotlin.coroutines.cancellation.CancellationException
@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
         // After rotation the entry is already open.
         if (savedInstanceState == null) readIntent(intent) else opens = savedInstanceState.getString(OPENS)
         val lock = appLock
-        secure(lock.isOn)
+        hideFromRecents(lock.isOn)
         val app = application as SpendemberApp
         startup.open { app.graph.ensureReady() }
         setContent {
@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
                     var covered by rememberSaveable { mutableStateOf(opening) }
                     var landed by remember { mutableStateOf(!opening) }
                     DisposableEffect(lock.isOn) {
-                        secure(lock.isOn)
+                        hideFromRecents(lock.isOn)
                         onDispose {}
                     }
                     HoldBackUntilLocked()
@@ -134,11 +134,6 @@ class MainActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
         // A screen a widget asked for may still be waiting behind the lock.
         outState.putString(OPENS, opens)
-    }
-
-    /** Keeps the screens out of screenshots and the list of recent apps. */
-    private fun secure(on: Boolean) {
-        if (on) window.addFlags(FLAG_SECURE) else window.clearFlags(FLAG_SECURE)
     }
 
     override fun onNewIntent(intent: Intent) {

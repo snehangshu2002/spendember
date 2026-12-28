@@ -1,6 +1,5 @@
 package com.spendember.app.ui.backup
 
-import android.view.WindowManager.LayoutParams.FLAG_SECURE
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,6 +33,7 @@ import com.spendember.app.ui.PillButton
 import com.spendember.app.ui.TaskScreen
 import com.spendember.app.ui.Warning
 import com.spendember.app.ui.formatDate
+import com.spendember.app.ui.hideFromRecents
 import com.spendember.app.ui.theme.asAmount
 import java.time.Instant
 import java.time.LocalDate
@@ -156,7 +156,7 @@ private fun SetUp(
             Hint("A backup has your whole ledger. API keys and app settings are not in it.")
         }
         SetUpStep.CODE -> {
-            KeepOffScreenshots()
+            KeepOffRecents()
             TaskScreen(
                 title,
                 ::close,
@@ -206,14 +206,14 @@ private fun SetUp(
     }
 }
 
-/** Keeps the code out of screenshots and the list of recent apps while it is shown. */
+/** Keeps the code out of the list of recent apps while it is shown. */
 @Composable
-private fun KeepOffScreenshots() {
-    val window = LocalActivity.current?.window
+private fun KeepOffRecents() {
+    val activity = LocalActivity.current
     val lock = rememberAppLock()
-    DisposableEffect(window, lock.isOn) {
-        window?.addFlags(FLAG_SECURE)
-        // With the app lock on, the whole app stays hidden.
-        onDispose { if (!lock.isOn) window?.clearFlags(FLAG_SECURE) }
+    DisposableEffect(activity, lock.isOn) {
+        activity?.hideFromRecents(true)
+        // With the app lock on, the whole app stays hidden there.
+        onDispose { activity?.hideFromRecents(lock.isOn) }
     }
 }
