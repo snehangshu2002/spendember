@@ -45,6 +45,14 @@ tools\gw.cmd installDebug
 
 The build fails if anything asks for the `INTERNET` permission. For the phone checks, see [app/src/debug/README.md](app/src/debug/README.md).
 
+## Release
+
+1. Once only: run `tools\setup-signing.ps1`, then back up the key file and its password.
+2. On GitHub, open **Actions > Release APK > Run workflow** and enter a version, or push a tag such as `v0.2.0`.
+3. Install the APK from the **Releases** page.
+
+Every release must use the same key, or it cannot update the installed app. Debug builds install next to it as "MoneyTrail debug".
+
 ## Start on another device
 
 ```bash

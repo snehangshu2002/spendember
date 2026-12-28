@@ -14,9 +14,32 @@ android {
         applicationId = "com.moneytrail.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // The release workflow sets both, so that every release can update the last one.
+        versionCode = System.getenv("MT_VERSION_CODE")?.toInt() ?: 1
+        versionName = System.getenv("MT_VERSION_NAME") ?: "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        // Only set where the key is available. Without it the release APK is left unsigned.
+        System.getenv("MT_KEYSTORE_FILE")?.let { path ->
+            create("release") {
+                storeFile = file(path)
+                storePassword = System.getenv("MT_KEYSTORE_PASSWORD")
+                keyAlias = "moneytrail"
+                keyPassword = System.getenv("MT_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            // A separate app, so test builds and test runs never touch the real ledger.
+            applicationIdSuffix = ".debug"
+        }
+        release {
+            signingConfig = signingConfigs.findByName("release")
+        }
     }
 
     buildFeatures {
