@@ -100,8 +100,11 @@ class RemindersTest {
     @Test
     fun theSameThingIsNotMentionedAgain() {
         remind(context, data, today)
-        shown()
+        assertEquals(1, shown().size)
         manager.cancelAll()
+        // Clearing takes a moment too, and what is left must not look like a new notification.
+        repeat(50) { if (manager.activeNotifications.isNotEmpty()) Thread.sleep(100) }
+        assertTrue(manager.activeNotifications.isEmpty())
 
         remind(context, data, today.plusDays(1))
 

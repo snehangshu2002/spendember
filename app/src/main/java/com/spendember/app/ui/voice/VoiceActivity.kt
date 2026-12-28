@@ -10,6 +10,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -122,6 +123,10 @@ private fun VoiceBox(model: VoiceViewModel, onClose: () -> Unit, onOpenApp: () -
     val view = model.view
     val form = model.form
     var settings by rememberSaveable { mutableStateOf(false) }
+    // Coming back from settings must not start a recording that nobody asked for.
+    var fromSettings by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(form != null) { if (form != null) fromSettings = false }
+    BackHandler(enabled = settings) { settings = false }
     Surface(
         modifier = Modifier.fillMaxWidth().padding(12.dp),
         shape = CardShape,
@@ -152,9 +157,10 @@ private fun VoiceBox(model: VoiceViewModel, onClose: () -> Unit, onOpenApp: () -
                 }
                 view == null -> Hint("Opening your ledger...")
                 settings -> OnlineSettings(model, onDone = { settings = false })
-                form == null -> Listening(model, onSettings = {
+                form == null -> Listening(model, listenAtOnce = !fromSettings, onSettings = {
                     model.speech.release()
                     settings = true
+                    fromSettings = true
                 })
                 else -> Confirm(model, form, view, onOpenApp)
             }
@@ -165,7 +171,7 @@ private fun VoiceBox(model: VoiceViewModel, onClose: () -> Unit, onOpenApp: () -
 // ---------- Listening ----------
 
 @Composable
-private fun Listening(model: VoiceViewModel, onSettings: () -> Unit) {
+private fun Listening(model: VoiceViewModel, listenAtOnce: Boolean, onSettings: () -> Unit) {
     val context = LocalContext.current
     val speech = model.speech
     val state = speech.state
@@ -179,7 +185,7 @@ private fun Listening(model: VoiceViewModel, onSettings: () -> Unit) {
     // One tap on the microphone is enough: the box opens listening. Not again after rotation.
     var opened by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (!opened && allowed() && speech.isAvailable()) start()
+        if (listenAtOnce && !opened && allowed() && speech.isAvailable()) start()
         opened = true
     }
 
