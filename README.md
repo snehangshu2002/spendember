@@ -10,6 +10,10 @@
 </p>
 
 <p align="center">
+  <a href="docs/GUIDE.md"><b>How to use the app: the user guide</b></a>
+</p>
+
+<p align="center">
   <b>Android 12+</b> · <b>Kotlin</b> · <b>Jetpack Compose</b> · <b>No account, no server, no analytics</b>
 </p>
 
@@ -187,6 +191,7 @@ Every release must use the same key, or it cannot update the installed app. Debu
 
 ## Documentation
 
+- **[User guide](docs/GUIDE.md): how to install and use every feature, in simple English**
 - [Plan](docs/PLAN.md): requirements, accounting rules, architecture, data model, build order and tests
 - [Next steps](docs/NEXT.md): backup, app lock, reports and statement import, with what is built and what is not
 - [Phone checks](app/src/debug/README.md): offline speech and widget checks in debug builds
