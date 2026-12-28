@@ -22,11 +22,14 @@ import androidx.work.WorkerParameters
 import com.spendember.app.MainActivity
 import com.spendember.app.SpendemberApp
 import com.spendember.app.R
+import com.spendember.app.backup.BackupService
+import com.spendember.app.ledger.backupOverdue
 import com.spendember.app.ledger.LedgerSnapshot
 import com.spendember.app.ledger.Reminder
 import com.spendember.app.ledger.reminderFor
 import com.spendember.app.widget.quietly
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZonedDateTime
@@ -36,6 +39,9 @@ import kotlinx.coroutines.flow.first
 private const val CHANNEL = "dues"
 internal const val PREFS = "reminders"
 private const val LAST_CHECKED = "lastChecked"
+private const val BACKUP_CHANNEL = "backup"
+private const val BACKUP_NOTIFIED = "backupNotifiedAfter"
+private const val BACKUP_NOTIFICATION = 2
 private val MORNING = LocalTime.of(9, 0)
 
 /** Looks once a day, in the morning. Safe to call on every start. */
@@ -50,13 +56,15 @@ fun scheduleReminders(context: Context) {
     )
 }
 
-/** Tells about late dues and repeating entries, each one once. */
+/** Tells about late dues, repeating entries and an old backup, each one once. */
 class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         quietly {
             val graph = (applicationContext as SpendemberApp).graph
             graph.ensureReady()
-            remind(applicationContext, graph.store.snapshot.first(), LocalDate.now())
+            val data = graph.store.snapshot.first()
+            remind(applicationContext, data, LocalDate.now())
+            remindBackup(applicationContext, data, BackupService.lastBackupAt(applicationContext), Instant.now())
         }
         return Result.success()
     }
@@ -101,6 +109,36 @@ private fun show(context: Context, manager: NotificationManager, reminder: Remin
             .setPublicVersion(locked)
             .build(),
     )
+}
+
+/** Once for each time the backup gets old: not again until another backup was made and it got old too. */
+internal fun remindBackup(context: Context, data: LedgerSnapshot, lastBackup: Long?, now: Instant) {
+    val manager = context.getSystemService(NotificationManager::class.java)
+    if (!manager.areNotificationsEnabled()) return
+    if (!backupOverdue(lastBackup?.let(Instant::ofEpochMilli), data.entries, now)) return
+    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    val period = lastBackup ?: 0L
+    if (prefs.getLong(BACKUP_NOTIFIED, -1) == period) return
+    manager.createNotificationChannel(
+        NotificationChannel(BACKUP_CHANNEL, "Backup", NotificationManager.IMPORTANCE_DEFAULT),
+    )
+    val open = PendingIntent.getActivity(
+        context,
+        BACKUP_NOTIFICATION,
+        MainActivity.settingsIntent(context),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+    manager.notify(
+        BACKUP_NOTIFICATION,
+        Notification.Builder(context, BACKUP_CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Spendember")
+            .setContentText("Time to back up your ledger")
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build(),
+    )
+    prefs.edit { putLong(BACKUP_NOTIFIED, period) }
 }
 
 /** Asks to show notifications, if that is still needed. Android stops asking after two refusals. */

@@ -5,6 +5,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.spendember.app.SpendemberApp
+import com.spendember.app.backup.BackupController
 import com.spendember.app.ui.TaskScreen
 import com.spendember.app.voice.SmartReader
 import kotlinx.coroutines.launch
@@ -14,10 +15,18 @@ class SettingsViewModel(smart: SmartReader) : ViewModel() {
 }
 
 @Composable
-fun SettingsScreen(model: SettingsViewModel, onClose: () -> Unit) {
+fun SettingsScreen(
+    model: SettingsViewModel,
+    backup: BackupController,
+    onBackUp: () -> Unit,
+    onRestore: () -> Unit,
+    onChangeLock: () -> Unit,
+    onClose: () -> Unit,
+) {
     val app = LocalContext.current.applicationContext as SpendemberApp
     val updater = app.graph.updater
     TaskScreen("Settings", onClose) {
+        BackupSettings(backup, onBackUp, onRestore, onChangeLock)
         // One updater for the whole app, so its work is not tied to this screen.
         UpdateSettings(updater, onCheck = { app.scope.launch { updater.check() } })
         ModelSettings(model.models)

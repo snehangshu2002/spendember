@@ -58,6 +58,15 @@
             android:theme="@style/Theme.Spendember.QuickEntry"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Starts the app again after a restore, from a second process. -->
+        <activity
+            android:name=".backup.RestartActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":restart"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
         <receiver
             android:name=".widget.BalanceWidgetReceiver"
             android:exported="false"

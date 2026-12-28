@@ -10,7 +10,10 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -32,14 +35,20 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.spendember.app.backup.BackupController
 import com.spendember.app.core.crypto.DatabaseKeyLostException
 import com.spendember.app.ui.BUTTONS_ROUTE
+import com.spendember.app.ui.ButtonKind
 import com.spendember.app.ui.Loading
 import com.spendember.app.ui.LocalCovered
 import com.spendember.app.ui.OpeningScene
+import com.spendember.app.ui.PillButton
 import com.spendember.app.ui.SETTINGS_ROUTE
 import com.spendember.app.ui.SpendemberRoot
 import com.spendember.app.ui.addRoute
+import com.spendember.app.ui.backup.BackupViewModel
+import com.spendember.app.ui.backup.RestoreScreen
 import com.spendember.app.ui.entryRoute
 import com.spendember.app.ui.theme.SpendemberTheme
 import com.spendember.app.ui.voice.VoiceActivity
@@ -75,14 +84,11 @@ class MainActivity : ComponentActivity() {
                                 app.graph.writer,
                                 onVoice = { startActivity(VoiceActivity.intent(this)) },
                                 smartReader = app.graph.smartReader,
+                                backup = app.graph.backup,
                                 opens = opens,
                                 onOpened = { opens = null },
                             )
-                            Startup.KEY_LOST -> CannotOpen(
-                                "Your data cannot be opened",
-                                "The key that unlocks the saved ledger is no longer on this phone. " +
-                                    "Nothing was deleted. Keep the app installed and do not clear its storage.",
-                            )
+                            Startup.KEY_LOST -> KeyLost(app.graph.backup)
                             Startup.FAILED -> CannotOpen(
                                 "Spendember could not start",
                                 "Nothing was deleted. Close the app and open it again.",
@@ -174,10 +180,30 @@ class StartupViewModel : ViewModel() {
     }
 }
 
+/** The saved ledger cannot be unlocked. A backup is the one way on, and the old files are left alone. */
 @Composable
-private fun CannotOpen(title: String, message: String) {
+private fun KeyLost(backup: BackupController) {
+    var restoring by rememberSaveable { mutableStateOf(false) }
+    if (restoring) {
+        Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+            RestoreScreen(backup, viewModel { BackupViewModel() }, phone = null, lostKey = true) { restoring = false }
+        }
+        return
+    }
+    CannotOpen(
+        "Your data cannot be opened",
+        "The key that unlocks the saved ledger is no longer on this phone. Nothing was deleted. " +
+            "If you have a backup file, you can restore it. Keep the app installed and do not clear its storage.",
+    ) {
+        PillButton("Restore a backup", { restoring = true }, Modifier.fillMaxWidth().padding(top = 24.dp), ButtonKind.PRIMARY)
+    }
+}
+
+@Composable
+private fun CannotOpen(title: String, message: String, action: @Composable () -> Unit = {}) {
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp)) {
         Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
         Text(message, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 16.dp))
+        action()
     }
 }

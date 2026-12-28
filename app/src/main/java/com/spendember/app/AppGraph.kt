@@ -1,6 +1,9 @@
 package com.spendember.app
 
 import android.content.Context
+import com.spendember.app.backup.BackupController
+import com.spendember.app.backup.BackupService
+import com.spendember.app.backup.restartApp
 import com.spendember.app.data.DatabaseFactory
 import com.spendember.app.data.RoomLedgerStore
 import com.spendember.app.ledger.Account
@@ -25,13 +28,16 @@ class AppGraph(context: Context, private val onLedgerChanged: () -> Unit = {}) {
     private val clock = Clock.systemUTC()
     private val readyLock = Mutex()
 
-    val store: LedgerStore by lazy { RoomLedgerStore(DatabaseFactory(appContext).open()) }
+    val store: LedgerStore by lazy { RoomLedgerStore(DatabaseFactory(appContext, onSwapped = onLedgerChanged).open()) }
     val writer: LedgerWriter by lazy {
         RefreshingLedgerWriter(DefaultLedgerWriter(store, clock), onLedgerChanged)
     }
 
     val smartReader: SmartReader by lazy { SmartReader(appContext) }
     val updater: Updater by lazy { Updater(appContext) }
+
+    /** Does not open the ledger, so it also works when the key is lost. */
+    val backup: BackupController by lazy { BackupController(BackupService(appContext)) { restartApp(appContext) } }
 
     /**
      * Opens the database and makes the cash account on first run. Safe to call more than once.

@@ -77,6 +77,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.spendember.app.backup.BackupController
 import com.spendember.app.ledger.LedgerStore
 import com.spendember.app.ledger.LedgerWriter
 import com.spendember.app.ui.accounts.AccountEditScreen
@@ -86,6 +87,9 @@ import com.spendember.app.ui.accounts.CountCashScreen
 import com.spendember.app.ui.accounts.CountCashViewModel
 import com.spendember.app.ui.add.AddScreen
 import com.spendember.app.ui.add.AddViewModel
+import com.spendember.app.ui.backup.BackupScreen
+import com.spendember.app.ui.backup.BackupViewModel
+import com.spendember.app.ui.backup.RestoreScreen
 import com.spendember.app.ui.entries.EntriesScreen
 import com.spendember.app.ui.entries.EntryDetailScreen
 import com.spendember.app.ui.home.HomeScreen
@@ -132,6 +136,11 @@ fun entryRoute(id: Long) = "entry/$id"
 const val BUTTONS_ROUTE = "buttons"
 const val SETTINGS_ROUTE = "settings"
 
+private const val BACKUP = "backup?save={save}&change={change}"
+private const val RESTORE = "restore"
+
+private fun backupRoute(save: Boolean = false, change: Boolean = false) = "backup?save=$save&change=$change"
+
 private fun NavHostController.open(route: String) = navigate(route) { launchSingleTop = true }
 
 private val SLIDE = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
@@ -153,6 +162,7 @@ fun SpendemberRoot(
     writer: LedgerWriter,
     onVoice: () -> Unit,
     smartReader: SmartReader,
+    backup: BackupController,
     opens: String? = null,
     onOpened: () -> Unit = {},
 ) {
@@ -247,6 +257,9 @@ fun SpendemberRoot(
                                     go(Tab.ENTRIES)
                                 },
                                 onAddAccount = { nav.open("account?accountId=0") },
+                                backup = backup,
+                                onBackUp = { nav.open(backupRoute(save = true)) },
+                                onRestore = { nav.open(RESTORE) },
                             )
                         }
                         Tab.ENTRIES -> WhenReady(state.value) { view ->
@@ -286,7 +299,35 @@ fun SpendemberRoot(
                 }
             }
             composable(SETTINGS_ROUTE) { screen ->
-                SettingsScreen(viewModel { SettingsViewModel(smartReader) }, onClose = { nav.close(screen) })
+                SettingsScreen(
+                    model = viewModel { SettingsViewModel(smartReader) },
+                    backup = backup,
+                    onBackUp = { nav.open(backupRoute(save = true)) },
+                    onRestore = { nav.open(RESTORE) },
+                    onChangeLock = { nav.open(backupRoute(change = true)) },
+                    onClose = { nav.close(screen) },
+                )
+            }
+            composable(
+                BACKUP,
+                arguments = listOf(
+                    navArgument("save") { type = NavType.BoolType; defaultValue = false },
+                    navArgument("change") { type = NavType.BoolType; defaultValue = false },
+                ),
+            ) { screen ->
+                BackupScreen(
+                    controller = backup,
+                    model = viewModel { BackupViewModel() },
+                    saveNow = screen.arguments?.getBoolean("save") == true,
+                    change = screen.arguments?.getBoolean("change") == true,
+                    onClose = { nav.close(screen) },
+                )
+            }
+            composable(RESTORE) { screen ->
+                val model = viewModel { BackupViewModel() }
+                WhenReady(state.value) { view ->
+                    RestoreScreen(backup, model, view.data, lostKey = false, onClose = { nav.close(screen) })
+                }
             }
             composable("button/{id}", listOf(navArgument("id") { type = NavType.LongType })) { screen ->
                 val form = viewModel<PlanViewModel> { PlanViewModel(writer) }

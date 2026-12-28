@@ -37,12 +37,14 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.spendember.app.backup.BackupController
 import com.spendember.app.core.Money
 import com.spendember.app.ledger.BudgetStatus
 import com.spendember.app.ledger.DueDirection
 import com.spendember.app.ledger.DueStatus
 import com.spendember.app.ledger.Repeating
 import com.spendember.app.ledger.SafeToSpend
+import com.spendember.app.ledger.backupOverdue
 import com.spendember.app.ui.AmountLine
 import com.spendember.app.ui.Art
 import com.spendember.app.ui.BigAmount
@@ -62,6 +64,8 @@ import com.spendember.app.ui.PlayfulCoin
 import com.spendember.app.ui.RowsCard
 import com.spendember.app.ui.SIDE
 import com.spendember.app.ui.SectionTitle
+import com.spendember.app.ui.backup.BackupDueCard
+import com.spendember.app.ui.backup.RestoredCard
 import com.spendember.app.ui.Stamped
 import com.spendember.app.ui.dayCount
 import com.spendember.app.ui.formatDate
@@ -71,6 +75,7 @@ import com.spendember.app.ui.signed
 import com.spendember.app.ui.theme.FieldShape
 import com.spendember.app.ui.theme.Tone
 import com.spendember.app.ui.theme.asAmount
+import java.time.Instant
 
 @Composable
 fun HomeScreen(
@@ -82,6 +87,9 @@ fun HomeScreen(
     onPlan: () -> Unit,
     onUnclear: () -> Unit,
     onAddAccount: () -> Unit,
+    backup: BackupController,
+    onBackUp: () -> Unit,
+    onRestore: () -> Unit,
 ) {
     val balances = view.balances
     val unclear = balances.unclear.size
@@ -92,6 +100,15 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(PART_GAP),
     ) {
         item { Box(side) { Available(balances.availableNow, view.spentToday, view.spentThisMonth) } }
+        backup.restored?.let { note ->
+            item(key = "restored") {
+                Box(side) { RestoredCard(note.backupAt, backup.canGoBack, backup::keep, backup::goBack) }
+            }
+        }
+        val lastBackup = backup.lastBackup
+        if (backupOverdue(lastBackup?.let(Instant::ofEpochMilli), view.data.entries, Instant.now())) {
+            item(key = "backupDue") { Box(side) { BackupDueCard(never = lastBackup == null, onBackUp) } }
+        }
         if (view.accounts.isEmpty()) {
             item {
                 Column(side, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -146,6 +163,10 @@ fun HomeScreen(
                     PictureCard(Art.RECEIPT, "No entries yet") {
                         SectionTitle("Record your", leaning = "first payment")
                         Hint("Tap Add after your next payment, or tap the microphone and say it.")
+                    }
+                    // On a new phone, the old ledger can come back instead.
+                    if (view.data.entries.isEmpty()) {
+                        PillButton("Restore a backup", onRestore, Modifier.padding(top = 12.dp))
                     }
                     return@Column
                 }

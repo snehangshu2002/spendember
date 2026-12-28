@@ -3,6 +3,8 @@ package com.spendember.app.data.db
 import androidx.room.Database
 import androidx.room.RoomDatabase
 
+const val SCHEMA_VERSION = 3
+
 /** Schema changes need a new version and a migration. Never fall back to destructive migration. */
 @Database(
     entities = [
@@ -19,7 +21,7 @@ import androidx.room.RoomDatabase
         SettingEntity::class,
         QuickButtonEntity::class,
     ],
-    version = 3,
+    version = SCHEMA_VERSION,
     exportSchema = true,
 )
 abstract class MoneyDatabase : RoomDatabase() {
