@@ -170,9 +170,9 @@ tools/        Build and signing helpers
 
 1. Once only: run `tools\setup-signing.ps1`, then back up the key file and its password.
 2. On GitHub, open **Actions > Release APK > Run workflow** and enter a version, or push a tag such as `v0.3.0`.
-3. Install the APK from the **Releases** page. Later versions can be installed from **Settings > App updates** in the app.
+3. Install `spendember-<version>.apk` from the **Releases** page. Old 32-bit phones need `spendember-<version>-armeabi-v7a.apk` instead. Later versions can be installed from **Settings > App updates** in the app.
 
-Updates in the app need this repository to be public, and a release with the file `spendember-<version>.apk`, which the workflow makes.
+Updates in the app need this repository to be public, and a release with these two files, which the workflow makes. The app picks the right one. To build them yourself, run `gradlew assembleRelease -PsplitApks`.
 
 Every release must use the same key, or it cannot update the installed app. Debug builds install next to it as "Spendember debug".
 

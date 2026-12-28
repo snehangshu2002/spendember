@@ -1,5 +1,6 @@
 package com.spendember.app.update
 
+import android.os.Build
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -25,6 +26,16 @@ internal fun isNewer(version: String, than: String): Boolean {
     val new = versionOf(version) ?: return false
     val old = versionOf(than) ?: return false
     return new.zip(old).firstOrNull { (a, b) -> a != b }?.let { (a, b) -> a > b } ?: false
+}
+
+/**
+ * The file for this phone, as the release workflow names it. Nearly every phone is arm64, which keeps the plain name
+ * because version 0.3.0 looks for that one. Null when no file runs here.
+ */
+internal fun fileName(version: String, abis: List<String>): String? = when {
+    "arm64-v8a" in abis -> "spendember-$version.apk"
+    "armeabi-v7a" in abis -> "spendember-$version-armeabi-v7a.apk"
+    else -> null
 }
 
 /** Reads the public releases on GitHub. It sends nothing about the user or the phone. */
@@ -73,14 +84,15 @@ class ReleaseClient(private val open: (URL) -> HttpURLConnection = { it.openConn
         }
 
         /** The release workflow names the file. Anything without a checksum is refused. */
-        fun read(answer: String): Release {
+        fun read(answer: String, abis: List<String> = Build.SUPPORTED_ABIS.toList()): Release {
             val release = JSONObject(answer)
             val version = release.getString("tag_name").removePrefix("v")
             if (versionOf(version) == null) throw UpdateException("The newest release has no usable version number.")
+            val name = fileName(version, abis) ?: throw UpdateException("There is no app file for this kind of phone.")
             val files = release.getJSONArray("assets")
             val file = (0 until files.length()).map { files.getJSONObject(it) }
-                .firstOrNull { it.getString("name") == "spendember-$version.apk" }
-                ?: throw UpdateException("The newest release has no app file.")
+                .firstOrNull { it.getString("name") == name }
+                ?: throw UpdateException("The newest release has no app file for this phone.")
             val address = file.getString("browser_download_url")
             val digest = file.optString("digest")
             if (!address.startsWith(FILES) || !digest.matches(Regex("sha256:[0-9a-f]{64}"))) {

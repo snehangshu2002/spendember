@@ -9,6 +9,10 @@ on:
       version:
         description: "Version, for example 0.2.0"
         required: true
+      notes:
+        description: "What is new (optional)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -46,7 +50,7 @@ jobs:
       - name: Test
         run: ./gradlew testDebugUnitTest
 
-      - name: Build the signed APK
+      - name: Build the signed APKs
         env:
           KEYSTORE_BASE64: ${{ secrets.MT_KEYSTORE_BASE64 }}
           MT_KEYSTORE_PASSWORD: ${{ secrets.MT_KEYSTORE_PASSWORD }}
@@ -57,17 +61,48 @@ jobs:
           fi
           trap 'rm -f "$MT_KEYSTORE_FILE"' EXIT
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$MT_KEYSTORE_FILE"
-          ./gradlew assembleRelease
-          APK="spendember-$MT_VERSION_NAME.apk"
-          cp app/build/outputs/apk/release/app-release.apk "$APK"
+          ./gradlew assembleRelease -PsplitApks
+          OUT=app/build/outputs/apk/release
+          mkdir -p dist
+          # Installed apps look for these names, see Releases.kt. The plain one is arm64, for nearly every phone.
+          cp "$OUT/app-arm64-v8a-release.apk" "dist/spendember-$MT_VERSION_NAME.apk"
+          cp "$OUT/app-armeabi-v7a-release.apk" "dist/spendember-$MT_VERSION_NAME-armeabi-v7a.apk"
           TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
-          "$TOOLS/apksigner" verify --print-certs "$APK"
-          sha256sum "$APK"
+          for APK in dist/*.apk; do
+            "$TOOLS/apksigner" verify --print-certs "$APK"
+          done
+          ls -l dist
+          sha256sum dist/*.apk
 
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          # Free text, so it never goes straight into the script.
+          NOTES: ${{ inputs.notes }}
         run: |
-          gh release create "v$MT_VERSION_NAME" "spendember-$MT_VERSION_NAME.apk" \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Spendember $MT_VERSION_NAME" --generate-notes
+          TAG="v$MT_VERSION_NAME"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists. Use a new version."; exit 1
+          fi
+          # A draft until both files are there, so the app never finds half a release.
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" \
+            --title "Spendember $MT_VERSION_NAME" --notes "$NOTES" --generate-notes
+          echo "DRAFT_TAG=$TAG" >> "$GITHUB_ENV"
+          # Large uploads sometimes drop.
+          for ATTEMPT in 1 2 3 4 5; do
+            if gh release upload "$TAG" dist/*.apk --clobber; then break; fi
+            if [ "$ATTEMPT" -eq 5 ]; then echo "::error::The upload failed 5 times."; exit 1; fi
+            sleep "$((ATTEMPT * 15))"
+          done
+          gh release edit "$TAG" --draft=false --latest
+
+      - name: Remove the draft if publishing failed
+        if: ${{ failure() && env.DRAFT_TAG != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ "$(gh release view "$DRAFT_TAG" --json isDraft --jq .isDraft)" = true ]; then
+            gh release delete "$DRAFT_TAG" --yes
+          fi

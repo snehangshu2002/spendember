@@ -42,6 +42,16 @@ android {
         }
     }
 
+    splits {
+        // The on-phone AI library is large, so a release has one APK for each kind of processor.
+        // Off by default, so that local builds still run on emulators.
+        abi {
+            isEnable = providers.gradleProperty("splitApks").isPresent
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
