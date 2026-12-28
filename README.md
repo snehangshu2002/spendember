@@ -33,6 +33,7 @@
 - [Project structure](#project-structure)
 - [Release](#release)
 - [Documentation](#documentation)
+- [Contributing](#contributing)
 - [Licence](#licence)
 
 ## Status
@@ -182,6 +183,10 @@ Every release must use the same key, or it cannot update the installed app. Debu
 
 Never commit real SMS messages, statements, backups or signing keys. Put real test files in `private/`, which Git ignores.
 
+## Contributing
+
+Reports, corrections and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first, and never include real financial data.
+
 ## Licence
 
-This is a personal project. No licence has been granted for the code. The bundled fonts are under the SIL Open Font License; see [docs/licenses](docs/licenses).
+The code is under the [MIT Licence](LICENSE). The bundled fonts are under the SIL Open Font License; see [docs/licenses](docs/licenses). Models you download have their own licences.
