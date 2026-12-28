@@ -30,13 +30,20 @@ class TodayWidget : LedgerWidget<Spending>() {
     override val slanted = "spending"
 
     override fun read(data: LedgerSnapshot, balances: Balances): Spending =
-        spending(balances, Instant.now(), ZoneId.systemDefault())
+        spending(data, balances, Instant.now(), ZoneId.systemDefault())
 
     @Composable
     override fun Body(model: Spending) {
-        val column = (innerWidth() - GAP) / 2
+        val column = (innerWidth() - GAP - MIC_WIDTH - 6f) / 2
         WidgetFrame(title, slanted, onClick = actionStartActivity<MainActivity>()) {
-            if (isTall()) Spacer(GlanceModifier.defaultWeight())
+            if (isTall()) {
+                Spacer(GlanceModifier.defaultWeight())
+                if (model.top.isNotEmpty()) {
+                    val most = "Most on " + model.top.joinToString(", ") { (name, amount) -> "$name ${amount.format()}" }
+                    Text(most, style = words(fit(most, innerWidth(), 14f), WidgetTone.muted), maxLines = 1)
+                    Spacer(GlanceModifier.height(8.dp))
+                }
+            }
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(GlanceModifier.defaultWeight()) {
                     Figure("Spent today", model.today, column)
@@ -46,6 +53,8 @@ class TodayWidget : LedgerWidget<Spending>() {
                 Column(GlanceModifier.defaultWeight()) {
                     Figure("This month", model.month, column)
                 }
+                Spacer(GlanceModifier.width(6.dp))
+                MicButton()
             }
         }
     }

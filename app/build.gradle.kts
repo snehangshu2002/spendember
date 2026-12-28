@@ -62,7 +62,7 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
-/** Fails the build if the app could talk to anything but Sarvam, which online voice uses. */
+/** Fails the build if the app could talk to anything but Sarvam, the AI providers and the place models come from. */
 abstract class CheckNetworkTask : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
@@ -80,18 +80,22 @@ abstract class CheckNetworkTask : DefaultTask() {
         val manifest = mergedManifest.get().asFile.readText()
         val config = networkConfig.get().asFile.readText().replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
         val domains = Regex("<domain [^>]*>([^<]*)</domain>").findAll(config).map { it.groupValues[1].trim() }.toList()
+        val allowed = listOf(
+            "api.sarvam.ai", "api.openai.com", "generativelanguage.googleapis.com", "api.anthropic.com", "api.groq.com",
+            "openrouter.ai", "huggingface.co", "hf.co",
+        )
         val problem = when {
             "android:networkSecurityConfig=\"@xml/network_security_config\"" !in manifest ->
                 "The manifest does not use network_security_config."
             "usesCleartextTraffic=\"true\"" in manifest || "cleartextTrafficPermitted=\"true\"" in config ->
                 "Unencrypted connections are allowed."
-            domains != listOf("api.sarvam.ai") -> "Allowed addresses are $domains, not only api.sarvam.ai."
+            domains != allowed -> "Allowed addresses are $domains, not $allowed."
             !Regex("<base-config[^>]*>\\s*<trust-anchors\\s*/>\\s*</base-config>").containsMatchIn(config) ->
                 "Other addresses are trusted: base-config must have an empty trust-anchors."
             "debug-overrides" in config -> "debug-overrides would trust other addresses."
             else -> null
         }
-        if (problem != null) throw GradleException("$problem Spendember may only talk to Sarvam.")
+        if (problem != null) throw GradleException("$problem Spendember may only talk to the AI providers and Hugging Face.")
         report.get().asFile.writeText("ok\n")
     }
 }

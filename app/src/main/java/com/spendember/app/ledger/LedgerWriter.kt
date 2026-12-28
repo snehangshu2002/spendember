@@ -127,4 +127,20 @@ interface LedgerWriter {
 
     /** Moves on to the next date without saving anything. Null means it worked. */
     suspend fun skipRepeating(id: Long, dueOn: LocalDate): LedgerError?
+
+    /** Creates or updates a widget button and returns its id. A new one goes last, whatever its position says. */
+    suspend fun saveButton(button: QuickButton): Long
+    suspend fun deleteButton(id: Long)
+
+    /** Swaps a button with the one before it, or after it. Does nothing at the end of the row. */
+    suspend fun moveButton(id: Long, earlier: Boolean)
+
+    /** Never suggests a button of this name again. */
+    suspend fun hideSuggestion(name: String)
+
+    /** Keeps what was written about [period], so that it is written only once. */
+    suspend fun saveSummary(period: String, text: String)
+
+    /** Does not show the summary of [period] again. */
+    suspend fun closeSummary(period: String)
 }

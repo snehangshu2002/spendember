@@ -48,6 +48,9 @@ fun List<Spoken>.without(unsure: Set<Money>): List<Spoken> = map { spoken ->
     if (said.none { it in unsure }) spoken else spoken.copy(amount = null, shares = emptyList(), unclearAmount = true)
 }
 
+/** True when the rules alone understand every event in [sentence]. */
+fun VoiceParser.isClear(sentence: String): Boolean = events(sentence).all { it.certain && it.amount != null }
+
 /** Every event in [sentence], in the order said. [answer] is what the model wrote, if there is one. */
 fun VoiceParser.events(sentence: String, answer: String? = null): List<Spoken> {
     val hints = hintsIn(answer)

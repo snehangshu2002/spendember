@@ -14,9 +14,11 @@ import com.spendember.app.ledger.Entry
 import com.spendember.app.ledger.LedgerSnapshot
 import com.spendember.app.ledger.LedgerStore
 import com.spendember.app.ledger.Person
+import com.spendember.app.ledger.QuickButton
 import com.spendember.app.ledger.Repeating
 import com.spendember.app.ledger.Settlement
 import com.spendember.app.ledger.Split
+import com.spendember.app.ledger.SummaryState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
@@ -24,13 +26,17 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 private const val SALARY_DAY = "salaryDay"
+private const val HIDDEN_SUGGESTIONS = "hiddenSuggestions"
+private const val SUMMARY_FOR = "summaryFor"
+private const val SUMMARY_TEXT = "summaryText"
+private const val SUMMARY_CLOSED = "summaryClosed"
 
 class RoomLedgerStore(private val db: MoneyDatabase) : LedgerStore {
     private val dao = db.ledgerDao()
 
     // One signal for all tables, then one transaction to read them, so no half-written state is seen.
     override val snapshot: Flow<LedgerSnapshot> = db.invalidationTracker
-        .createFlow("account", "entry", "split", "person", "due", "settlement", "category", "budget", "repeating", "setting")
+        .createFlow("account", "entry", "split", "person", "due", "settlement", "category", "budget", "repeating", "setting", "quick_button")
         .conflate()
         .map { readSnapshot() }
         .flowOn(Dispatchers.IO)
@@ -48,6 +54,9 @@ class RoomLedgerStore(private val db: MoneyDatabase) : LedgerStore {
             budgets = dao.budgets().map { it.toModel() },
             repeating = dao.repeating().map { it.toModel() },
             salaryDay = dao.setting(SALARY_DAY)?.toIntOrNull(),
+            buttons = buttons(),
+            hiddenSuggestions = hiddenSuggestions(),
+            summaries = summaries(),
         )
     }
 
@@ -118,6 +127,36 @@ class RoomLedgerStore(private val db: MoneyDatabase) : LedgerStore {
     override suspend fun updateRepeating(repeating: Repeating) = dao.updateRepeating(repeating.toEntity())
 
     override suspend fun deleteRepeating(id: Long) = dao.deleteRepeating(id)
+
+    override suspend fun buttons(): List<QuickButton> = dao.buttons().map { it.toModel() }
+
+    override suspend fun insertButton(button: QuickButton): Long = dao.insertButton(button.toEntity())
+
+    override suspend fun updateButton(button: QuickButton) = dao.updateButton(button.toEntity())
+
+    override suspend fun deleteButton(id: Long) = dao.deleteButton(id)
+
+    override suspend fun hiddenSuggestions(): Set<String> = lines(HIDDEN_SUGGESTIONS)
+
+    override suspend fun putHiddenSuggestions(names: Set<String>) = putLines(HIDDEN_SUGGESTIONS, names)
+
+    override suspend fun summaries() =
+        SummaryState(dao.setting(SUMMARY_FOR), dao.setting(SUMMARY_TEXT), lines(SUMMARY_CLOSED))
+
+    override suspend fun putSummaries(state: SummaryState) {
+        put(SUMMARY_FOR, state.writtenFor)
+        put(SUMMARY_TEXT, state.text)
+        putLines(SUMMARY_CLOSED, state.closed)
+    }
+
+    private suspend fun lines(name: String): Set<String> =
+        dao.setting(name).orEmpty().lines().filter { it.isNotEmpty() }.toSet()
+
+    private suspend fun putLines(name: String, values: Set<String>) =
+        put(name, values.joinToString("\n") { it.replace('\n', ' ') }.ifEmpty { null })
+
+    private suspend fun put(name: String, value: String?) =
+        if (value == null) dao.deleteSetting(name) else dao.putSetting(SettingEntity(name, value))
 
     // Order matters: each step removes rows that point at the next one.
     override suspend fun deleteSplitsOf(entryId: Long) = db.withTransaction {

@@ -92,13 +92,18 @@ import com.spendember.app.ui.home.HomeScreen
 import com.spendember.app.ui.people.PeopleScreen
 import com.spendember.app.ui.people.PersonScreen
 import com.spendember.app.ui.plan.BudgetScreen
+import com.spendember.app.ui.plan.ButtonScreen
+import com.spendember.app.ui.plan.ButtonsScreen
 import com.spendember.app.ui.plan.PlanScreen
 import com.spendember.app.ui.plan.PlanViewModel
 import com.spendember.app.ui.plan.RepeatScreen
 import com.spendember.app.ui.plan.SalaryDayScreen
+import com.spendember.app.ui.settings.SettingsScreen
+import com.spendember.app.ui.settings.SettingsViewModel
 import com.spendember.app.ui.theme.CardShape
 import com.spendember.app.ui.theme.FieldShape
 import com.spendember.app.ui.theme.Tone
+import com.spendember.app.voice.SmartReader
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -119,8 +124,13 @@ private const val TABS = "tabs"
 
 private const val ADD = "add?entryId={entryId}&personId={personId}&way={way}"
 
-private fun addRoute(entryId: Long = 0, personId: Long = 0, way: String = "in") =
+fun addRoute(entryId: Long = 0, personId: Long = 0, way: String = "in") =
     "add?entryId=$entryId&personId=$personId&way=$way"
+
+fun entryRoute(id: Long) = "entry/$id"
+
+const val BUTTONS_ROUTE = "buttons"
+const val SETTINGS_ROUTE = "settings"
 
 private fun NavHostController.open(route: String) = navigate(route) { launchSingleTop = true }
 
@@ -135,17 +145,18 @@ private fun NavHostController.close(from: NavBackStackEntry) {
     if (currentBackStackEntry?.id == from.id) popBackStack()
 }
 
-/** [editEntryId] opens that entry for editing, for example from a widget. Zero means none. */
+/** [opens] is a screen to go to at once, for example from a widget. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SpendemberRoot(
     store: LedgerStore,
     writer: LedgerWriter,
     onVoice: () -> Unit,
-    editEntryId: Long = 0,
-    onEditOpened: () -> Unit = {},
+    smartReader: SmartReader,
+    opens: String? = null,
+    onOpened: () -> Unit = {},
 ) {
-    val ledger = viewModel<LedgerViewModel> { LedgerViewModel(store, writer) }
+    val ledger = viewModel<LedgerViewModel> { LedgerViewModel(store, writer, smartReader) }
     val state = ledger.state.collectAsStateWithLifecycle()
     val nav = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
@@ -162,10 +173,11 @@ fun SpendemberRoot(
 
     // Waits for the first screen, because there is nothing to navigate from before it.
     val started = backStack != null
-    LaunchedEffect(editEntryId, started) {
-        if (editEntryId != 0L && started) {
-            nav.navigate(addRoute(entryId = editEntryId))
-            onEditOpened()
+    LaunchedEffect(opens, started) {
+        if (opens != null && started) {
+            // Settings may be on the screen already. The others start afresh each time.
+            nav.navigate(opens) { launchSingleTop = opens == SETTINGS_ROUTE }
+            onOpened()
         }
     }
 
@@ -191,13 +203,15 @@ fun SpendemberRoot(
 
     fun openEntry(id: Long) {
         ledger.clearDeleteError()
-        nav.open("entry/$id")
+        nav.open(entryRoute(id))
     }
 
     Scaffold(
         containerColor = Tone.surface,
         topBar = {
-            if (onTab) Box(Modifier.background(Tone.surface).statusBarsPadding()) { AppHeader(position) }
+            if (onTab) Box(Modifier.background(Tone.surface).statusBarsPadding()) {
+                AppHeader(position, onSettings = { nav.open(SETTINGS_ROUTE) })
+            }
         },
         snackbarHost = { SnackbarHost(snackbar) { Message(it) } },
         bottomBar = { if (onTab) BottomBar(pager.currentPage, position, onSelect = { go(it) }) },
@@ -244,6 +258,7 @@ fun SpendemberRoot(
                                 onSalaryDay = { nav.open("salary") },
                                 onBudget = { nav.open("budget/$it") },
                                 onRepeat = { nav.open("repeat/$it") },
+                                onButtons = { nav.open(BUTTONS_ROUTE) },
                             )
                         }
                         Tab.PEOPLE -> WhenReady(state.value) { view ->
@@ -257,6 +272,27 @@ fun SpendemberRoot(
                             )
                         }
                     }
+                }
+            }
+            composable(BUTTONS_ROUTE) { screen ->
+                WhenReady(state.value) { view ->
+                    ButtonsScreen(
+                        view = view,
+                        onButton = { nav.open("button/$it") },
+                        onAccept = { ledger.saveButton(it) },
+                        onHide = { ledger.hideSuggestion(it.name) },
+                        onClose = { nav.close(screen) },
+                    )
+                }
+            }
+            composable(SETTINGS_ROUTE) { screen ->
+                SettingsScreen(viewModel { SettingsViewModel(smartReader) }, onClose = { nav.close(screen) })
+            }
+            composable("button/{id}", listOf(navArgument("id") { type = NavType.LongType })) { screen ->
+                val form = viewModel<PlanViewModel> { PlanViewModel(writer) }
+                val id = screen.arguments?.getLong("id") ?: 0L
+                WhenReady(state.value) { view ->
+                    ButtonScreen(form, view, id, onMove = { ledger.moveButton(id, it) }, onClose = { nav.close(screen) })
                 }
             }
             composable("salary") { screen ->

@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The app may talk to one address only: Sarvam, for online voice. Everywhere else no certificate
-    is trusted, so a connection fails. The build checks this file, see app/build.gradle.kts.
+    The app may talk to these addresses only: the AI providers, which may hear or understand
+    the user. Each is used only after the user entered a key and turned it on. Everywhere else no
+    certificate is trusted, so a connection fails. The build checks this file, see app/build.gradle.kts.
+    Models come from huggingface.co, which hands over to a server under hf.co. Android's download service
+    fetches them and follows this file as well. The addresses are fixed in voice/PhoneModels.kt.
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">
@@ -9,6 +12,13 @@
     </base-config>
     <domain-config cleartextTrafficPermitted="false">
         <domain includeSubdomains="false">api.sarvam.ai</domain>
+        <domain includeSubdomains="false">api.openai.com</domain>
+        <domain includeSubdomains="false">generativelanguage.googleapis.com</domain>
+        <domain includeSubdomains="false">api.anthropic.com</domain>
+        <domain includeSubdomains="false">api.groq.com</domain>
+        <domain includeSubdomains="false">openrouter.ai</domain>
+        <domain includeSubdomains="false">huggingface.co</domain>
+        <domain includeSubdomains="true">hf.co</domain>
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>

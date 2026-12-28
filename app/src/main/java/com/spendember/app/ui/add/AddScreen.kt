@@ -235,6 +235,13 @@ private fun SpentFields(form: AddForm, view: LedgerView, change: Change, onAddAc
         CategoryChoice(view, form.categoryId) { id -> change { it.copy(categoryId = id) } }
         return
     }
+    InputField(
+        value = form.payee.orEmpty(),
+        onValueChange = { text -> change { it.copy(payee = text) } },
+        label = "What was it (optional)",
+        placeholder = "Biryani",
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+    )
     AccountChoice("Account", form.accountId, view, onAddAccount) { id -> change { it.copy(accountId = id) } }
 
     Field("Sharing") {

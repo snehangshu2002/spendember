@@ -36,6 +36,7 @@ fun voiceForm(spoken: Spoken, view: LedgerView, key: String, now: Instant): AddF
         personName = spoken.person?.name.orEmpty(),
         note = spoken.words,
         source = Source.VOICE,
+        payee = spoken.name,
         expectedOn = spoken.expectedOn?.toString(),
     )
     if (spoken.shares.isNotEmpty()) {
@@ -135,6 +136,7 @@ fun summaryOf(form: AddForm, view: LedgerView): VoiceSummary {
         EntryKind.UNCLEAR -> "Unclear"
     }
     val lines = buildList {
+        if (form.kind == EntryKind.SPENT) form.payee?.takeIf { it.isNotBlank() }?.let { add("Name" to it) }
         if (split && category != null) add("For" to category)
         if (split && form.splitMode == SplitMode.PARTS) {
             form.parts.forEach { part ->

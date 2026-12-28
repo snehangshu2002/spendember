@@ -1,7 +1,7 @@
 # Phone checks (debug builds only)
 
 Phase 0 checks for SMS, offline speech and the widget pop-up. Nothing here ships in release builds.
-The speech check is offline only. It never uses online voice.
+The speech check is offline only. It never uses an online provider.
 
 ## On the phone
 

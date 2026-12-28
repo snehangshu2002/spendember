@@ -41,4 +41,21 @@ class MigrationTest {
             db.execSQL("INSERT INTO setting (name, value) VALUES ('salaryDay', '1')")
         }
     }
+
+    @Test
+    fun version2KeepsItsPlansAndGetsButtons() {
+        helper.createDatabase(DB, 2).use { db ->
+            db.execSQL("INSERT INTO category (id, name, icon) VALUES (1, 'Food', '')")
+            db.execSQL("INSERT INTO budget (categoryId, limitPaise) VALUES (1, 300000)")
+        }
+
+        helper.runMigrationsAndValidate(DB, 3, true, *MIGRATIONS).use { db ->
+            db.query("SELECT limitPaise FROM budget").use { rows ->
+                assertEquals(1, rows.count)
+                rows.moveToFirst()
+                assertEquals(300000, rows.getLong(0))
+            }
+            db.execSQL("INSERT INTO quick_button (name, categoryId, position) VALUES ('Coffee', 1, 0)")
+        }
+    }
 }

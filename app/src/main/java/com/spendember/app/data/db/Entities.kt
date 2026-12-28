@@ -16,6 +16,7 @@ import com.spendember.app.ledger.DueDirection
 import com.spendember.app.ledger.Entry
 import com.spendember.app.ledger.Every
 import com.spendember.app.ledger.Person
+import com.spendember.app.ledger.QuickButton
 import com.spendember.app.ledger.Repeating
 import com.spendember.app.ledger.Settlement
 import com.spendember.app.ledger.Source
@@ -183,6 +184,24 @@ data class RepeatingEntity(
     val nextOn: String,
 )
 
+/** The user's own buttons on the Quick add widget. */
+@Entity(
+    tableName = "quick_button",
+    foreignKeys = [
+        ForeignKey(entity = CategoryEntity::class, parentColumns = ["id"], childColumns = ["categoryId"]),
+        ForeignKey(entity = AccountEntity::class, parentColumns = ["id"], childColumns = ["accountId"]),
+    ],
+    indices = [Index("categoryId"), Index("accountId")],
+)
+data class QuickButtonEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long,
+    val name: String,
+    val pricePaise: Long?,
+    val categoryId: Long?,
+    val accountId: Long?,
+    val position: Int,
+)
+
 /** Choices that belong to the ledger, such as the salary day. */
 @Entity(tableName = "setting")
 data class SettingEntity(
@@ -265,5 +284,9 @@ fun RepeatingEntity.toModel() = Repeating(
 fun Repeating.toEntity() = RepeatingEntity(
     id, name, amount.paise, categoryId, accountId, every, startOn.toString(), nextOn.toString(),
 )
+
+fun QuickButtonEntity.toModel() = QuickButton(id, name, pricePaise?.let { Money(it) }, categoryId, accountId, position)
+
+fun QuickButton.toEntity() = QuickButtonEntity(id, name, price?.paise, categoryId, accountId, position)
 
 fun BalanceCheck.toEntity() = BalanceCheckEntity(id, accountId, at.toEpochMilli(), reported.paise, source)

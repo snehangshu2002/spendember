@@ -16,6 +16,7 @@ import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
+import androidx.glance.layout.padding
 import androidx.glance.layout.width
 import androidx.glance.text.Text
 import com.spendember.app.MainActivity
@@ -43,7 +44,9 @@ class DuesWidget : LedgerWidget<List<Receivable>>() {
             if (model.isEmpty()) {
                 Text("No dues", style = words(14f, WidgetTone.muted))
             }
-            model.take(fits).forEachIndexed { index, due ->
+            // The last row is for the microphone, and says how many people are left out.
+            val people = model.take(fits - 1)
+            people.forEachIndexed { index, due ->
                 Column(GlanceModifier.fillMaxWidth()) {
                     if (index > 0) {
                         Spacer(GlanceModifier.height(2.dp))
@@ -76,6 +79,19 @@ class DuesWidget : LedgerWidget<List<Receivable>>() {
                         )
                     }
                 }
+            }
+            val more = model.size - people.size
+            Row(
+                GlanceModifier.fillMaxWidth().padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (more > 0) "and $more more" else "",
+                    modifier = GlanceModifier.defaultWeight(),
+                    style = words(14f, WidgetTone.muted),
+                    maxLines = 1,
+                )
+                MicButton()
             }
         }
     }

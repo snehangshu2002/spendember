@@ -3,7 +3,7 @@ package com.spendember.app.widget
 import android.content.Context
 import androidx.glance.appwidget.updateAll
 
-/** Redraws every widget on the home screen. Never throws, except to cancel. */
+/** Redraws every widget that shows the ledger. Never throws, except to cancel. */
 suspend fun refreshWidgets(context: Context) {
     quietly { hideExpiredBalances(context) }
     listOf(BalanceWidget(), QuickAddWidget(), DuesWidget(), TodayWidget(), NeedsReviewWidget())

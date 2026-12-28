@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Only for online voice, which is off until the user turns it on. xml/network_security_config
-         allows one address, and the build fails if that changes. -->
+    <!-- For the online providers, which are off until the user chooses one, and for model downloads.
+         xml/network_security_config lists every address, and the build fails if that changes. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Speech becomes text by Android's on-device recogniser, or by Sarvam if online voice is on. -->
+    <!-- Speech becomes text by Android's on-device recogniser, a model on the phone, or a provider the user chose. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Late dues and repeating entries. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -49,9 +49,10 @@
             android:exported="false"
             android:label="@string/widget_popup_label"
             android:taskAffinity=""
-            android:theme="@style/Theme.Spendember.QuickEntry" />
+            android:theme="@style/Theme.Spendember.QuickEntry"
+            android:windowSoftInputMode="adjustResize" />
 
-        <!-- Listens, then asks to confirm. Opened from the app and from the Quick add widget. -->
+        <!-- Listens, then asks to confirm. Opened from the app and from the widgets. -->
         <activity
             android:name=".ui.voice.VoiceActivity"
             android:excludeFromRecents="true"
@@ -83,6 +84,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_quick_add_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.AskWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_ask_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_ask_info" />
         </receiver>
 
         <receiver

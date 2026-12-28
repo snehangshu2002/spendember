@@ -9,9 +9,8 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * Sends one recording to Sarvam and returns the words. This is the only code in the app that uses
- * the internet, and res/xml/network_security_config.xml allows no other address. Nothing but the
- * sound and its language is sent, and nothing is logged.
+ * Sends one recording to Sarvam and returns the words. Its other models are asked by [OnlineClient].
+ * Nothing but the sound and its language is sent, and nothing is logged.
  */
 class SarvamClient(private val open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }) {
     @Volatile
@@ -77,7 +76,7 @@ class SarvamClient(private val open: (URL) -> HttpURLConnection = { it.openConne
 
     companion object {
         const val ADDRESS = "https://api.sarvam.ai/speech-to-text"
-        const val WRONG_KEY = "Sarvam did not accept your key. Check it in voice settings."
+        const val WRONG_KEY = "Sarvam did not accept your key. Check it in Settings."
         private const val UNKNOWN_ANSWER = "Sarvam sent an answer the app does not understand. Type the sentence instead."
         private val NO_CREDIT = setOf("insufficient_quota_error", "TIER_LIMIT_REACHED")
 

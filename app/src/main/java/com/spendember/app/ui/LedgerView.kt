@@ -16,10 +16,12 @@ import com.spendember.app.ledger.Repeating
 import com.spendember.app.ledger.SafeToSpend
 import com.spendember.app.ledger.Split
 import com.spendember.app.ledger.SplitType
+import com.spendember.app.ledger.Summary
 import com.spendember.app.ledger.budgetsOf
 import com.spendember.app.ledger.lateDues
 import com.spendember.app.ledger.repeatsDue
 import com.spendember.app.ledger.safeToSpend
+import com.spendember.app.ledger.summaryFor
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -92,6 +94,9 @@ class LedgerView(
     val budgets: List<BudgetStatus> = budgetsOf(data, balances, today, zone)
     val repeatsDue: List<Repeating> = repeatsDue(data, today)
     val lateDues: List<DueStatus> = lateDues(balances, today)
+
+    /** The last finished week or month, until it is closed. */
+    val summary: Summary? = summaryFor(data, balances, today, zone)
 
     /** Finds an entry by its id, or by the id of the other side of a transfer. */
     fun entry(id: Long): EntryItem? = entries.firstOrNull { it.entry.id == id || it.partnerId == id }

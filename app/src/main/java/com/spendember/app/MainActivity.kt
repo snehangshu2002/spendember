@@ -1,5 +1,6 @@
 package com.spendember.app
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -21,7 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,10 +33,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.spendember.app.core.crypto.DatabaseKeyLostException
+import com.spendember.app.ui.BUTTONS_ROUTE
 import com.spendember.app.ui.Loading
 import com.spendember.app.ui.LocalCovered
 import com.spendember.app.ui.OpeningScene
+import com.spendember.app.ui.SETTINGS_ROUTE
 import com.spendember.app.ui.SpendemberRoot
+import com.spendember.app.ui.addRoute
+import com.spendember.app.ui.entryRoute
 import com.spendember.app.ui.theme.SpendemberTheme
 import com.spendember.app.ui.voice.VoiceActivity
 import kotlin.coroutines.cancellation.CancellationException
@@ -46,21 +50,21 @@ import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val startup by viewModels<StartupViewModel>()
-    private var editEntryId by mutableLongStateOf(0)
+    private var opens by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
         enableEdgeToEdge(bars, bars)
         // After rotation the entry is already open.
-        if (savedInstanceState == null) readEntry(intent)
+        if (savedInstanceState == null) readIntent(intent)
         val app = application as SpendemberApp
         startup.open { app.graph.ensureReady() }
         setContent {
             SpendemberTheme {
                 Surface(Modifier.fillMaxSize()) {
                     // Not when a widget opened the app to edit something.
-                    var opening by rememberSaveable { mutableStateOf(editEntryId == 0L) }
+                    var opening by rememberSaveable { mutableStateOf(opens == null) }
                     var covered by rememberSaveable { mutableStateOf(opening) }
                     var landed by remember { mutableStateOf(!opening) }
                     CompositionLocalProvider(LocalCovered provides covered) {
@@ -70,8 +74,9 @@ class MainActivity : ComponentActivity() {
                                 app.graph.store,
                                 app.graph.writer,
                                 onVoice = { startActivity(VoiceActivity.intent(this)) },
-                                editEntryId = editEntryId,
-                                onEditOpened = { editEntryId = 0 },
+                                smartReader = app.graph.smartReader,
+                                opens = opens,
+                                onOpened = { opens = null },
                             )
                             Startup.KEY_LOST -> CannotOpen(
                                 "Your data cannot be opened",
@@ -99,21 +104,47 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        readEntry(intent)
+        readIntent(intent)
     }
 
-    private fun readEntry(intent: Intent) {
-        editEntryId = intent.getLongExtra(EDIT_ENTRY, 0)
+    private fun readIntent(intent: Intent) {
+        val edit = intent.getLongExtra(EDIT_ENTRY, 0)
+        val show = intent.getLongExtra(SHOW_ENTRY, 0)
+        opens = when {
+            edit != 0L -> addRoute(entryId = edit)
+            show != 0L -> entryRoute(show)
+            intent.getBooleanExtra(BUTTONS, false) -> BUTTONS_ROUTE
+            intent.getBooleanExtra(SETTINGS, false) -> SETTINGS_ROUTE
+            // The widget's own settings, from a long press on the home screen.
+            intent.action == AppWidgetManager.ACTION_APPWIDGET_CONFIGURE -> {
+                val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+                setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
+                BUTTONS_ROUTE
+            }
+            else -> null
+        }
     }
 
     companion object {
         private const val EDIT_ENTRY = "editEntryId"
+        private const val SHOW_ENTRY = "showEntryId"
+        private const val BUTTONS = "buttons"
+        private const val SETTINGS = "settings"
+
+        private fun opening(context: Context) = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        /** Opens the app at the user's own widget buttons. */
+        fun buttonsIntent(context: Context): Intent = opening(context).setAction("buttons").putExtra(BUTTONS, true)
+
+        /** Opens the app at its settings. */
+        fun settingsIntent(context: Context): Intent = opening(context).setAction("settings").putExtra(SETTINGS, true)
+
+        fun showEntryIntent(context: Context, entryId: Long): Intent = opening(context).putExtra(SHOW_ENTRY, entryId)
 
         /** Opens the app with this entry ready to edit. Used by widgets. */
         fun editEntryIntent(context: Context, entryId: Long): Intent =
-            Intent(context, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra(EDIT_ENTRY, entryId)
+            opening(context).putExtra(EDIT_ENTRY, entryId)
     }
 }
 

@@ -2,7 +2,6 @@ package com.spendember.app.ui.voice
 
 import android.app.Application
 import android.content.Context
-import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,24 +10,39 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.spendember.app.SpendemberApp
-import com.spendember.app.core.crypto.SecretFile
+import com.spendember.app.ledger.LedgerWriter
 import com.spendember.app.ledger.PostResult
+import com.spendember.app.ui.EntryKind
 import com.spendember.app.ui.LedgerView
 import com.spendember.app.ui.add.AddForm
 import com.spendember.app.ui.add.FormRequest
 import com.spendember.app.ui.add.buildRequest
 import com.spendember.app.ui.buildLedgerView
 import com.spendember.app.voice.Agreed
+import com.spendember.app.voice.Ask
+import com.spendember.app.voice.Change
+import com.spendember.app.voice.Command
+import com.spendember.app.voice.CommandReader
+import com.spendember.app.voice.Hearing
+import com.spendember.app.voice.NotKnown
+import com.spendember.app.voice.PHONE_MODELS
+import com.spendember.app.voice.ROUTE_INSTRUCTIONS
+import com.spendember.app.voice.RemoveEntry
 import com.spendember.app.voice.OnDeviceSpeech
 import com.spendember.app.voice.RecordedSpeech
+import com.spendember.app.voice.SmartState
 import com.spendember.app.voice.SpeechException
 import com.spendember.app.voice.SpeechInput
 import com.spendember.app.voice.SpokenLanguage
 import com.spendember.app.voice.Spoken
+import com.spendember.app.voice.Understanding
 import com.spendember.app.voice.VoiceParser
 import com.spendember.app.voice.agreed
 import com.spendember.app.voice.events
+import com.spendember.app.voice.isClear
+import com.spendember.app.voice.isPlainSpending
 import com.spendember.app.voice.onlineSpeech
+import com.spendember.app.voice.routeQuestion
 import com.spendember.app.voice.without
 import java.time.Instant
 import java.time.LocalDate
@@ -36,7 +50,6 @@ import java.time.ZoneId
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
@@ -52,36 +65,40 @@ private const val ASKED = "asked"
 private const val EVENTS = "events"
 private const val POSITION = "position"
 private const val LANGUAGE = "language"
-private const val ONLINE = "online"
 
 class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
     private val graph = (app as SpendemberApp).graph
     private val prefs = app.getSharedPreferences("voice", Context.MODE_PRIVATE)
     private val onDevice = OnDeviceSpeech(app)
-    private val sarvamKey = SecretFile(app, "sarvam")
-    private val online = onlineSpeech(viewModelScope, readKey = sarvamKey::read)
-    /** The last recording Gemma heard, with the amounts it was not sure about. */
-    private var heard: Agreed? = null
-    private val byModel = RecordedSpeech(viewModelScope) { wav, language ->
-        val (words, digits) = smart.hear(wav, language)
-            ?: throw SpeechException("Gemma could not hear that. Try again, or type the sentence.")
-        val both = view?.let { parserFor(it).agreed(words, digits) } ?: Agreed(words, emptySet())
-        heard = both
+    private val smart = graph.smartReader
+    private val online = onlineSpeech(viewModelScope, smart)
+
+    /** Opened by the Quick add box, which only wants to know what was bought. */
+    private val fills: Boolean = saved.get<Boolean>(VoiceActivity.EXTRA_FILL) == true
+
+    /** True when the box was opened to type. Then it does not start listening by itself. */
+    val typing: Boolean = saved.get<Boolean>(VoiceActivity.EXTRA_TYPING) == true
+
+    /** A question or an order, or else what the model said about the events in the sentence. */
+    private class Decision(val command: Command?, val answer: String?)
+
+    /** The last recording Gemma heard, and what it made of it. */
+    private class Heard(val agreed: Agreed, val decision: Decision)
+    private var heard: Heard? = null
+    private val byModel = RecordedSpeech(viewModelScope, early = true) { wav, language, show ->
+        val (words, digits) = smart.hear(wav, language, show)
+            ?: throw SpeechException("That could not be heard. Try again, or type the sentence.")
+        val parser = view?.let { parserFor(it) }
+        val both = parser?.agreed(words, digits) ?: Agreed(words, emptySet())
+        heard = view?.let { Heard(both, decide(both.text, it)) }
         both.text
     }
 
-    /** Off until the user turns it on. While it is on, recordings go to Sarvam. */
-    var isOnline by mutableStateOf(prefs.getBoolean(ONLINE, false))
-        private set
-    var hasKey by mutableStateOf(sarvamKey.exists)
-        private set
-    var settingsError by mutableStateOf<String?>(null)
-        private set
-
+    /** Follows the choice in Settings, but a recording that runs is never left to itself. */
     val speech: SpeechInput
-        get() = when {
-            isOnline -> online
-            smartOn -> byModel
+        get() = listOf(online, byModel, onDevice).firstOrNull { it.isBusy } ?: when (smart.hearing) {
+            is Hearing.Online -> online
+            Hearing.PhoneModel -> if (smartState != SmartState.FAILED) byModel else onDevice
             else -> onDevice
         }
 
@@ -112,6 +129,24 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
     var asked by mutableStateOf(saved.get<ArrayList<Question>>(ASKED)?.toSet().orEmpty())
         private set
 
+    /** The answer to a question. */
+    var answer by mutableStateOf<Answer?>(null)
+        private set
+
+    /** What an order would change, to be confirmed. */
+    var proposal by mutableStateOf<Proposal?>(null)
+        private set
+    private var change: Change? = null
+
+    /** What was just changed, and the entry that can be brought back. */
+    class Finished(val text: String, val undoEntryId: Long?)
+    var finished by mutableStateOf<Finished?>(null)
+        private set
+
+    /** For the Quick add box: a plain expense, which it shows itself. */
+    var filled by mutableStateOf<Spoken?>(null)
+        private set
+
     /** Everything heard in one recording. Each event gets its own card, one after the other. */
     private var events: List<Spoken> = saved.get<ArrayList<Spoken>>(EVENTS).orEmpty()
     var position by mutableStateOf(saved.get<Int>(POSITION) ?: 0)
@@ -119,26 +154,21 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
     var count by mutableStateOf(events.size)
         private set
 
-    private val smart = graph.smartReader
     private var reading: Job? = null
 
     /** True while the sentence is being read. */
     var isReading by mutableStateOf(false)
         private set
-    val smartFits: Boolean get() = smart.fits
-    var smartOn by mutableStateOf(smart.isOn)
-        private set
-    val smartReady: Boolean get() = smart.isReady
-    var hasModel by mutableStateOf(smart.hasModel)
-        private set
-    var smartStopped by mutableStateOf(smart.stoppedWhileStarting)
-        private set
+    val smartState: SmartState get() = smart.state
 
-    /** From 0 to 1 while the model file is copied. */
-    var copying by mutableStateOf<Float?>(null)
-        private set
-    var smartError by mutableStateOf<String?>(null)
-        private set
+    // Chosen in Settings. Compose state, so a change shows here at once.
+    val hearing: Hearing get() = smart.hearing
+    val understanding: Understanding get() = smart.understanding
+    val phoneModel: String get() = smart.model.name
+
+    /** Why the provider did not understand the last sentence. */
+    val problem: String? get() = smart.problem
+
     var error by mutableStateOf<String?>(null)
         private set
     var saving by mutableStateOf(false)
@@ -147,8 +177,8 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
         private set
 
     init {
-        smart.open()
-        showSmart()
+        smart.open(toHear = true)
+        smart.downloads.resume(PHONE_MODELS)
         viewModelScope.launch {
             try {
                 graph.ensureReady()
@@ -156,50 +186,17 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
                     .map { data -> ZoneId.systemDefault().let { buildLedgerView(data, LocalDate.now(it), it) } }
                     .flowOn(Dispatchers.Default)
                     // Saving changes what is due, which must not change the card while it closes.
-                    .collect { if (!saving && !done) view = it }
+                    .collect {
+                        if (!saving && !done) view = it
+                        // Typed in the Quick add box, but more than it can show.
+                        saved.remove<String>(VoiceActivity.EXTRA_WORDS)?.let { words -> understand(words) }
+                    }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 failed = true
             }
         }
-    }
-
-    /** The only way online voice starts. [newKey] may be blank when a key is already saved. */
-    fun turnOnline(newKey: String, onDone: () -> Unit) {
-        val key = newKey.trim()
-        if (key.isEmpty() && !hasKey) {
-            settingsError = "Enter your Sarvam key"
-            return
-        }
-        viewModelScope.launch {
-            try {
-                if (key.isNotEmpty()) withContext(Dispatchers.IO) { sarvamKey.write(key) }
-                hasKey = true
-                switchOnline(true)
-                onDone()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                settingsError = "Could not save the key. Try again."
-            }
-        }
-    }
-
-    fun turnOffline() = switchOnline(false)
-
-    fun forgetKey() {
-        switchOnline(false)
-        hasKey = false
-        // Closing the box right after the tap must not keep the key.
-        viewModelScope.launch { withContext(NonCancellable + Dispatchers.IO) { sarvamKey.delete() } }
-    }
-
-    private fun switchOnline(on: Boolean) {
-        speech.release()
-        settingsError = null
-        isOnline = on
-        prefs.edit { putBoolean(ONLINE, on) }
     }
 
     fun download() = onDevice.download(language)
@@ -210,59 +207,49 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
         prefs.edit { putString(LANGUAGE, next.name) }
     }
 
-    private fun showSmart() {
-        smartOn = smart.isOn
-        hasModel = smart.hasModel
-        smartStopped = smart.stoppedWhileStarting
-    }
+    fun rest() = smart.rest()
 
-    /** The model takes about 3 GB of memory, so it is not kept while the box is out of sight. */
-    fun rest() {
-        if (!isReading) smart.close()
-    }
-
-    fun wake() = smart.open()
-
-    fun turnSmart(on: Boolean) {
-        smartError = null
-        speech.release()
-        smart.turn(on)
-        if (on) smart.open() else smart.close()
-        showSmart()
-    }
-
-    fun importModel(from: Uri) {
-        if (copying != null) return
-        smartError = null
-        copying = 0f
-        viewModelScope.launch {
-            try {
-                smartError = smart.import(from) { copying = it }
-                smart.open()
-            } finally {
-                copying = null
-                showSmart()
-            }
-        }
-    }
-
-    fun deleteModel() {
-        smart.delete()
-        hasModel = false
-        smartOn = false
-    }
+    fun wake() = smart.open(toHear = true)
 
     fun understand(sentence: String) {
         val current = view ?: return
         if (sentence.isBlank() || isReading) return
         val parser = parserFor(current)
-        val unsure = heard?.takeIf { it.text == sentence }?.unsure.orEmpty()
+        words = sentence
+        val before = heard?.takeIf { it.agreed.text == sentence }
+        val unsure = before?.agreed?.unsure.orEmpty()
         heard = null
         isReading = true
         reading = viewModelScope.launch {
             try {
-                val answer = smart.read(sentence)
-                events = withContext(Dispatchers.Default) { parser.events(sentence, answer).without(unsure) }
+                val decision = before?.decision ?: decide(sentence, current)
+                when (val command = decision.command) {
+                    is Ask -> {
+                        answer = withContext(Dispatchers.Default) { answerTo(command, current) }
+                        return@launch
+                    }
+                    is Change -> {
+                        change = command
+                        proposal = withContext(Dispatchers.Default) { proposalFor(command, current) }
+                        // An amount that was not heard clearly is not used for a change either.
+                        if (unsure.isNotEmpty()) {
+                            proposal = proposal?.copy(problem = "The amount was not clear. Say it again, or type it.", run = null)
+                        }
+                        return@launch
+                    }
+                    NotKnown -> {
+                        answer = HELP
+                        return@launch
+                    }
+                    null -> Unit
+                }
+                events = withContext(Dispatchers.Default) { parser.events(sentence, decision.answer).without(unsure) }
+                    .map { smart.sorted(it, current) }
+                val only = events.singleOrNull()
+                if (fills && only != null && only.isPlainSpending) {
+                    filled = only
+                    return@launch
+                }
                 count = events.size
                 saved[EVENTS] = ArrayList(events)
                 show(0, current)
@@ -271,6 +258,70 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
             }
         }
     }
+
+    /**
+     * What the sentence wants. The rules decide where they are sure, and the model is asked about
+     * the rest. The Quick add box only ever adds.
+     */
+    private suspend fun decide(sentence: String, current: LedgerView): Decision {
+        val parser = parserFor(current)
+        if (!fills) {
+            val reader = CommandReader(
+                parser, current.data.people.map { it.name }, current.accounts.map { it.account }, current.categories,
+                current.data.buttons.map { it.name }, current.data.repeating.map { it.name }, current.today,
+            )
+            val read = withContext(Dispatchers.Default) { reader.read(sentence) }
+            if (read.certain && read.command != null) return Decision(read.command, null)
+            val routed = if (read.certain) null else smart.ask(ROUTE_INSTRUCTIONS, routeQuestion(sentence))
+            val command = if (routed == null) read.command else reader.read(sentence, routed)
+            if (command != null) return Decision(command, null)
+        }
+        return Decision(null, answerFor(sentence, parser))
+    }
+
+    /** The user meant another entry than the likeliest one. */
+    fun chooseEntry(id: Long) {
+        val current = view ?: return
+        if (saving) return
+        proposal = proposalFor(change ?: return, current, id)
+        error = null
+    }
+
+    /** The user's tap on the card is what changes something. */
+    fun apply() {
+        val current = proposal ?: return
+        val run = current.run ?: return
+        val undo = current.chosen.takeIf { change is RemoveEntry }
+        act { writer ->
+            run(writer).also { problem -> if (problem == null) finished = Finished(current.done, undo) }
+        }
+    }
+
+    fun undo() {
+        val id = finished?.undoEntryId ?: return
+        act { writer -> writer.restore(id)?.message.also { if (it == null) finished = Finished("Brought back", null) } }
+    }
+
+    private fun act(block: suspend (LedgerWriter) -> String?) {
+        if (saving) return
+        saving = true
+        error = null
+        viewModelScope.launch {
+            try {
+                error = block(graph.writer)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = "Could not save. Try again."
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    /** The model is asked only when the rules are not sure. */
+    private suspend fun answerFor(sentence: String, parser: VoiceParser?): String? =
+        if (parser?.isClear(sentence) == true) null else smart.read(sentence)
 
     private fun parserFor(current: LedgerView) = VoiceParser(
         people = current.data.people.map { it.name },
@@ -334,6 +385,11 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
         saved.remove<ArrayList<Spoken>>(EVENTS)
         form = null
         error = null
+        answer = null
+        proposal = null
+        change = null
+        finished = null
+        typed = ""
         saved.remove<AddForm>(FORM)
     }
 
@@ -341,7 +397,8 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
     fun confirm() {
         val current = form ?: return
         if (saving || done) return
-        val request = buildRequest(current, view ?: return)
+        // The name says what was bought, so it goes when the entry turned out to be something else.
+        val request = buildRequest(if (current.kind == EntryKind.SPENT) current else current.copy(payee = null), view ?: return)
         if (request is FormRequest.Invalid) {
             error = request.message
             return
@@ -375,6 +432,6 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
         online.release()
         byModel.release()
         onDevice.release()
-        smart.close()
+        smart.rest()
     }
 }

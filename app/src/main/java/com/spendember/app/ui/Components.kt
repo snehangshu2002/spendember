@@ -124,7 +124,7 @@ val PART_GAP = 24.dp
  * the pages, following [position], as in 1.5 for halfway between the second and the third.
  */
 @Composable
-fun AppHeader(position: () -> Float) {
+fun AppHeader(position: () -> Float, onSettings: () -> Unit) {
     val context = LocalContext.current
     val dark = isSystemInDarkTheme()
     Row(
@@ -150,6 +150,8 @@ fun AppHeader(position: () -> Float) {
                 }
             }
         }
+        IconButton(Icons.Settings, "Settings", onSettings)
+        Spacer(Modifier.width(10.dp))
         IconButton(
             icon = if (dark) Icons.Sun else Icons.Moon,
             description = if (dark) "Use light colours" else "Use dark colours",

@@ -7,7 +7,9 @@ import com.spendember.app.ledger.Category
 import java.time.Instant
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The answers are what Gemma 4 E2B really wrote on a phone, mistakes included. */
@@ -249,6 +251,22 @@ class EventsTest {
     fun everyEventIsReadWithTheModel() {
         val wrong = cases.filter { parser.events(it.sentence, it.answer).asText() != it.wanted }
         assertEquals("", wrong.joinToString("\n") { "${it.sentence}\n  wanted ${it.wanted}\n  got    ${parser.events(it.sentence, it.answer).asText()}" })
+    }
+
+    /** Asking the model takes a second, so it is left out when the rules understand everything. */
+    @Test
+    fun theModelIsNotNeededWhenTheRulesAreSure() {
+        val clear = cases.filter { parser.isClear(it.sentence) }
+        val wrong = clear.filter { parser.events(it.sentence).asText() != it.wanted }
+        assertEquals("", wrong.joinToString("\n") { it.sentence })
+        assertTrue("${clear.size}", clear.size >= 20)
+    }
+
+    @Test
+    fun theModelIsAskedWhenTheRulesAreNotSure() {
+        for (sentence in listOf("jhalmuri 30 taka", "রাহুলকে কিছু টাকা দিলাম।", "Rahul 500", "আজ খুব গরম ছিল।", "cha 20, jhalmuri 30")) {
+            assertFalse(sentence, parser.isClear(sentence))
+        }
     }
 
     @Test

@@ -8,8 +8,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
@@ -18,6 +20,7 @@ import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
@@ -30,6 +33,8 @@ import androidx.glance.layout.Row
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.layout.width
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import androidx.glance.text.FontFamily
@@ -47,6 +52,7 @@ import com.spendember.app.ledger.LedgerSnapshot
 import com.spendember.app.ui.theme.DarkPalette
 import com.spendember.app.ui.theme.LightPalette
 import com.spendember.app.ui.theme.Palette
+import com.spendember.app.ui.voice.VoiceActivity
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -235,8 +241,31 @@ internal fun WidgetButton(
     ) {
         Text(
             label,
-            style = words(fit(sizedFor, width - 19f, 14f), if (accent) WidgetTone.onAccent else WidgetTone.text, bold = true),
+            style = words(fit(sizedFor, width - BUTTON_EDGE, 14f), if (accent) WidgetTone.onAccent else WidgetTone.text, bold = true),
             maxLines = 1,
+        )
+    }
+}
+
+/** What a button's edges and shadow take from its width. */
+internal const val BUTTON_EDGE = 19f
+
+internal const val MIC_WIDTH = 51f
+
+/** Opens the voice box over the home screen. */
+@Composable
+internal fun MicButton() {
+    Box(
+        GlanceModifier.width(MIC_WIDTH.dp).height(48.dp).cornerRadius(24.dp)
+            .background(ImageProvider(R.drawable.widget_button_orange))
+            .clickable(actionStartActivity(VoiceActivity.widgetIntent(LocalContext.current)))
+            .semantics { contentDescription = "Speak, to add, ask or change something" }
+            .padding(end = 3.dp, bottom = 3.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            ImageProvider(R.drawable.widget_mic), contentDescription = null, GlanceModifier.size(22.dp),
+            colorFilter = ColorFilter.tint(WidgetTone.onAccent),
         )
     }
 }

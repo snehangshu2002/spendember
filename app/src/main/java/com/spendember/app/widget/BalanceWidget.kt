@@ -50,11 +50,11 @@ import kotlinx.coroutines.delay
 private val SHOWN_UNTIL = longPreferencesKey("shownUntil")
 private val SHOW = ActionParameters.Key<Boolean>("show")
 
-private const val BUTTON_WIDTH = 84f
+private const val BUTTON_WIDTH = 64f
 
 /** The coin and the gap after it, where the widget is wide enough. */
 private const val COIN = 52f
-private val COIN_FROM = 300.dp
+private val COIN_FROM = 340.dp
 
 class BalanceWidget : LedgerWidget<Money>() {
     override val title = "Available"
@@ -77,7 +77,7 @@ class BalanceWidget : LedgerWidget<Money>() {
         val coin = !tall && LocalSize.current.width >= COIN_FROM
         val text = balanceText(model, shown)
         val toggle = actionRunCallback<ToggleBalanceAction>(actionParametersOf(SHOW to !shown))
-        val room = innerWidth() - BUTTON_WIDTH - 8f - if (coin) COIN else 0f
+        val room = innerWidth() - BUTTON_WIDTH - MIC_WIDTH - 14f - if (coin) COIN else 0f
         WidgetFrame(title, slanted, Card.ORANGE) {
             if (tall) {
                 Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
@@ -105,6 +105,8 @@ class BalanceWidget : LedgerWidget<Money>() {
                     width = BUTTON_WIDTH,
                     modifier = GlanceModifier.width(BUTTON_WIDTH.dp),
                 )
+                Spacer(GlanceModifier.width(6.dp))
+                MicButton()
             }
         }
     }

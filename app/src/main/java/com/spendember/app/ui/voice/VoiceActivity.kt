@@ -10,7 +10,6 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -28,7 +27,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,12 +51,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import kotlinx.coroutines.delay
 import com.spendember.app.MainActivity
 import com.spendember.app.core.Money
 import com.spendember.app.ui.AmountField
@@ -65,14 +66,19 @@ import com.spendember.app.ui.AmountLine
 import com.spendember.app.ui.BigAmount
 import com.spendember.app.ui.ButtonKind
 import com.spendember.app.ui.EntryKind
+import com.spendember.app.ui.ChoiceRow
 import com.spendember.app.ui.ErrorText
+import com.spendember.app.ui.FieldLabel
 import com.spendember.app.ui.FilterChoice
 import com.spendember.app.ui.Hint
 import com.spendember.app.ui.IconButton
 import com.spendember.app.ui.Icons
 import com.spendember.app.ui.InputField
 import com.spendember.app.ui.LedgerView
+import com.spendember.app.ui.ListRow
 import com.spendember.app.ui.PillButton
+import com.spendember.app.ui.RowsCard
+import com.spendember.app.ui.SectionTitle
 import com.spendember.app.ui.Stamped
 import com.spendember.app.ui.Warning
 import com.spendember.app.ui.add.AccountChoice
@@ -81,17 +87,21 @@ import com.spendember.app.ui.add.AddForm
 import com.spendember.app.ui.add.KindChoice
 import com.spendember.app.ui.add.PersonField
 import com.spendember.app.ui.add.RestChoice
+import com.spendember.app.ui.formatDate
 import com.spendember.app.ui.hideFromScreenshots
 import com.spendember.app.ui.theme.CardShape
 import com.spendember.app.ui.theme.Leaning
 import com.spendember.app.ui.theme.PillShape
 import com.spendember.app.ui.theme.SpendemberTheme
 import com.spendember.app.ui.theme.Tone
-import com.spendember.app.voice.SmartReader
+import com.spendember.app.voice.Hearing
+import com.spendember.app.voice.SmartState
 import com.spendember.app.voice.SpeechState
+import com.spendember.app.voice.Spoken
 import com.spendember.app.voice.SpokenLanguage
+import com.spendember.app.voice.Understanding
 
-/** The box that listens, and then asks to confirm. Opened from the app and from the Quick add widget. */
+/** The box that listens. It adds, answers and changes, and asks before it saves. Opened from the app and the widgets. */
 class VoiceActivity : ComponentActivity() {
     private val model by viewModels<VoiceViewModel>()
 
@@ -99,10 +109,30 @@ class VoiceActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         hideFromScreenshots(window)
         setContent {
-            SpendemberTheme { VoiceBox(model, onClose = ::finish, onOpenApp = ::openApp) }
+            SpendemberTheme { VoiceBox(model, onClose = ::close, onOpenApp = ::openApp, onSettings = ::openSettings, onEntry = ::openEntry) }
         }
         window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         window.setGravity(Gravity.BOTTOM)
+    }
+
+    /** Tells the Quick add box what was bought, or that everything is saved already. */
+    private fun close() {
+        val filled = model.filled
+        when {
+            filled != null -> setResult(RESULT_OK, Intent().putExtra(SPOKEN, filled))
+            model.done -> setResult(SAVED)
+        }
+        finish()
+    }
+
+    private fun openEntry(id: Long) {
+        startActivity(MainActivity.showEntryIntent(this, id))
+        finish()
+    }
+
+    private fun openSettings() {
+        startActivity(MainActivity.settingsIntent(this))
+        finish()
     }
 
     private fun openApp() {
@@ -113,15 +143,35 @@ class VoiceActivity : ComponentActivity() {
     companion object {
         fun intent(context: Context): Intent = Intent(context, VoiceActivity::class.java)
 
-        /** From a widget each tap starts a fresh box. */
-        fun widgetIntent(context: Context): Intent =
+        internal const val EXTRA_FILL = "fill"
+        internal const val EXTRA_WORDS = "words"
+        internal const val EXTRA_TYPING = "typing"
+        private const val SPOKEN = "spoken"
+
+        /** The result when the box saved everything itself. */
+        const val SAVED = RESULT_FIRST_USER
+
+        /** From a widget each tap starts a fresh box. With [typing] it does not listen first. */
+        fun widgetIntent(context: Context, typing: Boolean = false): Intent =
             intent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                // Keeps the pending intents of the widget buttons apart.
+                .setData(Uri.parse("spendember://voice/${if (typing) "type" else "speak"}"))
+                .putExtra(EXTRA_TYPING, typing)
+
+        /**
+         * For the Quick add box. A plain expense comes back through [spokenIn]; anything else is
+         * confirmed and saved here. [words] were typed already, so nothing is recorded.
+         */
+        fun fillIntent(context: Context, words: String? = null): Intent =
+            intent(context).putExtra(EXTRA_FILL, true).putExtra(EXTRA_TYPING, words != null).putExtra(EXTRA_WORDS, words)
+
+        fun spokenIn(result: Intent?): Spoken? = result?.let { IntentCompat.getSerializableExtra(it, SPOKEN, Spoken::class.java) }
     }
 }
 
 @Composable
-private fun VoiceBox(model: VoiceViewModel, onClose: () -> Unit, onOpenApp: () -> Unit) {
-    LaunchedEffect(model.done) { if (model.done) onClose() }
+private fun VoiceBox(model: VoiceViewModel, onClose: () -> Unit, onOpenApp: () -> Unit, onSettings: () -> Unit, onEntry: (Long) -> Unit) {
+    LaunchedEffect(model.done, model.filled) { if (model.done || model.filled != null) onClose() }
     // Never listens while the box is not on the screen.
     val activity = LocalActivity.current
     LifecycleEventEffect(Lifecycle.Event.ON_START) { model.wake() }
@@ -131,11 +181,10 @@ private fun VoiceBox(model: VoiceViewModel, onClose: () -> Unit, onOpenApp: () -
     }
     val view = model.view
     val form = model.form
-    var settings by rememberSaveable { mutableStateOf(false) }
-    // Coming back from settings must not start a recording that nobody asked for.
-    var fromSettings by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(form != null) { if (form != null) fromSettings = false }
-    BackHandler(enabled = settings) { settings = false }
+    val answer = model.answer
+    val proposal = model.proposal
+    val finished = model.finished
+    val waiting = form == null && answer == null && proposal == null
     Surface(
         modifier = Modifier.fillMaxWidth().padding(12.dp),
         shape = CardShape,
@@ -150,16 +199,17 @@ private fun VoiceBox(model: VoiceViewModel, onClose: () -> Unit, onOpenApp: () -
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     when {
-                        settings -> "Voice settings"
-                        form == null -> "Say what happened"
+                        finished != null -> finished.text
+                        proposal != null -> "Is this right?"
+                        answer != null -> "Your answer"
+                        form == null -> "Say it or ask"
                         model.count > 1 -> "Is this right? ${model.position + 1} of ${model.count}"
                         else -> "Is this right?"
                     },
                     style = MaterialTheme.typography.headlineLarge,
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
-                if (settings) IconButton(Icons.Back, "Back", { settings = false })
-                else IconButton(Icons.Close, "Close", onClose)
+                IconButton(Icons.Close, "Close", onClose)
             }
             when {
                 model.failed -> {
@@ -167,16 +217,11 @@ private fun VoiceBox(model: VoiceViewModel, onClose: () -> Unit, onOpenApp: () -
                     PillButton("Open Spendember", onOpenApp, Modifier.fillMaxWidth())
                 }
                 view == null -> Hint("Opening your ledger")
-                settings -> {
-                    SmartSettings(model)
-                    OnlineSettings(model, onDone = { settings = false })
-                }
-                form == null && model.isReading -> Hint("Reading what you said")
-                form == null -> Listening(model, listenAtOnce = !fromSettings, onSettings = {
-                    model.speech.release()
-                    settings = true
-                    fromSettings = true
-                })
+                waiting && model.isReading -> Hint("Reading what you said")
+                finished != null -> Done(model, finished, onClose)
+                proposal != null -> Proposed(model, proposal)
+                answer != null -> Answered(model, answer, onEntry, onClose)
+                form == null -> Listening(model, listenAtOnce = !model.typing, onSettings)
                 else -> Confirm(model, form, view, onOpenApp)
             }
         }
@@ -239,12 +284,10 @@ private fun Listening(model: VoiceViewModel, listenAtOnce: Boolean, onSettings: 
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
     }
-    if (model.isOnline) Hint("Online voice is on. Your recording goes to Sarvam.")
-    else if (model.smartOn) Hint("Gemma listens on this phone. Nothing is sent.")
-    if (model.smartOn && !model.smartReady) Hint("Gemma is starting. The first time takes a minute or two. You can already speak.")
+    if (!speech.isBusy) Hint("Add “Cha 20 taka”, ask “Food e koto gelo ei mase?”, or change “Delete the last tea”.")
+    HelperStatus(model)
     if (state is SpeechState.Failed) {
         Warning(state.message)
-        if (!model.isOnline) PillButton("Use online voice", onSettings, kind = ButtonKind.ACCENT)
         if (state.canDownload) {
             PillButton("Get ${model.language.label} for offline use", { model.download() }, kind = ButtonKind.ACCENT)
         }
@@ -261,7 +304,7 @@ private fun Listening(model: VoiceViewModel, listenAtOnce: Boolean, onSettings: 
         value = model.typed,
         onValueChange = { model.typed = it },
         label = "Or type it",
-        placeholder = "Rahul ke 300 taka dilam",
+        placeholder = "Biryani 180, or how much did I spend?",
     )
     PillButton(
         "Read it",
@@ -273,88 +316,38 @@ private fun Listening(model: VoiceViewModel, listenAtOnce: Boolean, onSettings: 
         kind = ButtonKind.ACCENT,
         enabled = model.typed.isNotBlank(),
     )
-    PillButton("Voice settings", onSettings, Modifier.fillMaxWidth())
+    PillButton("Settings for voice and AI", onSettings, Modifier.fillMaxWidth())
 }
 
-/** The language model on the phone. The user brings the file, so the app never downloads anything. */
+/** Where the recording and the sentence go, and whether the model on this phone is ready. */
 @Composable
-private fun SmartSettings(model: VoiceViewModel) {
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file ->
-        if (file != null) model.importModel(file)
+private fun HelperStatus(model: VoiceViewModel) {
+    val state = model.smartState
+    var seconds by remember(state) { mutableIntStateOf(0) }
+    LaunchedEffect(state) {
+        while (state == SmartState.LOADING) {
+            delay(1_000)
+            seconds++
+        }
     }
-    val copying = model.copying
-    Text("Smart reading", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-    if (!model.smartFits) {
-        Hint("This device does not have enough memory for smart reading. Everything else works.")
-        return
+    val name = model.phoneModel
+    when (state) {
+        SmartState.OFF -> Unit
+        SmartState.LOADING -> Hint("$name is loading into memory: $seconds s. You can already start.")
+        SmartState.ON_GPU -> Hint("$name is ready and runs on this phone's GPU.")
+        SmartState.ON_PROCESSOR -> Hint("$name is ready and runs on this phone's processor.")
+        SmartState.FAILED -> Warning("$name could not start. Close other apps and open this again, or choose a smaller model in Settings.")
     }
-    Hint(
-        "Google's Gemma model hears and understands what you say. It runs on this phone and sends nothing. " +
-            "You still check every entry before it is saved.",
-    )
-    if (model.smartStopped) {
-        Warning("Smart reading was turned off because the app stopped while it was starting. You can turn it on again.")
-    }
-    ErrorText(model.smartError)
+    val hears = (model.hearing as? Hearing.Online)?.provider?.label
+    val understands = (model.understanding as? Understanding.Online)?.provider?.label
     when {
-        copying != null -> Hint("Copying the model: ${(copying * 100).toInt()}%. Keep this open.")
-        !model.hasModel -> {
-            Hint("Get ${SmartReader.MODEL_NAME} (2.5 GB) from huggingface.co/litert-community, then choose it here.")
-            PillButton("Choose the model file", { pick.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), kind = ButtonKind.ACCENT)
-        }
+        hears != null && hears == understands -> Hint("Your recordings, and sentences the app is not sure about, go to $hears.")
         else -> {
-            PillButton(
-                if (model.smartOn) "Turn off smart reading" else "Turn on smart reading",
-                { model.turnSmart(!model.smartOn) },
-                Modifier.fillMaxWidth(),
-                kind = if (model.smartOn) ButtonKind.SECONDARY else ButtonKind.ACCENT,
-            )
-            PillButton("Delete the model (2.5 GB)", { model.deleteModel() }, Modifier.fillMaxWidth(), kind = ButtonKind.DANGER)
+            if (hears != null) Hint("Your recordings go to $hears.")
+            if (understands != null) Hint("Sentences the app is not sure about go to $understands.")
         }
     }
-}
-
-/** What online voice does, said before it can be turned on. */
-@Composable
-private fun OnlineSettings(model: VoiceViewModel, onDone: () -> Unit) {
-    var key by remember { mutableStateOf("") }
-    Text("Online voice", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-    Text(
-        "Your phone may not understand Bengali by itself. Online voice sends each recording to Sarvam AI, " +
-            "which sends back the words.",
-        style = MaterialTheme.typography.bodyLarge,
-    )
-    Hint(
-        "Only the recording is sent, but it holds what you say, such as names and amounts. Your saved entries, " +
-            "people and balances stay on this phone. Everything except online voice works without internet.",
-    )
-    Warning("Sarvam may use recordings to improve its models. You can turn that off in your account there.")
-    Hint("Make a key at dashboard.sarvam.ai. Sarvam charges your account when its free credit is used up.")
-    InputField(
-        value = key,
-        onValueChange = { key = it },
-        label = if (model.hasKey) "New key (a key is already saved)" else "Sarvam API key",
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        visualTransformation = PasswordVisualTransformation(),
-    )
-    ErrorText(model.settingsError)
-    if (!model.isOnline || key.isNotBlank()) {
-        PillButton(
-            if (model.isOnline) "Save the new key" else "Turn on online voice",
-            { model.turnOnline(key, onDone) },
-            Modifier.fillMaxWidth(),
-            kind = ButtonKind.PRIMARY,
-        )
-    }
-    if (model.isOnline) {
-        PillButton("Turn off online voice", {
-            model.turnOffline()
-            onDone()
-        }, Modifier.fillMaxWidth())
-    }
-    if (model.hasKey) {
-        PillButton("Remove the key from this phone", { model.forgetKey() }, Modifier.fillMaxWidth(), kind = ButtonKind.DANGER)
-    }
+    if (understands != null) model.problem?.let { Warning("$it The app used its own rules instead.") }
 }
 
 /** Grows a soft ring with the voice, so it is clear that something is heard. */
@@ -378,6 +371,98 @@ private fun BigMic(listening: Boolean, level: Float, onClick: () -> Unit) {
     }
 }
 
+// ---------- Answering ----------
+
+private const val MOST_ROWS = 5
+
+@Composable
+private fun Said(words: String) = Text(
+    // Its size is relative, so it must be a span and not the style of the whole text.
+    buildAnnotatedString { withStyle(Leaning) { append("“$words”") } },
+    style = MaterialTheme.typography.titleLarge,
+    color = Tone.muted,
+)
+
+@Composable
+private fun Answered(model: VoiceViewModel, answer: Answer, onEntry: (Long) -> Unit, onClose: () -> Unit) {
+    Said(model.words)
+    Stamped(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+        Text(answer.title, style = MaterialTheme.typography.headlineMedium)
+        answer.main?.let { BigAmount(it) }
+        answer.lines.forEach { (label, value) ->
+            AmountLine(label, value, labelColor = Tone.muted, amountStyle = MaterialTheme.typography.titleMedium)
+        }
+        answer.note?.let { Hint(it) }
+    }
+    if (answer.entries.isNotEmpty()) {
+        RowsCard {
+            answer.entries.take(MOST_ROWS).forEachIndexed { index, item ->
+                ListRow(
+                    title = item.title,
+                    detail = "${item.kind.label}, ${formatDate(item.date)}",
+                    amount = item.entry.amount.format(),
+                    first = index == 0,
+                    onClick = { onEntry(item.entry.id) },
+                )
+            }
+        }
+        val more = answer.entries.size - MOST_ROWS
+        if (more > 0) Hint(if (more == 1) "and 1 more entry" else "and $more more entries")
+    }
+    PillButton("Say something else", { model.again() }, Modifier.fillMaxWidth(), kind = ButtonKind.ACCENT)
+    PillButton("Close", onClose, Modifier.fillMaxWidth())
+}
+
+// ---------- Changing ----------
+
+@Composable
+private fun Proposed(model: VoiceViewModel, proposal: Proposal) {
+    Said(model.words)
+    Stamped {
+        Text(proposal.title, style = MaterialTheme.typography.headlineMedium)
+        @Composable
+        fun Lines(lines: List<Pair<String, String>>) = lines.forEach { (label, value) ->
+            AmountLine(label, value, labelColor = Tone.muted, amountStyle = MaterialTheme.typography.titleMedium)
+        }
+        Lines(proposal.before)
+        if (proposal.after.isNotEmpty()) {
+            if (proposal.before.isNotEmpty()) SectionTitle("Will", leaning = "become")
+            Lines(proposal.after)
+        }
+    }
+    if (proposal.options.size > 1) {
+        Column {
+            FieldLabel("Another one?")
+            ChoiceRow(
+                options = proposal.options,
+                selected = proposal.options.firstOrNull { it.entry.id == proposal.chosen },
+                label = { "${it.title} ${it.entry.amount.format()}, ${formatDate(it.date)}" },
+                onSelect = { model.chooseEntry(it.entry.id) },
+                columns = 1,
+            )
+        }
+    }
+    ErrorText(proposal.problem ?: model.error)
+    if (proposal.problem == null) {
+        PillButton(
+            if (model.saving) "Saving" else proposal.confirm,
+            { model.apply() },
+            Modifier.fillMaxWidth(),
+            kind = if (proposal.removes) ButtonKind.DANGER else ButtonKind.PRIMARY,
+            enabled = !model.saving,
+        )
+    }
+    PillButton("No, say it again", { model.again() }, Modifier.fillMaxWidth(), enabled = !model.saving)
+}
+
+@Composable
+private fun Done(model: VoiceViewModel, finished: VoiceViewModel.Finished, onClose: () -> Unit) {
+    ErrorText(model.error)
+    if (finished.undoEntryId != null) PillButton("Undo", { model.undo() }, Modifier.fillMaxWidth(), enabled = !model.saving)
+    PillButton("Say something else", { model.again() }, Modifier.fillMaxWidth())
+    PillButton("Done", onClose, Modifier.fillMaxWidth(), kind = ButtonKind.PRIMARY)
+}
+
 // ---------- Confirming ----------
 
 @Composable
@@ -386,11 +471,7 @@ private fun Confirm(model: VoiceViewModel, form: AddForm, view: LedgerView, onAd
     val summary = summaryOf(form, view)
     val added = newPeople(form, view)
 
-    Text(
-        "“${model.words}”",
-        style = MaterialTheme.typography.titleLarge.merge(Leaning),
-        color = Tone.muted,
-    )
+    Said(model.words)
     Stamped {
         Text(summary.title, style = MaterialTheme.typography.headlineMedium)
         Money.parse(form.amount)?.let { BigAmount(it.format()) }

@@ -5,6 +5,7 @@ import com.spendember.app.ledger.AccountKind
 import com.spendember.app.ledger.Balances
 import com.spendember.app.ledger.Direction
 import com.spendember.app.ledger.PostResult
+import com.spendember.app.ledger.QuickButton
 import com.spendember.app.ledger.SplitType
 import com.spendember.app.ledger.TestLedger
 import com.spendember.app.ledger.candidate
@@ -61,7 +62,7 @@ class WidgetLogicTest {
         suspend fun tap(at: Long): PostResult {
             val next = tapGeneration(generation, at)
             generation = next
-            return writer.post(cashExpense(cash, rs(10), null, quickAddKey(7, "tea", next), day(1)))
+            return writer.post(quickExpense(cash, rs(10), null, quickAddKey(7, "tea", next), day(1)))
         }
 
         assertTrue(tap(10_000) is PostResult.Posted)
@@ -76,6 +77,32 @@ class WidgetLogicTest {
         assertFalse(quickAddKey(1, "tea", 5) == quickAddKey(2, "tea", 5))
         assertFalse(quickAddKey(1, "tea", 5) == quickAddKey(1, "metro", 5))
         assertEquals(20_000L, tapGeneration(90_000, 20_000)) // the clock was moved back
+    }
+
+    @Test
+    fun aLongNameIsCutButNeverItsPrice() {
+        assertEquals("Tea ₹10", buttonLabel("Tea", rs(10), 12))
+        assertEquals("Chick… ₹1,180", buttonLabel("Chicken biryani", rs(1_180), 13))
+        assertEquals("Medicine…", buttonLabel("Medicine", null, 12))
+    }
+
+    @Test
+    fun threeButtonsShareARowOnlyWhenTheyFit() {
+        val short = listOf("Tea", "Bus", "Milk").map { QuickButton(name = it, price = rs(10)) }
+        val room = { across: Int -> if (across == 3) 8 else 14 }
+        assertEquals(3, buttonsAcross(short, room))
+        assertEquals(2, buttonsAcross(short + QuickButton(name = "Chicken biryani", price = rs(180)), room))
+        assertEquals(1, buttonsAcross(short.take(1), room))
+    }
+
+    @Test
+    fun oneTapNeedsAPriceAndAnOpenAccount() = runTest {
+        val cash = ledger.account(500, "Cash", AccountKind.CASH)
+        val data = ledger.store.data
+        assertTrue(savesAtOnce(QuickButton(name = "Tea", price = rs(10)), data))
+        assertEquals(cash, accountOf(QuickButton(name = "Tea"), data)?.id)
+        assertFalse(savesAtOnce(QuickButton(name = "Tea"), data))
+        assertFalse(savesAtOnce(QuickButton(name = "Tea", price = rs(10), accountId = 99), data))
     }
 
     @Test

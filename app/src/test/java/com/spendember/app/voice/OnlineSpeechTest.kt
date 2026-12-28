@@ -30,6 +30,17 @@ class OnlineSpeechTest {
     }
 
     @Test
+    fun aShortPauseIsNoticedAndEndsWhenSpeechGoesOn() {
+        val end = EndOfSpeech()
+        end.stepsUntilStop(80 to 5)
+        assertEquals("Silence before any speech is no pause", 0, end.quietFor)
+        end.stepsUntilStop(3000 to 10, 80 to 5)
+        assertEquals(EndOfSpeech.SHORT_PAUSE, end.quietFor)
+        end.stepsUntilStop(3000 to 1)
+        assertEquals(0, end.quietFor)
+    }
+
+    @Test
     fun silenceIsGivenUpAndNotHeard() {
         val end = EndOfSpeech()
         assertEquals(80, end.stepsUntilStop(80 to 200))

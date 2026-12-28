@@ -7,7 +7,9 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -19,11 +21,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -48,6 +53,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
@@ -65,18 +71,21 @@ import com.spendember.app.ui.FilterChoice
 import com.spendember.app.ui.Hint
 import com.spendember.app.ui.IconButton
 import com.spendember.app.ui.Icons
+import com.spendember.app.ui.InputField
 import com.spendember.app.ui.PillButton
+import com.spendember.app.ui.ToggleChoice
 import com.spendember.app.ui.hideFromScreenshots
 import com.spendember.app.ui.theme.CardShape
 import com.spendember.app.ui.theme.FieldShape
 import com.spendember.app.ui.theme.SpendemberTheme
 import com.spendember.app.ui.theme.Tone
 import com.spendember.app.ui.theme.asAmount
+import com.spendember.app.ui.voice.VoiceActivity
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * The small box the widgets open over the home screen: cash spent, or, with a person, money
+ * The small box the widgets open over the home screen: money spent, or, with a person, money
  * received from them.
  */
 class QuickEntryActivity : ComponentActivity() {
@@ -109,18 +118,20 @@ class QuickEntryActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_PERSON_ID = "personId"
+        const val EXTRA_BUTTON_ID = "buttonId"
         private const val EXTRA_WIDGET_ID = "widgetId"
 
-        /** [personId] opens "received" for them; [widgetId] is the quick add widget that asked. */
-        fun intent(context: Context, personId: Long? = null, widgetId: Int = 0): Intent =
+        /** [personId] opens "received" for them; [widgetId] is the quick add widget that asked, by [buttonId] if not 0. */
+        fun intent(context: Context, personId: Long? = null, widgetId: Int = 0, buttonId: Long = 0): Intent =
             Intent(context, QuickEntryActivity::class.java)
                 // Each tap starts a fresh pop-up.
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 // Keeps the widget buttons' pending intents apart. Ids only, never names or amounts.
-                .setData(Uri.parse("spendember://quick/${personId ?: 0}/$widgetId"))
+                .setData(Uri.parse("spendember://quick/${personId ?: 0}/$widgetId/$buttonId"))
                 .apply {
                     if (personId != null) putExtra(EXTRA_PERSON_ID, personId)
                     putExtra(EXTRA_WIDGET_ID, widgetId)
+                    putExtra(EXTRA_BUTTON_ID, buttonId)
                 }
     }
 }
@@ -138,8 +149,10 @@ private fun QuickEntry(model: QuickEntryViewModel, onClose: () -> Unit, onOpenAp
         contentColor = Tone.text,
         border = BorderStroke(2.dp, Tone.outline),
     ) {
+        // Save stays in sight, however long the rest is.
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -163,6 +176,8 @@ private fun QuickEntry(model: QuickEntryViewModel, onClose: () -> Unit, onOpenAp
                 else -> ReceivedForm(model, data, personId)
             }
         }
+        if (model.data != null && !model.failed) SaveButton(model)
+        }
     }
 }
 
@@ -173,11 +188,47 @@ private fun SpendingForm(model: QuickEntryViewModel, data: LedgerSnapshot, onOpe
         LaunchedEffect(Unit) { onOpenApp() }
         return
     }
+    val context = LocalContext.current
+    // Hears it, and either fills in this box or, for a loan and the like, saves it itself.
+    val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == VoiceActivity.SAVED) model.savedElsewhere()
+        VoiceActivity.spokenIn(result.data)?.let { model.fill(it) }
+    }
+    if (data.buttons.isNotEmpty()) {
+        Choices {
+            data.buttons.forEach { button ->
+                FilterChoice(
+                    label = button.name,
+                    selected = model.name.equals(button.name, ignoreCase = true),
+                    onSelect = { model.choose(button, data) },
+                    ink = Tone.text,
+                )
+            }
+        }
+    }
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        InputField(
+            value = model.line,
+            onValueChange = { model.line = it },
+            label = "In one line, typed or spoken",
+            modifier = Modifier.weight(1f),
+            placeholder = "Biryani 180 from bank",
+        )
+        if (model.line.isBlank()) {
+            IconButton(Icons.Mic, "Say it", { voice.launch(VoiceActivity.fillIntent(context)) })
+        } else {
+            IconButton(Icons.Check, "Fill in", { model.read { words -> voice.launch(VoiceActivity.fillIntent(context, words)) } })
+        }
+    }
     AmountBox(model.amount)
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    InputField(
+        value = model.name,
+        onValueChange = { model.rename(it) },
+        label = "What was it (optional)",
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+    )
+    FieldLabel(data.categories.firstOrNull { it.id == model.categoryId }?.let { "Category: ${it.name}" } ?: "Category (optional)")
+    Choices {
         data.categories.filter { it.parentId == null }.forEach { category ->
             FilterChoice(
                 label = category.name,
@@ -186,7 +237,28 @@ private fun SpendingForm(model: QuickEntryViewModel, data: LedgerSnapshot, onOpe
             )
         }
     }
-    PadAndSave(model)
+    val accounts = spendingAccounts(data)
+    if (accounts.size > 1) {
+        Column {
+            FieldLabel("Paid from")
+            Choices {
+                accounts.forEach { account ->
+                    FilterChoice(account.name, account.id == model.chosenAccount(accounts)?.id, { model.chooseAccount(account.id) }, Tone.text)
+                }
+            }
+        }
+    }
+    ToggleChoice("Save as a widget button", model.keep, { model.keepAsButton(!model.keep) }, Modifier.fillMaxWidth())
+    if (model.keep) {
+        ChoiceRow(
+            options = listOf(true, false),
+            selected = model.fixedPrice,
+            label = { if (it) "Always this price" else "Ask each time" },
+            onSelect = { model.fixPrice(it) },
+            columns = 2,
+        )
+    }
+    Pad(model)
 }
 
 @Composable
@@ -219,8 +291,16 @@ private fun ReceivedForm(model: QuickEntryViewModel, data: LedgerSnapshot, perso
             columns = 2,
         )
     }
-    PadAndSave(model)
+    Pad(model)
 }
+
+/** One line of choices that scrolls sideways. */
+@Composable
+private fun Choices(content: @Composable RowScope.() -> Unit) = Row(
+    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    content = content,
+)
 
 /** The typed amount with a blinking cursor. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -260,7 +340,7 @@ private fun AmountBox(amount: String) {
 }
 
 @Composable
-private fun PadAndSave(model: QuickEntryViewModel) {
+private fun Pad(model: QuickEntryViewModel) {
     val gap = Arrangement.spacedBy(8.dp)
     Column(Modifier.fillMaxWidth(), verticalArrangement = gap) {
         listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", BACKSPACE).chunked(3).forEach { line ->
@@ -269,6 +349,10 @@ private fun PadAndSave(model: QuickEntryViewModel) {
             }
         }
     }
+}
+
+@Composable
+private fun SaveButton(model: QuickEntryViewModel) {
     ErrorText(model.error)
     PillButton(
         label = "Save",

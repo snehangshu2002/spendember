@@ -113,6 +113,7 @@ fun HomeScreen(
             }
         }
         item { Box(side) { SafePanel(view.safe, onPlan) } }
+        view.summary?.let { summary -> item(key = summary.id) { SummaryCard(summary, view, model, side) } }
         // Laid out as a sum: what is coming, what is owed, and what is left after both.
         item {
             Panel("Your", side, leaning = "dues") {

@@ -187,7 +187,7 @@ internal object Words {
             "food cha tea chai coffee biriyani biryani lunch dinner breakfast tiffin khabar snacks swiggy zomato restaurant mishti canteen thali pizza",
             "খাবার চা কফি বিরিয়ানি লাঞ্চ ডিনার টিফিন মিষ্টি জলখাবার ক্যান্টিন ক্যান্টিনে থালি পিৎজা",
         ),
-        "Rent" to words("rent bhara", "ভাড়া"),
+        "Rent" to words("rent bhara vara", "ভাড়া"),
         "Health" to words("medicine medicines doctor hospital oshudh osudh", "ওষুধ ডাক্তার হাসপাতাল"),
         "Bills" to words(
             "bill bills recharge electricity electric wifi internet current gas",

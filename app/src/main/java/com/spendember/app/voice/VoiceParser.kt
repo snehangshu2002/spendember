@@ -57,7 +57,15 @@ data class Spoken(
     val on: LocalDate,
     /** When the money is expected back. */
     val expectedOn: LocalDate? = null,
+    /** False when [kind] is only the likeliest guess, because no word said it. */
+    val certain: Boolean = true,
+    /** What was bought, in the words that were said. */
+    val name: String? = null,
 ) : Serializable
+
+/** Nothing but money spent by the user, which the small Quick add box can show. */
+val Spoken.isPlainSpending: Boolean
+    get() = kind == SpokenKind.SPENT && person == null && shares.isEmpty() && splitWith.isEmpty()
 
 /** An amount, and where its first word begins and its last word ends. */
 internal class SaidAmount(val money: Money, val start: Int, val end: Int)
@@ -482,11 +490,11 @@ class VoiceParser(
             )
             if (shared) {
                 val shares = owed.map { (amount, person) -> SpokenShare(person, amount.money) }
-                return base.copy(kind = SpokenKind.SPENT, shares = shares)
+                return base.copy(kind = SpokenKind.SPENT, shares = shares, name = thing())
             }
             if (has(Words.SPLIT)) {
                 val names = mentions.map { it.person }.distinct()
-                if (names.isNotEmpty()) return base.copy(kind = SpokenKind.SPENT, splitWith = names)
+                if (names.isNotEmpty()) return base.copy(kind = SpokenKind.SPENT, splitWith = names, name = thing())
             }
             transfer(base)?.let { return it }
 
@@ -496,9 +504,29 @@ class VoiceParser(
             return base.copy(
                 kind = kind,
                 person = main?.person,
+                certain = kind != null &&
+                    (kind != SpokenKind.SPENT || category != null || has(Words.SPENT + Words.GAVE + Words.PAID)),
                 // "Rahul ke lunch er jonno 300 dilam" is still money given, but a category says little there.
                 categoryId = base.categoryId.takeIf { kind in WITH_CATEGORY },
+                name = if (kind == SpokenKind.SPENT && main == null) thing() else null,
             )
+        }
+
+        /** The first words that are no grammar, amount, date, account or person: "Biryani", "Cha ar biscuit". */
+        private fun thing(): String? {
+            val people = readPeople().map { it.at }
+            fun fits(i: Int) = i in tokens.indices && !tokens[i].isNumber && tokens[i].raw != "," && i !in accountWords &&
+                i !in people && monthAt(i) == null && tokens[i].text !in NOT_A_THING
+            val from = tokens.indices.firstOrNull { fits(it) } ?: return null
+            var last = from
+            while (last - from < 3) {
+                if (fits(last + 1)) last++ else if (at(last + 1, Words.AND) && fits(last + 2)) last += 2 else break
+            }
+            return (from..last).joinToString(" ") { i ->
+                val word = if (MIXED.matches(normal(tokens[i].raw))) tokens[i].text else tokens[i].raw
+                // "বাসে" is "বাস", which the rules know as well.
+                word.dropLast(1).takeIf { word.endsWith('\u09c7') && normal(it) in THINGS } ?: word
+            }.replaceFirstChar(Char::uppercase)
         }
 
         private fun transfer(base: Spoken): Spoken? {
@@ -579,6 +607,11 @@ class VoiceParser(
         val ORDINALS = setOf("th", "st", "nd", "rd", "of")
         val SKIPPED = setOf("to", "my", "the", "back", ",")
         val ENGLISH_BACK = setOf("returned", "repaid")
+        val THINGS = Words.CATEGORIES.flatMap { it.second }.toSet()
+        val NOT_A_THING = Words.ALL - THINGS + setOf(
+            "morning", "evening", "night", "noon", "sokal", "sokale", "dupure", "bikele", "rate", "raate", "new",
+            "সকালে", "দুপুরে", "বিকেলে", "রাতে", "সকাল", "আজকের",
+        ).map { normal(it) }
         val WITH_CATEGORY = setOf(SpokenKind.SPENT, SpokenKind.PAID_FOR_ME, SpokenKind.RECEIVED)
     }
 }

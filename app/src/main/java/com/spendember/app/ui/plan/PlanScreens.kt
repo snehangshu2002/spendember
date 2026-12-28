@@ -77,6 +77,7 @@ fun PlanScreen(
     onBudget: (Long) -> Unit,
     /** Zero adds a new one. */
     onRepeat: (Long) -> Unit,
+    onButtons: () -> Unit,
 ) {
     val repeating = view.data.repeating.sortedBy { it.nextOn }
     LazyColumn(
@@ -137,6 +138,22 @@ fun PlanScreen(
                 { onRepeat(0) },
                 Modifier.fillMaxWidth().padding(top = 14.dp),
                 icon = Icons.Plus,
+            )
+        }
+
+        item { SectionTitle("Widget", Modifier.padding(top = PART_GAP, bottom = 10.dp), leaning = "buttons") }
+        item {
+            val buttons = view.data.buttons
+            Hint(
+                if (buttons.isEmpty()) "Make your own buttons for the Quick add widget, so that one tap saves what you often buy."
+                else buttons.joinToString(", ") { it.name },
+            )
+        }
+        item {
+            PillButton(
+                if (view.data.buttons.isEmpty()) "Add your first button" else "Change buttons",
+                onButtons,
+                Modifier.fillMaxWidth().padding(top = 14.dp),
             )
         }
     }

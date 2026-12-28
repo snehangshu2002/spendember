@@ -24,15 +24,17 @@ import androidx.glance.layout.width
 import androidx.glance.text.Text
 import com.spendember.app.MainActivity
 import com.spendember.app.ledger.Balances
+import com.spendember.app.ledger.Category
 import com.spendember.app.ledger.Direction
 import com.spendember.app.ledger.Entry
 import com.spendember.app.ledger.LedgerSnapshot
+import com.spendember.app.ledger.likelyCategories
 import kotlinx.coroutines.flow.first
 
 private val ENTRY = ActionParameters.Key<Long>("entry")
-private val CATEGORY = ActionParameters.Key<String>("category")
+private val CATEGORY = ActionParameters.Key<Long>("category")
 
-data class ReviewModel(val count: Int, val newest: Entry?, val canCategorise: Boolean)
+data class ReviewModel(val count: Int, val newest: Entry?, val categories: List<Category>)
 
 private data class ReviewChoice(val label: String, val description: String, val action: Action)
 
@@ -45,7 +47,11 @@ class NeedsReviewWidget : LedgerWidget<ReviewModel>() {
         return ReviewModel(
             count = balances.unclear.size,
             newest = newest,
-            canCategorise = newest != null && canCategorise(newest, balances.splitsOf(newest.id)),
+            categories = if (newest != null && canCategorise(newest, balances.splitsOf(newest.id))) {
+                likelyCategories(data, balances, newest, most = 2)
+            } else {
+                emptyList()
+            },
         )
     }
 
@@ -61,7 +67,7 @@ class NeedsReviewWidget : LedgerWidget<ReviewModel>() {
             if (newest == null) {
                 Text("All clear", style = words(14f, WidgetTone.warning))
             } else {
-                Unclear(model.count, newest, model.canCategorise)
+                Unclear(model.count, newest, model.categories)
             }
         }
     }
@@ -69,7 +75,7 @@ class NeedsReviewWidget : LedgerWidget<ReviewModel>() {
 
 /** The newest unclear entry and what can be done with it. */
 @Composable
-private fun Unclear(count: Int, newest: Entry, canCategorise: Boolean) {
+private fun Unclear(count: Int, newest: Entry, categories: List<Category>) {
     val context = LocalContext.current
     val across = if (LocalSize.current.width >= 420.dp) 4 else 2
     val column = (innerWidth() - 4f * (across - 1)) / across
@@ -82,16 +88,13 @@ private fun Unclear(count: Int, newest: Entry, canCategorise: Boolean) {
     Spacer(GlanceModifier.height(4.dp))
 
     val open = actionStartActivity(MainActivity.editEntryIntent(context, newest.id))
-    fun categorise(category: String) = actionRunCallback<CategoriseAction>(
-        actionParametersOf(ENTRY to newest.id, CATEGORY to category),
-    )
-    val spendingChoices = if (canCategorise) {
-        listOf(
-            ReviewChoice("Food", "Mark $payee as food", categorise("Food")),
-            ReviewChoice("Shopping", "Mark $payee as shopping", categorise("Shopping")),
+    val letters = lettersIn(column - BUTTON_EDGE, context.resources.configuration.fontScale)
+    val spendingChoices = categories.map { category ->
+        ReviewChoice(
+            shorten(category.name, letters),
+            "Mark $payee as ${category.name}",
+            actionRunCallback<CategoriseAction>(actionParametersOf(ENTRY to newest.id, CATEGORY to category.id)),
         )
-    } else {
-        emptyList()
     }
     val choices = spendingChoices + listOf(
         ReviewChoice("Lent", "Open $payee to mark as lent", open),
@@ -133,7 +136,7 @@ class CategoriseAction : ActionCallback {
             if (entry != null) {
                 val splits = balances.splitsOf(entry.id)
                 if (canCategorise(entry, splits)) {
-                    graph.writer.edit(entry.id, asExpense(entry, splits.single(), categoryId(data, category)))
+                    graph.writer.edit(entry.id, asExpense(entry, splits.single(), category))
                 }
             }
             NeedsReviewWidget().update(context, glanceId)

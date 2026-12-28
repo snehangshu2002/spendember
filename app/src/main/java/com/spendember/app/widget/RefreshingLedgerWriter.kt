@@ -6,6 +6,7 @@ import com.spendember.app.ledger.CandidateEntry
 import com.spendember.app.ledger.LedgerError
 import com.spendember.app.ledger.LedgerWriter
 import com.spendember.app.ledger.PostResult
+import com.spendember.app.ledger.QuickButton
 import com.spendember.app.ledger.Repeating
 import com.spendember.app.ledger.TransferRequest
 import java.time.Instant
@@ -52,6 +53,19 @@ class RefreshingLedgerWriter(
 
     override suspend fun skipRepeating(id: Long, dueOn: LocalDate): LedgerError? =
         writer.skipRepeating(id, dueOn).also { if (it == null) changed() }
+
+    override suspend fun saveButton(button: QuickButton): Long = writer.saveButton(button).also { changed() }
+
+    override suspend fun deleteButton(id: Long) = writer.deleteButton(id).also { changed() }
+
+    override suspend fun moveButton(id: Long, earlier: Boolean) = writer.moveButton(id, earlier).also { changed() }
+
+    override suspend fun hideSuggestion(name: String) = writer.hideSuggestion(name).also { changed() }
+
+    // No widget shows a summary.
+    override suspend fun saveSummary(period: String, text: String) = writer.saveSummary(period, text)
+
+    override suspend fun closeSummary(period: String) = writer.closeSummary(period)
 
     private fun posted(result: PostResult): PostResult {
         if (result is PostResult.Posted) changed()

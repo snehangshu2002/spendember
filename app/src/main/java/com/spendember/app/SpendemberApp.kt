@@ -17,8 +17,14 @@ class SpendemberApp : Application() {
     /** For short work that must outlive the screen or widget tap that started it. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    val graph: AppGraph by lazy {
+    private val lazyGraph = lazy {
         // The widgets redraw after every ledger change, without holding up the write.
         AppGraph(this) { scope.launch { refreshWidgets(this@SpendemberApp) } }
+    }
+    val graph: AppGraph by lazyGraph
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_BACKGROUND && lazyGraph.isInitialized()) graph.smartReader.giveBackMemory()
     }
 }

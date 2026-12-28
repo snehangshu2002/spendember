@@ -27,8 +27,8 @@ Name: **Spendember**. Personal use, one user, one Android phone, all data on the
 | Database | Room (SQLite), encrypted with SQLCipher, key protected by Android Keystore | Reliable local queries and tested migrations |
 | Background work | WorkManager | Catch-up SMS scans and backup reminders |
 | SMS reading | Fixed rules (regex) per bank | Predictable. A model could invent an amount. |
-| Voice parsing | Fixed rules, with Gemma 4 E2B on the phone as an optional helper | The rules read every amount, so nothing is invented. The model hears Bengali offline and says what each event was |
-| Internet | **Only `api.sarvam.ai`, only for online voice, off by default** | The phone cannot recognise Bengali offline. The network security config trusts no other address, and the build fails if that changes |
+| Voice parsing | Fixed rules, with Gemma 4 E2B on the phone as an optional helper | The rules read every amount, so nothing is invented. The model hears Bengali offline and says what each event was. See 5.5 for the rest |
+| Internet | **Off by default. Only for an online provider I chose, or downloading a model** | The phone may not recognise Bengali offline, and small phones cannot run a model. The network security config lists every address, and the build fails if that changes |
 | Money values | Whole paise in a `Long`, never `Double` | No rounding errors |
 | Installation | Installed directly from the laptop with `adb` | Google Play restricts SMS permissions |
 
@@ -108,7 +108,8 @@ app/src/test/  Parser, ledger, dedupe and golden-file tests
 | `balance_check` | id, account, time, balance reported by SMS, statement or cash count |
 | `budget` | category, monthly limit |
 | `repeating` | id, name, amount, category, account, how often, first date, next date |
-| `setting` | name, value; holds the salary day |
+| `quick_button` | id, name, price (empty asks each time), category, account, place in the row |
+| `setting` | name, value; holds the salary day, refused suggestions and the last summary |
 
 Rules enforced in code and tested:
 
@@ -158,7 +159,7 @@ The statement is the authority for bank amounts and dates. My categories, splits
 ### 5.4 Voice
 
 1. Tap the microphone in the app or on a widget.
-2. Android's **on-device** recogniser turns speech into text. With **smart reading**, Gemma does it on the phone. If I turned **online voice** on, Sarvam AI does it instead.
+2. Android's **on-device** recogniser turns speech into text. With **smart reading**, Gemma does it on the phone. If I chose an online provider to hear me, it does it instead.
 3. Rules look for amount, person, direction and purpose. They understand "3000", "3 হাজার", "teen hajar", "dilam", "pelam", "gave" and "got".
 4. If the rules fail, the app asks for the missing part or lets me type it.
 5. Safety checks: the amount must exist in the original words, a new person must be confirmed, and missing information stays blank.
@@ -178,28 +179,55 @@ The words the rules know are in `voice/Words.kt`, and the test sentences are in 
 
 Once SMS works: if a spoken entry matches a recent bank payment, the app offers to **add details to that payment** instead of creating a second one.
 
-**Offline Bengali does not work on the tablet** (Acer Iconia Tab iM10-22): Bengali is not supported there, and English and Hindi are only available as downloads. The phone is not confirmed. Fallbacks, in order: smart reading, online voice, English offline, then typing one sentence.
+**Offline Bengali does not work on the tablet** (Acer Iconia Tab iM10-22): Bengali is not supported there, and English and Hindi are only available as downloads. The phone is not confirmed. Fallbacks, in order: smart reading, an online provider, English offline, then typing one sentence.
 
-**Smart reading** uses Gemma 4 E2B through LiteRT-LM, on phones with 7 GB of usable memory or more:
+**Who hears and who understands** are two choices on the Settings page (`ui/settings/`, rules in `voice/Hearing.kt`):
 
-- I choose the model file myself, and the app checks its SHA-256. The app does not download it, so the network rule stays as it is.
+| | Choices | Default |
+|---|---|---|
+| **Hears** | Automatic, the phone model if it hears, Android, Sarvam, OpenAI, Groq | Automatic: the phone model if it hears, otherwise Android. It never goes online |
+| **Understands** | Only the rules, a phone model, or a model at any provider | The phone model once it is downloaded, otherwise the rules |
+
+- They can be mixed, such as Sarvam for hearing Bengali and Qwen or Claude for understanding. A phone model can hear while a provider understands.
+- If the phone model is missing or cannot start, Android hears instead, never a provider.
+- The voice box holds only what is needed while speaking. It says where recordings and sentences go, and has one button that opens Settings.
+- Before this was a choice, "online voice" meant Sarvam. An old setup with it on becomes "Sarvam hears", with the key that is already saved. A provider that heard goes on hearing.
+
+**Choosing a model.** The app reads the phone's memory, free storage and chip, and lists the models from small to large (`voice/PhoneModels.kt`): Qwen 3.5 0.8B, 2B and 4B, Gemma 4 E2B and E4B. It suggests Gemma 4 E2B, the one it was tested with, or else the largest that fits.
+
+- Android's download service fetches the file from Hugging Face, by Wi-Fi unless mobile data is allowed. It goes on when the app is closed, and one follower for the whole app checks and uses the finished file, whichever screen is open. The file is used only if its SHA-256 is right.
+- Only the Gemma models take a recording. The Qwen models read words, so Android or a provider must hear.
+- **Providers** work on any phone with my own key, one key for both uses: Sarvam, OpenAI, Gemini, Claude, Groq or OpenRouter. The app asks which models it has now, and uses one to understand only after it answered a test question. Sarvam, OpenAI and Groq also hear.
+- A provider gets the sentences the rules are not sure about, spending without a category, and the facts of the summary. It gets recordings only if it was chosen to hear. Never the ledger. Settings says so before the key is entered. The app never switches to an online one by itself.
+
+**Smart reading** uses the chosen model on the phone through LiteRT-LM. What follows was measured with Gemma 4 E2B:
+
 - Each recording is heard twice, with numbers as words and as digits. If the amounts differ, the card asks. Both can still be wrong in the same way, so the card must be checked.
 - The rules find every amount, and each amount becomes one event. The model only says what each event was. It cannot add or leave out an amount, and a name that was not said is dropped.
 - If the model and the rules disagree about which way the money went, the card asks.
-- The model is loaded only while the voice box is open. If the app stops twice in a row while it starts, it is turned off.
-- On a POCO F7 the first start took 14 seconds and later ones about 5. A sentence takes about 2 to 3 seconds.
+- The model loads when the voice box opens, and stays ready for 5 minutes after it closes unless the phone needs the memory. The box says whether it is loading, and whether it runs on the GPU or the processor. If the app stops twice in a row while it starts, it is turned off.
+- To save time, hearing starts in the first short pause and is thrown away if I go on. The model is asked what happened only when the rules are not sure.
+- On a POCO F7 the first start took 14 seconds and later ones about 5. The words show after 0.5 to 1 second, and the card is ready after 1 to 2 seconds.
+- Multi-token prediction is off: it saved about a tenth of the time, but misspelled Bengali.
 
-**Online voice** is an optional mode, off by default:
+**Hearing by a provider** is optional and off by default:
 
-- It sends the recording and its language to Sarvam AI (`api.sarvam.ai`), and nothing else. Saved entries, people and balances are never sent, but the recording holds whatever is said, such as names and amounts.
-- It starts only after I enter my own Sarvam key and turn it on. The app never switches to it by itself, and says so on the screen while it is on.
+- It gets the recording and its language, and nothing else. Saved entries, people and balances are never sent, but the recording holds whatever is said, such as names and amounts.
+- It starts only after I enter my own key and choose it. The voice box says so while it is on.
 - The key is encrypted with Android Keystore. The recording stays in memory, is never saved on the phone, and is dropped when the words are back.
 - If nobody speaks, nothing is sent. Tapping to finish always sends what was recorded.
-- Sarvam may use recordings to improve its models unless that is turned off in the Sarvam account.
+- Sarvam uses `saaras:v4` for hearing and its chat API (`/v2/chat/completions`) for understanding. It may use what is sent to improve its models unless that is turned off in the Sarvam account.
 
 ### 5.5 Where a language model may help
 
-Only in voice, and only as described in 5.4. SMS and statements are read by fixed rules. Sarvam, if turned on, only turns speech into words.
+SMS and statements are read by fixed rules. The model chosen under "Who understands you", on the phone or at a provider, may do four things:
+
+- **Sort a sentence:** something to add, a question, or a change. It is asked only when the rules in `voice/Commands.kt` are not sure, and answers with a kind and words from the sentence. A word or amount that was not said is dropped.
+- **Find a category** for spending that neither the rules nor older entries know. It must be one from the list, and the card shows it.
+- **Questions** are answered by the app itself (`ui/voice/Answers.kt`), in English, with the entries behind each figure. The model never sees the ledger.
+- **Write the weekly or monthly summary** on Home from sentences the app counted (`ledger/Summary.kt`). Text holding a number that is not in those facts is refused, and the app's own sentences stay. It is written once, when the app is opened.
+
+**Changes by voice** cover entries, widget buttons, budgets, the salary day and repeating payments. Each shows what is there now and what it will become, offers other entries that fit, and waits for a tap. Without a model, the rules still understand the usual sentences.
 
 ### 5.6 Cash
 
@@ -218,13 +246,15 @@ Only in voice, and only as described in 5.4. SMS and statements are read by fixe
 
 | Widget | Shows | Actions |
 |---|---|---|
-| **Balance** | Bank, cash, to receive, last updated | Hide amounts, open app |
-| **Quick add** | Favourites such as Tea ₹10, Metro ₹20, Lunch ₹80 | One tap saves a cash entry; custom amount; microphone |
-| **Today** | Spent today and this month, top categories | Open today's list |
-| **Dues** | People and remaining amounts | Mark received: full or partial |
-| **Needs review** | Number of unclear payments and the newest one | Choose food, shopping, lent or other |
+| **Balance** | Bank, cash, to receive, last updated | Hide amounts, microphone |
+| **Quick add** | My own buttons, and one thing I often buy that has no button yet | One tap saves a button with a price, others ask the amount; add the suggested button; custom; microphone |
+| **Say it or ask** | A microphone, and nothing from the ledger | Speak or type to add, ask or change |
+| **Today** | Spent today and this month, top categories | Open the app, microphone |
+| **Dues** | People and remaining amounts | Mark received: full or partial; microphone |
+| **Needs review** | Number of unclear payments and the newest one | Choose the payee's usual category, the most used one, lent or other |
 
 - Android widgets do not support a normal typing box or recording inside the widget. Custom amounts and voice open a **small pop-up over the home screen**, not the full app.
+- Buttons are made in the app under Plan, from Custom, by voice, or from the widget's own settings. Anything saved three times in 60 days is suggested.
 - One-tap entries show an Undo option.
 - Amounts are hidden by default, because anyone holding the phone can see the home screen.
 - Marking a due as received asks whether it came by cash or bank. For bank, it links to the bank credit so the money is not counted twice.
@@ -241,14 +271,14 @@ The look is warm paper by day and near black by night, with orange for main acti
 5. **People:** balance and history for each person
 6. **Reports:** calendar month or salary cycle; food, online shopping and other categories; unclear money always listed separately
 7. **Import:** file, preview, reconciliation result
-8. **Settings:** accounts, bank senders, categories, rules, widget favourites, lock, backup. Online voice is set in the voice box, under Voice settings
+8. **Settings:** opened by a button on the top bar and from the voice box. Now: who hears, who understands, phone models, and providers with their keys. Later: bank senders, rules, lock, backup
 
 ## 8. Privacy and safety
 
-- No analytics, crash uploader or ads. The `INTERNET` permission is only for online voice. The network security config trusts only `api.sarvam.ai`, and an automated check fails the build if that changes.
+- No analytics, crash uploader or ads. The `INTERNET` permission is for the online providers and model downloads. The network security config lists the only addresses that are trusted, and an automated check fails the build if that changes.
 - Encrypted database, plus fingerprint or PIN lock.
 - `allowBackup=false`, so Android does not copy the data to the cloud automatically.
-- Offline speech recognition is done by a separate system service, and only the on-device recogniser is used. If it is unavailable, never switch silently to online voice (see 5.4). Never log the Sarvam key, recordings, spoken words or what the model writes.
+- Offline speech recognition is done by a separate system service, and only the on-device recogniser is used. If it is unavailable, never switch silently to a provider (see 5.4). Never log a key, recordings, spoken words or what the model writes.
 - Never store OTP messages. Never write message bodies or amounts to logs.
 - **Backup:** an encrypted file protected by a passphrase and saved where I choose. Losing both the phone and the backup, or forgetting the passphrase, means the data cannot be recovered.
 - Real statements and SMS never go into Git. The repository uses invented samples; real test files stay in an ignored `private/` folder.
@@ -275,7 +305,7 @@ Phases 1 to 4 are the useful first version. **Do not rely on the app with real d
 - **Ledger:** splits, partial repayments, transfers, edits, undo and month boundaries
 - **SMS:** anonymised samples for every known format, including messages that must be rejected
 - **Duplicates:** SMS then statement, statement then SMS, same file twice, two equal payments on one day
-- **Voice:** fixed sentence list with expected amount, person and type; real answers and hearings from Gemma, mistakes included (`EventsTest`); what is sent to Sarvam and each failure message, using a pretend connection
+- **Voice:** fixed sentence list with expected amount, person and type; real answers and hearings from Gemma, mistakes included (`EventsTest`); who hears for each choice and what an old setup becomes (`HearingTest`, `SmartReaderTest`); a download finished once (`ModelDownloadsTest`); what is sent to each provider and each failure message, using a pretend connection
 - **Phone:** restart, app stopped, battery saver, no network, full storage
 - **Real check:** import one real monthly statement from the ignored `private/` folder. Row count, total debits, total credits and closing balance must match the bank's own summary exactly.
 

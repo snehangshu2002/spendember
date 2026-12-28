@@ -16,6 +16,19 @@ data class LedgerSnapshot(
     val repeating: List<Repeating> = emptyList(),
     /** Day of the month, 1 to 31. Null until it is chosen. */
     val salaryDay: Int? = null,
+    /** In the order they are shown. */
+    val buttons: List<QuickButton> = emptyList(),
+    /** Names the user does not want as a button. */
+    val hiddenSuggestions: Set<String> = emptySet(),
+    val summaries: SummaryState = SummaryState(),
+)
+
+/** What was written for the last finished week or month, and what the user closed. */
+data class SummaryState(
+    /** Which period [text] is about. */
+    val writtenFor: String? = null,
+    val text: String? = null,
+    val closed: Set<String> = emptySet(),
 )
 
 /**
@@ -63,6 +76,14 @@ interface LedgerStore {
     suspend fun insertRepeating(repeating: Repeating): Long
     suspend fun updateRepeating(repeating: Repeating)
     suspend fun deleteRepeating(id: Long)
+    suspend fun buttons(): List<QuickButton>
+    suspend fun insertButton(button: QuickButton): Long
+    suspend fun updateButton(button: QuickButton)
+    suspend fun deleteButton(id: Long)
+    suspend fun putHiddenSuggestions(names: Set<String>)
+    suspend fun hiddenSuggestions(): Set<String>
+    suspend fun summaries(): SummaryState
+    suspend fun putSummaries(state: SummaryState)
 
     /** Removes an entry's splits with the dues and settlements they created, for an edit. */
     suspend fun deleteSplitsOf(entryId: Long)

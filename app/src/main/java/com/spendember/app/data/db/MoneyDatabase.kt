@@ -17,8 +17,9 @@ import androidx.room.RoomDatabase
         BudgetEntity::class,
         RepeatingEntity::class,
         SettingEntity::class,
+        QuickButtonEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class MoneyDatabase : RoomDatabase() {

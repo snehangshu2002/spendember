@@ -235,6 +235,46 @@ class DefaultLedgerWriter(
         store.updateRepeating(item.copy(nextOn = item.after(dueOn)))
     }
 
+    override suspend fun saveButton(button: QuickButton): Long {
+        require(button.name.isNotBlank() && button.price?.isPositive != false) { "Incomplete button" }
+        val clean = button.copy(name = button.name.trim())
+        return store.transaction {
+            val old = store.buttons().firstOrNull { it.id == button.id }
+            if (old == null) {
+                store.insertButton(clean.copy(id = 0, position = (store.buttons().maxOfOrNull { it.position } ?: -1) + 1))
+            } else {
+                store.updateButton(clean.copy(position = old.position))
+                old.id
+            }
+        }
+    }
+
+    override suspend fun deleteButton(id: Long) = store.transaction { store.deleteButton(id) }
+
+    override suspend fun moveButton(id: Long, earlier: Boolean) = store.transaction {
+        val all = store.buttons()
+        val from = all.indexOfFirst { it.id == id }
+        val to = if (earlier) from - 1 else from + 1
+        if (from >= 0 && to in all.indices) {
+            store.updateButton(all[from].copy(position = all[to].position))
+            store.updateButton(all[to].copy(position = all[from].position))
+        }
+    }
+
+    override suspend fun hideSuggestion(name: String) = store.transaction {
+        store.putHiddenSuggestions(store.hiddenSuggestions() + name.trim().lowercase())
+    }
+
+    override suspend fun saveSummary(period: String, text: String) = store.transaction {
+        store.putSummaries(store.summaries().copy(writtenFor = period, text = text))
+    }
+
+    override suspend fun closeSummary(period: String) = store.transaction {
+        // Old ones never come back, so a few are enough.
+        val state = store.summaries()
+        store.putSummaries(state.copy(closed = (state.closed + period).toList().takeLast(4).toSet()))
+    }
+
     private suspend fun posting(block: suspend () -> PostResult): PostResult =
         try {
             store.transaction(block)

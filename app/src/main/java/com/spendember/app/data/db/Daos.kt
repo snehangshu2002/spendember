@@ -38,6 +38,18 @@ interface LedgerDao {
     @Query("SELECT * FROM repeating WHERE id = :id")
     suspend fun repeating(id: Long): RepeatingEntity?
 
+    @Query("SELECT * FROM quick_button ORDER BY position, id")
+    suspend fun buttons(): List<QuickButtonEntity>
+
+    @Insert
+    suspend fun insertButton(button: QuickButtonEntity): Long
+
+    @Update
+    suspend fun updateButton(button: QuickButtonEntity)
+
+    @Query("DELETE FROM quick_button WHERE id = :id")
+    suspend fun deleteButton(id: Long)
+
     @Query("SELECT value FROM setting WHERE name = :name")
     suspend fun setting(name: String): String?
 

@@ -13,6 +13,7 @@ import com.spendember.app.ledger.DueDirection
 import com.spendember.app.ledger.Entry
 import com.spendember.app.ledger.LedgerSnapshot
 import com.spendember.app.ledger.PersonRef
+import com.spendember.app.ledger.QuickButton
 import com.spendember.app.ledger.Source
 import com.spendember.app.ledger.Split
 import com.spendember.app.ledger.SplitType
@@ -23,14 +24,35 @@ import java.time.ZoneId
 
 // ---------- Quick add ----------
 
-data class Favourite(val id: String, val name: String, val price: Money, val category: String)
+/** The most letters a button of [widthDp] can show at a size that is still easy to read. */
+fun lettersIn(widthDp: Float, fontScale: Float): Int = (widthDp / (SMALLEST_LABEL * LETTER_WIDTH * fontScale)).toInt()
 
-/** The one-tap buttons. Keep them here, so that settings can change them later. */
-val FAVOURITES = listOf(
-    Favourite("tea", "Tea", Money.rupees(10), "Food"),
-    Favourite("metro", "Metro", Money.rupees(20), "Transport"),
-    Favourite("lunch", "Lunch", Money.rupees(80), "Food"),
-)
+/** "Biryani ₹180" in at most [letters] letters. The name is cut, never the price. */
+fun buttonLabel(name: String, price: Money?, letters: Int): String {
+    val end = price?.let { " " + it.format() } ?: "…"
+    return shorten(name, (letters - end.length).coerceAtLeast(2)) + end
+}
+
+fun shorten(text: String, letters: Int): String =
+    if (text.length <= letters) text else text.take((letters - 1).coerceAtLeast(1)).trimEnd() + "…"
+
+/**
+ * How many buttons go side by side: three when every label fits, otherwise two. [lettersFor] says
+ * how many letters fit when a row has that many buttons.
+ */
+fun buttonsAcross(buttons: List<QuickButton>, lettersFor: (Int) -> Int): Int {
+    val longest = buttons.maxOfOrNull { it.name.length + (it.price?.let { price -> price.format().length + 1 } ?: 1) } ?: 0
+    return if (buttons.size >= 3 && longest <= lettersFor(3)) 3 else buttons.size.coerceIn(1, 2)
+}
+
+/** The account a button pays from, or null when it was archived. */
+fun accountOf(button: QuickButton, data: LedgerSnapshot): Account? =
+    if (button.accountId == null) cashAccount(data)
+    else data.accounts.firstOrNull { it.id == button.accountId && it.archivedAt == null }
+
+/** True when one tap has everything it needs to save. */
+fun savesAtOnce(button: QuickButton, data: LedgerSnapshot): Boolean =
+    button.price != null && accountOf(button, data) != null
 
 const val DOUBLE_TAP_MILLIS = 1_500L
 
@@ -46,19 +68,20 @@ fun quickAddKey(widgetId: Int, itemId: String, generation: Long) = "widget:$widg
 fun cashAccount(data: LedgerSnapshot): Account? =
     data.accounts.filter { it.kind == AccountKind.CASH && it.archivedAt == null }.minByOrNull { it.id }
 
-fun categoryId(data: LedgerSnapshot, name: String): Long? =
-    data.categories.firstOrNull { it.name.equals(name, ignoreCase = true) }?.id
+/** Accounts that money can be spent from, cash first. */
+fun spendingAccounts(data: LedgerSnapshot): List<Account> =
+    data.accounts.filter { it.archivedAt == null }.sortedBy { it.kind != AccountKind.CASH }
 
-/** Money spent from cash, as typed into a widget or its pop-up. */
-fun cashExpense(
-    cashId: Long,
+/** Money spent, as typed into a widget or its pop-up. */
+fun quickExpense(
+    accountId: Long,
     amount: Money,
     categoryId: Long?,
     key: String,
     at: Instant,
     payee: String? = null,
 ) = CandidateEntry(
-    account = AccountRef.ById(cashId),
+    account = AccountRef.ById(accountId),
     occurredAt = at,
     amount = amount,
     direction = Direction.OUT,
@@ -105,20 +128,24 @@ fun receivables(balances: Balances): List<Receivable> = balances.dues
 
 // ---------- Today ----------
 
-data class Spending(val today: Money, val month: Money)
+/** [top] is what most of this month went to. */
+data class Spending(val today: Money, val month: Money, val top: List<Pair<String, Money>> = emptyList())
 
-fun spending(balances: Balances, now: Instant, zone: ZoneId): Spending {
+fun spending(data: LedgerSnapshot, balances: Balances, now: Instant, zone: ZoneId): Spending {
     val today = now.atZone(zone).toLocalDate()
     val monthStart = today.withDayOfMonth(1)
+    val from = monthStart.atStartOfDay(zone).toInstant()
+    val until = monthStart.plusMonths(1).atStartOfDay(zone).toInstant()
     return Spending(
         today = balances.spent(
             today.atStartOfDay(zone).toInstant(),
             today.plusDays(1).atStartOfDay(zone).toInstant(),
         ),
-        month = balances.spent(
-            monthStart.atStartOfDay(zone).toInstant(),
-            monthStart.plusMonths(1).atStartOfDay(zone).toInstant(),
-        ),
+        month = balances.spent(from, until),
+        top = balances.spentByCategory(from, until).entries
+            .filter { it.key != null && it.value.isPositive }.sortedByDescending { it.value }
+            .mapNotNull { (id, amount) -> data.categories.firstOrNull { it.id == id }?.let { it.name to amount } }
+            .take(2),
     )
 }
 
@@ -182,4 +209,8 @@ fun typedAmount(text: String): Money? = Money.parse(text.removeSuffix("."))
  * Widgets cannot shrink text by themselves.
  */
 fun fitSp(text: String, widthDp: Float, maxSp: Float, fontScale: Float): Float =
-    (widthDp / (text.length.coerceAtLeast(1) * 0.62f * fontScale)).coerceIn(10f, maxSp)
+    (widthDp / (text.length.coerceAtLeast(1) * LETTER_WIDTH * fontScale)).coerceIn(10f, maxSp)
+
+/** The width of a letter compared to its height, at most. */
+private const val LETTER_WIDTH = 0.62f
+private const val SMALLEST_LABEL = 10.5f

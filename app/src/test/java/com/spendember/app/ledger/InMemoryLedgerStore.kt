@@ -139,6 +139,33 @@ class InMemoryLedgerStore : LedgerStore {
         data = data.copy(repeating = data.repeating.filterNot { it.id == id })
     }
 
+    override suspend fun buttons() = data.buttons.sortedWith(compareBy({ it.position }, { it.id }))
+
+    override suspend fun insertButton(button: QuickButton): Long {
+        val id = ++lastId
+        data = data.copy(buttons = data.buttons + button.copy(id = id))
+        return id
+    }
+
+    override suspend fun updateButton(button: QuickButton) {
+        data = data.copy(buttons = data.buttons.map { if (it.id == button.id) button else it })
+        data = data.copy(buttons = buttons())
+    }
+
+    override suspend fun deleteButton(id: Long) {
+        data = data.copy(buttons = data.buttons.filterNot { it.id == id })
+    }
+
+    override suspend fun hiddenSuggestions() = data.hiddenSuggestions
+    override suspend fun putHiddenSuggestions(names: Set<String>) {
+        data = data.copy(hiddenSuggestions = names)
+    }
+
+    override suspend fun summaries() = data.summaries
+    override suspend fun putSummaries(state: SummaryState) {
+        data = data.copy(summaries = state)
+    }
+
     override suspend fun deleteSplitsOf(entryId: Long) {
         val splitIds = splitIdsOf(entryId)
         val dueIds = data.dues.filter { it.originSplitId in splitIds }.map { it.id }.toSet()

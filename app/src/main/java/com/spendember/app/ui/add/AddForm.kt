@@ -339,7 +339,7 @@ private fun request(form: AddForm, view: LedgerView): FormRequest {
             amount = amount,
             direction = direction,
             source = form.source,
-            payee = form.payee,
+            payee = form.payee?.trim()?.ifEmpty { null },
             referenceNo = form.referenceNo,
             splits = splits,
             note = note,

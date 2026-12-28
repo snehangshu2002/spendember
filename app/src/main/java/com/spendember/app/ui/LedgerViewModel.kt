@@ -9,7 +9,12 @@ import com.spendember.app.ledger.LedgerError
 import com.spendember.app.ledger.LedgerStore
 import com.spendember.app.ledger.LedgerWriter
 import com.spendember.app.ledger.PostResult
+import com.spendember.app.ledger.QuickButton
 import com.spendember.app.ledger.Repeating
+import com.spendember.app.ledger.SUMMARY_INSTRUCTIONS
+import com.spendember.app.ledger.Summary
+import com.spendember.app.ledger.checkedSummary
+import com.spendember.app.voice.SmartReader
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -21,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
@@ -36,6 +42,7 @@ sealed interface LedgerState {
 class LedgerViewModel(
     private val store: LedgerStore,
     private val writer: LedgerWriter,
+    private val smartReader: SmartReader? = null,
 ) : ViewModel() {
     // Moves "today" and "this month" on when the date or the phone's time zone changes.
     private val clock = flow {
@@ -118,6 +125,46 @@ class LedgerViewModel(
     fun setSalaryDay(day: Int?) = act {
         writer.setSalaryDay(day)
         null
+    }
+
+    fun saveButton(button: QuickButton) = act {
+        writer.saveButton(button)
+        null
+    }
+
+    fun moveButton(id: Long, earlier: Boolean) = act {
+        writer.moveButton(id, earlier)
+        null
+    }
+
+    fun hideSuggestion(name: String) = act {
+        writer.hideSuggestion(name)
+        null
+    }
+
+    fun closeSummary(id: String) = act {
+        writer.closeSummary(id)
+        null
+    }
+
+    private var writing: String? = null
+
+    /** Lets the chosen model put a new summary into words, once. Without one the card keeps the app's own sentences. */
+    fun writeSummary(summary: Summary) {
+        val reader = smartReader?.takeIf { it.isOn } ?: return
+        if (writing == summary.id) return
+        writing = summary.id
+        viewModelScope.launch {
+            try {
+                if (store.snapshot.first().summaries.writtenFor == summary.id) return@launch
+                val text = checkedSummary(reader.askOnce(SUMMARY_INSTRUCTIONS, summary.facts.joinToString("\n")), summary.facts)
+                if (text != null) withContext(Dispatchers.IO) { writer.saveSummary(summary.id, text) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The figures are on the card already.
+            }
+        }
     }
 
     private fun act(block: suspend () -> LedgerError?) {
