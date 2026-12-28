@@ -5,6 +5,7 @@ import com.spendember.app.core.total
 import com.spendember.app.ledger.Account
 import com.spendember.app.ledger.AccountKind
 import com.spendember.app.ledger.Category
+import java.io.Serializable
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -31,15 +32,17 @@ enum class SpokenKind {
 }
 
 /** [known] is false for a name that is not saved yet. */
-data class SpokenPerson(val name: String, val known: Boolean)
+data class SpokenPerson(val name: String, val known: Boolean) : Serializable
 
-data class SpokenShare(val person: SpokenPerson, val amount: Money)
+data class SpokenShare(val person: SpokenPerson, val amount: Money) : Serializable
 
 data class Spoken(
     val words: String,
     val amount: Money? = null,
     /** More than one amount was heard and the rules cannot tell which one is meant. */
     val severalAmounts: Boolean = false,
+    /** An amount was said, but it was not heard clearly enough to use. */
+    val unclearAmount: Boolean = false,
     /** Null when the sentence does not say what happened. */
     val kind: SpokenKind? = null,
     val person: SpokenPerson? = null,
@@ -54,7 +57,10 @@ data class Spoken(
     val on: LocalDate,
     /** When the money is expected back. */
     val expectedOn: LocalDate? = null,
-)
+) : Serializable
+
+/** An amount, and where its first word begins and its last word ends. */
+internal class SaidAmount(val money: Money, val start: Int, val end: Int)
 
 class VoiceParser(
     private val people: List<String>,
@@ -64,8 +70,14 @@ class VoiceParser(
 ) {
     fun parse(sentence: String): Spoken = Sentence(sentence).read()
 
-    private class Token(val raw: String) {
-        val text = normal(raw)
+    internal fun amountsIn(sentence: String): List<SaidAmount> = Sentence(sentence).amounts()
+
+    /** The person a model named, if that name was really said. */
+    internal fun personSaid(name: String, sentence: String): SpokenPerson? = Sentence(sentence).said(name)
+
+    private class Token(val raw: String, val start: Int) {
+        // "canteenএ" is the word "canteen" with a Bengali ending.
+        val text = normal(raw).let { word -> MIXED.matchEntire(word)?.groupValues?.get(1) ?: word }
         val isNumber = text[0] in '0'..'9'
     }
 
@@ -78,7 +90,7 @@ class VoiceParser(
     private class Dates(val on: LocalDate, val expected: LocalDate?, val used: Set<Int>)
 
     private inner class Sentence(private val sentence: String) {
-        private val tokens = TOKEN.findAll(sentence).map { Token(it.value) }.toList()
+        private val tokens = TOKEN.findAll(sentence).map { Token(it.value, it.range.first) }.toList()
 
         private fun text(i: Int): String = tokens.getOrNull(i)?.text.orEmpty()
         private fun at(i: Int, set: Set<String>) = text(i) in set
@@ -234,7 +246,9 @@ class VoiceParser(
                     else -> Words.NUMBERS[token.text]?.times(100)
                 }
                 val digits = token?.isNumber == true && number != null
-                val needsTimes = half || number == 150L && !digits || number == 250L && !digits
+                // "সাড়ে চারশো" is 450, but "সাড়ে চার" still needs its "hajar" or "sho".
+                val halfHundred = half && !digits && number != null && number >= 10_000 && number % 10_000 == 0L
+                val needsTimes = half && !halfHundred || number == 150L && !digits || number == 250L && !digits
                 if (number != null) {
                     j++
                     // "twenty five"
@@ -245,7 +259,7 @@ class VoiceParser(
                         number += ones * 100
                         j++
                     }
-                    if (half) number += 50
+                    if (half) number += if (halfHundred) 5_000 else 50
                 }
                 val times = Words.TIMES[text(j)] ?: if (digits && text(j) == "k") 1_000L else null
                 if (times != null && times < lastTimes &&
@@ -267,6 +281,11 @@ class VoiceParser(
                         paise += number
                         certain = certain || digits || hundreds
                         i = j
+                        // "তিনশো চল্লিশ": the word for 300 can be followed by the rest.
+                        if (hundreds && number % 10_000 == 0L) {
+                            lastTimes = 100
+                            continue
+                        }
                     }
                 }
                 break
@@ -277,7 +296,19 @@ class VoiceParser(
             return Amount(Money(paise), start, if (currency) i + 1 else i)
         }
 
+        fun amounts(): List<SaidAmount> = readAmounts(readDates().used).map {
+            val last = tokens[it.end - 1]
+            SaidAmount(it.money, tokens[it.start].start, last.start + last.raw.length)
+        }
+
         // ---------- People ----------
+
+        fun said(name: String): SpokenPerson? {
+            val key = nameKey(name.substringBefore(' '))
+            if (key.length < 2 || normal(name) in Words.ALL) return null
+            val spoken = tokens.indices.any { nameish(it) && nameKey(tokens[it].raw).startsWith(key) }
+            return if (spoken) person(name.trim()) else null
+        }
 
         private fun known(name: String): String? {
             val exact = people.filter { normal(it.trim()) == normal(name) }
@@ -319,6 +350,9 @@ class VoiceParser(
             val word = tokens.getOrNull(i)?.raw ?: return 0
             if (i in accountWords || normal(word) in Words.ALL || word.length < 4) return 0
             return when {
+                // "মায়ের", with either way of writing the letter.
+                word.endsWith("\u09af\u09bc\u09c7\u09b0") -> 4
+                word.endsWith("\u09df\u09c7\u09b0") -> 3
                 word.endsWith("ের") || word.endsWith("er", ignoreCase = true) -> 2
                 word.endsWith("র") -> 1
                 word.endsWith("r", ignoreCase = true) && word[word.length - 2].lowercaseChar() in "aiou" -> 1
@@ -492,9 +526,11 @@ class VoiceParser(
         }
 
         private fun kindOf(main: Mention?, expected: LocalDate?, hasCategory: Boolean): SpokenKind? {
-            val theyGave = has(Words.THEY_GAVE) ||
+            // "Ayan ke 50 diyeche" with nobody else named: Ayan got it, so it is the speaker's money.
+            val toThem = has(Words.THEY_GAVE) && main?.role == Role.TO && !has(Words.ME) && nameBefore(main.at) == null
+            val theyGave = has(Words.THEY_GAVE) && !toThem ||
                 indices(Words.GAVE + Words.PAID).any { at(it + 1, Words.ME) }
-            val gave = !theyGave && has(Words.GAVE)
+            val gave = !theyGave && (toThem || has(Words.GAVE))
             val got = has(Words.GOT) || theyGave
             // "ferot debe" and "will return" are about later, not about this payment.
             val back = indices(Words.BACK).any { i ->
@@ -531,6 +567,8 @@ class VoiceParser(
 
     private companion object {
         val TOKEN = Regex("""[0-9০-৯]+(?:,[0-9০-৯]+)*(?:\.[0-9০-৯]+)?|[\p{L}\p{M}\u200c\u200d]+|,""")
+
+        val MIXED = Regex("""([a-z]{2,})[\u0980-\u09ff]+""")
 
         /** One hundred crore rupees, in paise. Anything larger was misheard. */
         const val LARGEST = 1_000_000_000_00L

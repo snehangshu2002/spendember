@@ -128,8 +128,23 @@ internal object Words {
             60L to "sixty shat ষাট", 65L to "poyshotti পঁয়ষট্টি", 70L to "seventy shottor সত্তর",
             75L to "pochattor পঁচাত্তর", 80L to "eighty ashi আশি", 85L to "pochashi পঁচাশি",
             90L to "ninety nobboi নব্বই", 95L to "pochanobboi পঁচানব্বই",
+            21L to "একুশ", 22L to "বাইশ", 23L to "তেইশ", 24L to "চব্বিশ", 26L to "ছাব্বিশ",
+            27L to "সাতাশ", 28L to "আটাশ আঠাশ", 29L to "উনত্রিশ ঊনত্রিশ", 31L to "একত্রিশ", 32L to "বত্রিশ",
+            33L to "তেত্রিশ", 34L to "চৌত্রিশ", 36L to "ছত্রিশ", 37L to "সাঁইত্রিশ", 38L to "আটত্রিশ",
+            39L to "উনচল্লিশ ঊনচল্লিশ", 41L to "একচল্লিশ", 42L to "বিয়াল্লিশ", 43L to "তেতাল্লিশ", 44L to "চুয়াল্লিশ",
+            46L to "ছেচল্লিশ", 47L to "সাতচল্লিশ", 48L to "আটচল্লিশ", 49L to "উনপঞ্চাশ ঊনপঞ্চাশ", 51L to "একান্ন",
+            52L to "বাহান্ন", 53L to "তিপ্পান্ন", 54L to "চুয়ান্ন", 56L to "ছাপ্পান্ন", 57L to "সাতান্ন",
+            58L to "আটান্ন", 59L to "উনষাট ঊনষাট", 61L to "একষট্টি", 62L to "বাষট্টি", 63L to "তেষট্টি",
+            64L to "চৌষট্টি", 66L to "ছেষট্টি", 67L to "সাতষট্টি", 68L to "আটষট্টি", 69L to "উনসত্তর ঊনসত্তর",
+            71L to "একাত্তর", 72L to "বাহাত্তর", 73L to "তিয়াত্তর", 74L to "চুয়াত্তর", 76L to "ছিয়াত্তর",
+            77L to "সাতাত্তর", 78L to "আটাত্তর", 79L to "উনআশি ঊনআশি", 81L to "একাশি", 82L to "বিরাশি",
+            83L to "তিরাশি", 84L to "চুরাশি", 86L to "ছিয়াশি", 87L to "সাতাশি", 88L to "অষ্টআশি অষ্টাশি",
+            89L to "উননব্বই ঊননব্বই", 91L to "একানব্বই", 92L to "বিরানব্বই", 93L to "তিরানব্বই", 94L to "চুরানব্বই",
+            96L to "ছিয়ানব্বই", 97L to "সাতানব্বই", 98L to "আটানব্বই", 99L to "নিরানব্বই",
             // Before "hundred" or "thousand" only 7 is meant, so "shat" stays 7.
         ).forEach { (value, names) -> words(names).forEach { putIfAbsent(it, value) } }
+        words("dersho dershoo দেড়শো দেড়শ").forEach { put(it, 150L) }
+        words("araisho araishoo আড়াইশো আড়াইশ").forEach { put(it, 250L) }
         // "panchsho", "পাঁচশো"
         ONES.forEachIndexed { index, names ->
             words(names).forEach { one ->
@@ -169,8 +184,8 @@ internal object Words {
             "বাজার বাজারে বাজারের সবজি দুধ ডিম মুদি",
         ),
         "Food" to words(
-            "food cha tea chai coffee biriyani biryani lunch dinner breakfast tiffin khabar snacks swiggy zomato restaurant mishti",
-            "খাবার চা কফি বিরিয়ানি লাঞ্চ ডিনার টিফিন মিষ্টি জলখাবার",
+            "food cha tea chai coffee biriyani biryani lunch dinner breakfast tiffin khabar snacks swiggy zomato restaurant mishti canteen thali pizza",
+            "খাবার চা কফি বিরিয়ানি লাঞ্চ ডিনার টিফিন মিষ্টি জলখাবার ক্যান্টিন ক্যান্টিনে থালি পিৎজা",
         ),
         "Rent" to words("rent bhara", "ভাড়া"),
         "Health" to words("medicine medicines doctor hospital oshudh osudh", "ওষুধ ডাক্তার হাসপাতাল"),
@@ -211,6 +226,16 @@ private val LETTERS: Map<Char, String> = mapOf(
 )
 private const val HASANT = '\u09cd'
 private const val NUKTA = '\u09bc'
+
+/** The model sometimes writes Bengali in Hindi letters. The two alphabets have the same order. */
+internal fun inBengaliLetters(text: String): String = text.map { char ->
+    when (char) {
+        'व' -> 'ব'
+        '।' -> char
+        in '\u0901'..'\u096f' -> (char + 0x80).takeIf { it.isDefined() } ?: char
+        else -> char
+    }
+}.joinToString("")
 
 internal fun isBengali(text: String) = text.any { it in '\u0980'..'\u09ff' }
 

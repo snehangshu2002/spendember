@@ -41,7 +41,7 @@ class SarvamClientTest {
 
     private fun problem(block: () -> Unit): String {
         val error = runCatching(block).exceptionOrNull()
-        assertTrue("$error", error is OnlineSpeechException)
+        assertTrue("$error", error is SpeechException)
         return error!!.message!!
     }
 

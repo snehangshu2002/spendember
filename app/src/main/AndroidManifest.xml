@@ -28,6 +28,10 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Spendember">
 
+        <!-- Lets the language model use the graphics chip, where there is one. -->
+        <uses-native-library android:name="libvndksupport.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

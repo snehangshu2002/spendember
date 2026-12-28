@@ -8,6 +8,7 @@ import com.spendember.app.ledger.AccountKind
 import com.spendember.app.ledger.DefaultLedgerWriter
 import com.spendember.app.ledger.LedgerStore
 import com.spendember.app.ledger.LedgerWriter
+import com.spendember.app.voice.SmartReader
 import com.spendember.app.widget.RefreshingLedgerWriter
 import java.time.Clock
 import java.time.ZoneId
@@ -27,6 +28,8 @@ class AppGraph(context: Context, private val onLedgerChanged: () -> Unit = {}) {
     val writer: LedgerWriter by lazy {
         RefreshingLedgerWriter(DefaultLedgerWriter(store, clock), onLedgerChanged)
     }
+
+    val smartReader: SmartReader by lazy { SmartReader(appContext) }
 
     /**
      * Opens the database and makes the cash account on first run. Safe to call more than once.

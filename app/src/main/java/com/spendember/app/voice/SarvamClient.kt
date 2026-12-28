@@ -8,9 +8,6 @@ import javax.net.ssl.SSLException
 import org.json.JSONException
 import org.json.JSONObject
 
-/** Why online speech failed, in words for the user. */
-class OnlineSpeechException(message: String) : Exception(message)
-
 /**
  * Sends one recording to Sarvam and returns the words. This is the only code in the app that uses
  * the internet, and res/xml/network_security_config.xml allows no other address. Nothing but the
@@ -28,7 +25,7 @@ class SarvamClient(private val open: (URL) -> HttpURLConnection = { it.openConne
     /** Blocks. Call off the main thread. */
     fun transcribe(wav: ByteArray, language: SpokenLanguage, key: String): String {
         // Anything else cannot be sent in a header, and is not a key.
-        if (key.isEmpty() || key.any { it !in '!'..'~' }) throw OnlineSpeechException(WRONG_KEY)
+        if (key.isEmpty() || key.any { it !in '!'..'~' }) throw SpeechException(WRONG_KEY)
         val boundary = "spendember-${UUID.randomUUID()}"
         val connection = open(URL(ADDRESS))
         current = connection
@@ -49,15 +46,15 @@ class SarvamClient(private val open: (URL) -> HttpURLConnection = { it.openConne
             if (status != 200) {
                 val answer = connection.errorStream?.use { it.readBytes().decodeToString() }.orEmpty()
                 val code = runCatching { JSONObject(answer).getJSONObject("error").getString("code") }.getOrNull()
-                throw OnlineSpeechException(problem(status, code))
+                throw SpeechException(problem(status, code))
             }
             return JSONObject(connection.inputStream.use { it.readBytes().decodeToString() }).getString("transcript").trim()
         } catch (e: SSLException) {
-            throw OnlineSpeechException("Could not connect safely to Sarvam. Type the sentence instead.")
+            throw SpeechException("Could not connect safely to Sarvam. Type the sentence instead.")
         } catch (e: IOException) {
-            throw OnlineSpeechException("Could not reach Sarvam. Check your internet, or type the sentence.")
+            throw SpeechException("Could not reach Sarvam. Check your internet, or type the sentence.")
         } catch (e: JSONException) {
-            throw OnlineSpeechException(UNKNOWN_ANSWER)
+            throw SpeechException(UNKNOWN_ANSWER)
         } finally {
             if (current === connection) current = null
             connection.disconnect()

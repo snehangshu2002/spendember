@@ -100,6 +100,18 @@ class VoiceParserTest {
         Case("1.5 হাজার টাকা ভাড়া দিলাম।", 1500, SPENT),
         Case("Salary পেলাম 25,000 টাকা।", 25000, RECEIVED),
         Case("ATM থেকে 2000 টাকা তুললাম।", 2000, TRANSFER),
+        // Numbers in words
+        Case("ওষুধ কিনলাম তিনশো চল্লিশ টাকার।", 340, SPENT),
+        Case("সুমনকে সাতশো পঞ্চাশ টাকা দিলাম।", 750, GIVEN, "Suman"),
+        Case("দেড়শো টাকা রিচার্জ করলাম।", 150, SPENT),
+        Case("আড়াইশো টাকা দিয়ে মাছ কিনলাম।", 250, SPENT),
+        Case("সাড়ে চারশো টাকা খরচ হলো।", 450, SPENT),
+        Case("sare charsho taka bazar", 450, SPENT),
+        Case("আড়াই হাজার টাকা ভাড়া দিলাম।", 2500, SPENT),
+        Case("সাড়ে তিন হাজার টাকা ভাড়া দিলাম।", 3500, SPENT),
+        Case("তিন হাজার চারশো পঁচিশ টাকা ভাড়া দিলাম।", 3425, SPENT),
+        Case("বেতন পেলাম আটাশ হাজার টাকা।", 28000, RECEIVED),
+        Case("teensho chollish taka bazar", 340, SPENT),
         // English
         Case("lent Rahul 3000", 3000, LENT, "Rahul"),
         Case("I gave 3000 rupees to Rahul", 3000, GIVEN, "Rahul"),

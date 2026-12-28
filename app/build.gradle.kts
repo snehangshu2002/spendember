@@ -127,6 +127,8 @@ dependencies {
     implementation(libs.glance.appwidget)
     implementation(libs.work.runtime)
     implementation(libs.coroutines.android)
+    // Runs the optional language model on the phone itself.
+    implementation(libs.litertlm)
     debugImplementation(libs.compose.ui.tooling)
     // Room's migration tests need at least this version, and run with the libraries of the debug app.
     debugImplementation(libs.serialization.core)

@@ -20,7 +20,7 @@ A personal money tracker for Android. It reads bank SMS, imports bank statements
 - No Spendember server, account or analytics
 - Internet is used only for online voice, which is off by default. When it is on, each voice recording and its language go to Sarvam AI (`api.sarvam.ai`). Saved entries, people and balances are never sent, but the recording holds whatever you say
 - Money leaving an account is not automatically spending
-- Fixed rules read bank messages and voice; there is no LLM
+- Fixed rules read bank messages. For voice, Google's Gemma model can help on phones with enough memory. It runs on the phone, sends nothing, and can never add an amount that was not said
 - Nothing from voice is saved without confirmation
 
 ## Stack
@@ -47,6 +47,15 @@ tools\gw.cmd installDebug
 ```
 
 The app has the `INTERNET` permission for online voice only. `app/src/main/res/xml/network_security_config.xml` trusts no address except `api.sarvam.ai`, and the build fails if that changes (`checkDebugNetwork` and `checkReleaseNetwork`). For the phone checks, see [app/src/debug/README.md](app/src/debug/README.md).
+
+## Smart reading
+
+On a phone with about 8 GB of memory or more, Gemma 4 E2B hears and understands Bengali without internet. The app never downloads it:
+
+1. Get `gemma-4-E2B-it.litertlm` (2.5 GB, Apache 2.0) from [litert-community on Hugging Face](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm).
+2. In the app open voice, then **Voice settings > Choose the model file**. Any other file is refused.
+
+Each recording is heard twice. If the two amounts differ, the card asks for the amount.
 
 ## Online voice
 
