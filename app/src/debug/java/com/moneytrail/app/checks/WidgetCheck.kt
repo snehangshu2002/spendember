@@ -34,6 +34,11 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.text.Text as GlanceText
 import androidx.glance.text.TextStyle
+import com.moneytrail.app.widget.BalanceWidgetReceiver
+import com.moneytrail.app.widget.DuesWidgetReceiver
+import com.moneytrail.app.widget.NeedsReviewWidgetReceiver
+import com.moneytrail.app.widget.QuickAddWidgetReceiver
+import com.moneytrail.app.widget.TodayWidgetReceiver
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class CheckWidget : GlanceAppWidget() {
@@ -85,6 +90,14 @@ class CountAction : ActionCallback {
     }
 }
 
+private val APP_WIDGETS = listOf(
+    "balance" to BalanceWidgetReceiver::class.java,
+    "quick add" to QuickAddWidgetReceiver::class.java,
+    "dues" to DuesWidgetReceiver::class.java,
+    "today" to TodayWidgetReceiver::class.java,
+    "needs review" to NeedsReviewWidgetReceiver::class.java,
+)
+
 @Composable
 fun WidgetCheck(store: CheckStore) {
     val context = LocalContext.current
@@ -100,10 +113,10 @@ fun WidgetCheck(store: CheckStore) {
             "4. Tap Count +1. The number should change and no screen should open.\n" +
             "5. Restart the phone and try both buttons again before opening the app.",
     ) {
-        ActionButton("Add widget to home screen") {
+        fun add(receiver: Class<*>) {
             val manager = AppWidgetManager.getInstance(context)
             val asked = manager.isRequestPinAppWidgetSupported && manager.requestPinAppWidget(
-                ComponentName(context, CheckWidgetReceiver::class.java),
+                ComponentName(context, receiver),
                 null,
                 null,
             )
@@ -113,6 +126,9 @@ fun WidgetCheck(store: CheckStore) {
                 "This launcher cannot add it from here. Add it by hand."
             }
         }
+        ActionButton("Add widget to home screen") { add(CheckWidgetReceiver::class.java) }
+        Text("The app's own widgets:")
+        APP_WIDGETS.forEach { (name, receiver) -> ActionButton("Add $name") { add(receiver) } }
         if (pinMessage.isNotEmpty()) Text(pinMessage)
         Text("By hand: long-press the home screen, open Widgets, find MoneyTrail.")
         Text("Background counter: ${store.number("widget.count")}")

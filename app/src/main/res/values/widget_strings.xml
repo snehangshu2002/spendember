@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_popup_label">Quick add</string>
+
+    <string name="widget_balance_label">Balance</string>
+    <string name="widget_balance_description">Money available now, hidden until you tap show</string>
+    <string name="widget_balance_preview">┌─ balance ─┐\n₹••••••   [ show ]</string>
+
+    <string name="widget_quick_add_label">Quick add</string>
+    <string name="widget_quick_add_description">Save a tea, metro, lunch or other cash spend in one tap</string>
+    <string name="widget_quick_add_preview">┌─ quick add ─┐\n[ tea ₹10 ] [ metro ₹20 ]\n[ lunch ₹80 ] [ custom ]</string>
+
+    <string name="widget_dues_label">Dues</string>
+    <string name="widget_dues_description">Who owes you money, and record it when they pay</string>
+    <string name="widget_dues_preview">┌─ dues ─┐\nname  ₹•••  [ received ]</string>
+
+    <string name="widget_today_label">Today</string>
+    <string name="widget_today_description">Money spent today and this month</string>
+    <string name="widget_today_preview">┌─ today ─┐\nspent today · this month</string>
+
+    <string name="widget_review_label">Needs review</string>
+    <string name="widget_review_description">Sort your unclear payments from the home screen</string>
+    <string name="widget_review_preview">┌─ needs review ─┐\n[ food ] [ shopping ]\n[ lent ] [ other ]</string>
+</resources>

@@ -48,9 +48,9 @@ class CountCashViewModel(
             try {
                 val difference = withContext(Dispatchers.IO) { writer.countCash(accountId, actual, Instant.now()) }
                 val text = when {
-                    difference.paise == 0L -> "Your cash matches. Nothing to add."
-                    difference.isPositive -> "${difference.format()} more than expected. Saved as Unexplained cash."
-                    else -> "${(-difference).format()} less than expected. Saved as Unexplained cash."
+                    difference.paise == 0L -> "matches, nothing to add"
+                    difference.isPositive -> "${difference.format()} more than expected, saved as unexplained cash"
+                    else -> "${(-difference).format()} less than expected, saved as unexplained cash"
                 }
                 result = text
                 saved[RESULT] = text

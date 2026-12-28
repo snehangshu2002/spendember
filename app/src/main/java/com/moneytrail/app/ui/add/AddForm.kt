@@ -23,9 +23,9 @@ import java.time.LocalDate
 import java.util.UUID
 
 enum class SplitMode(val label: String) {
-    NONE("Don't split"),
-    EQUAL("Split equally with people"),
-    PARTS("Split into parts"),
+    NONE("don't split"),
+    EQUAL("split equally"),
+    PARTS("split into parts"),
 }
 
 /** One manual part: my own share, or what a person owes me. */
@@ -305,7 +305,7 @@ private fun request(form: AddForm, view: LedgerView): FormRequest {
 
 private fun equalSplits(form: AddForm, amount: Money, ref: (String) -> PersonRef): List<CandidateSplit> {
     val draft = form.shareDraft.trim()
-    if (draft.isNotEmpty()) fail("Tap Add person to include $draft, or clear the name")
+    if (draft.isNotEmpty()) fail("Tap + person to include $draft, or clear the name")
     if (form.shareNames.isEmpty()) fail("Choose who to split with")
     val shares = amount.splitEvenly(form.shareNames.size + 1)
     if (shares.any { !it.isPositive }) fail("This amount is too small to split that many ways")

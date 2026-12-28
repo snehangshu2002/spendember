@@ -32,7 +32,7 @@ value class Money(val paise: Long) : Comparable<Money> {
             head + "," + rupees.takeLast(3)
         }
         val decimals = if (fraction == 0) "" else "." + fraction.toString().padStart(2, '0')
-        return (if (paise < 0) "-" else "") + "₹" + grouped + decimals
+        return (if (paise < 0) "−" else "") + "₹" + grouped + decimals
     }
 
     override fun toString() = format()

@@ -1,17 +1,29 @@
 package com.moneytrail.app.ui
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -21,12 +33,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -39,7 +55,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.moneytrail.app.R
 import com.moneytrail.app.ledger.LedgerStore
 import com.moneytrail.app.ledger.LedgerWriter
 import com.moneytrail.app.ui.accounts.AccountEditScreen
@@ -54,16 +69,10 @@ import com.moneytrail.app.ui.entries.EntryDetailScreen
 import com.moneytrail.app.ui.home.HomeScreen
 import com.moneytrail.app.ui.people.PeopleScreen
 import com.moneytrail.app.ui.people.PersonScreen
-import kotlin.math.min
+import com.moneytrail.app.ui.theme.Square
+import com.moneytrail.app.ui.theme.Term
 
-private data class Tab(val route: String, val label: String, val icon: Int)
-
-private val TABS = listOf(
-    Tab("home", "Home", R.drawable.ic_home),
-    Tab("entries", "Entries", R.drawable.ic_entries),
-    Tab("people", "People", R.drawable.ic_people),
-    Tab("accounts", "Accounts", R.drawable.ic_accounts),
-)
+private val TABS = listOf("home", "entries", "people", "accounts")
 
 private const val ADD = "add?entryId={entryId}&personId={personId}&way={way}"
 
@@ -86,23 +95,33 @@ private fun NavHostController.close(from: NavBackStackEntry) {
     if (currentBackStackEntry?.id == from.id) popBackStack()
 }
 
+/** [editEntryId] opens that entry for editing, for example from a widget. Zero means none. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MoneyTrailRoot(store: LedgerStore, writer: LedgerWriter) {
+fun MoneyTrailRoot(store: LedgerStore, writer: LedgerWriter, editEntryId: Long = 0, onEditOpened: () -> Unit = {}) {
     val ledger = viewModel<LedgerViewModel> { LedgerViewModel(store, writer) }
     val state = ledger.state.collectAsStateWithLifecycle()
     val nav = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
-    val onTab = TABS.any { it.route == route }
+    val onTab = route in TABS
+
+    // Waits for the first screen, because there is nothing to navigate from before it.
+    val started = backStack != null
+    LaunchedEffect(editEntryId, started) {
+        if (editEntryId != 0L && started) {
+            nav.navigate(addRoute(entryId = editEntryId))
+            onEditOpened()
+        }
+    }
 
     val undo = ledger.undoEntryId
     LaunchedEffect(undo) {
         if (undo != null) {
             val result = snackbar.showSnackbar(
-                message = "Entry deleted",
-                actionLabel = "Undo",
+                message = "entry deleted",
+                actionLabel = "undo",
                 withDismissAction = true,
                 duration = SnackbarDuration.Long,
             )
@@ -123,25 +142,21 @@ fun MoneyTrailRoot(store: LedgerStore, writer: LedgerWriter) {
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
+        containerColor = Term.surface,
+        topBar = { if (onTab) Box(Modifier.background(Term.surface).statusBarsPadding()) { PromptHeader() } },
+        snackbarHost = { SnackbarHost(snackbar) { Message(it) } },
         bottomBar = { if (onTab) BottomBar(route, onSelect = { nav.openTab(it) }) },
         floatingActionButton = {
             if (onTab) {
-                ExtendedFloatingActionButton(
-                    onClick = { nav.open(addRoute()) },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ) {
-                    Icon(painterResource(R.drawable.ic_add), contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Add entry")
-                }
+                TermButton("+ add", { nav.open(addRoute()) }, kind = ButtonKind.PRIMARY, description = "Add entry")
             }
         },
     ) { inner ->
         NavHost(
             navController = nav,
             startDestination = "home",
+            enterTransition = { fadeIn(tween(80)) },
+            exitTransition = { fadeOut(tween(80)) },
             modifier = Modifier.padding(inner).consumeWindowInsets(inner).imePadding(),
         ) {
             composable("home") {
@@ -267,24 +282,56 @@ fun MoneyTrailRoot(store: LedgerStore, writer: LedgerWriter) {
 private fun WhenReady(state: LedgerState, content: @Composable (LedgerView) -> Unit) {
     when (state) {
         LedgerState.Loading -> Loading()
-        is LedgerState.Failed -> ErrorText(state.message, Modifier.padding(24.dp))
+        is LedgerState.Failed -> ErrorText(state.message, Modifier.padding(16.dp))
         is LedgerState.Ready -> content(state.view)
     }
 }
 
 @Composable
 private fun BottomBar(current: String?, onSelect: (String) -> Unit) {
-    // Four labels must share one row, so they stop growing at 1.3 times. The system bars do the same.
-    val fontScale = LocalDensity.current.fontScale
-    val size = (12f * min(fontScale, 1.3f) / fontScale).sp
-    NavigationBar {
+    Row(
+        Modifier.fillMaxWidth().background(Term.panel)
+            .drawBehind { drawRect(Term.border, size = Size(size.width, 1.dp.toPx())) }
+            .navigationBarsPadding().selectableGroup(),
+    ) {
         TABS.forEach { tab ->
-            NavigationBarItem(
-                selected = current == tab.route,
-                onClick = { onSelect(tab.route) },
-                icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                label = { Text(tab.label, fontSize = size, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            )
+            val active = tab == current
+            Box(
+                Modifier.weight(1f).heightIn(min = 52.dp)
+                    .selectable(active, role = Role.Tab) { onSelect(tab) }
+                    .drawBehind { if (active) drawRect(Term.green, size = Size(size.width, 2.dp.toPx())) }
+                    .padding(horizontal = 2.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                // Four tabs share one row, so a long name shrinks to fit when the font is set large.
+                BasicText(
+                    if (active) "[$tab]" else tab,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        color = if (active) Term.green else Term.muted,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    ),
+                    maxLines = 1,
+                    softWrap = false,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 14.sp),
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = tab },
+                )
+            }
         }
+    }
+}
+
+/** The line at the bottom, such as "entry deleted [ undo ]". */
+@Composable
+private fun Message(data: SnackbarData) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            .background(Term.panel, Square).border(1.dp, Term.border, Square)
+            .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(data.visuals.message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        data.visuals.actionLabel?.let { TermButton(it, { data.performAction() }, kind = ButtonKind.ACCENT) }
+        TermButton("x", { data.dismiss() }, description = "Dismiss")
     }
 }

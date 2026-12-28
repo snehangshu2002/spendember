@@ -8,6 +8,7 @@ import com.moneytrail.app.ledger.AccountKind
 import com.moneytrail.app.ledger.DefaultLedgerWriter
 import com.moneytrail.app.ledger.LedgerStore
 import com.moneytrail.app.ledger.LedgerWriter
+import com.moneytrail.app.widget.RefreshingLedgerWriter
 import java.time.Clock
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
@@ -17,13 +18,15 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** The app's shared objects. Create only one per process. */
-class AppGraph(context: Context) {
+class AppGraph(context: Context, private val onLedgerChanged: () -> Unit = {}) {
     private val appContext = context.applicationContext
     private val clock = Clock.systemUTC()
     private val readyLock = Mutex()
 
     val store: LedgerStore by lazy { RoomLedgerStore(DatabaseFactory(appContext).open()) }
-    val writer: LedgerWriter by lazy { DefaultLedgerWriter(store, clock) }
+    val writer: LedgerWriter by lazy {
+        RefreshingLedgerWriter(DefaultLedgerWriter(store, clock), onLedgerChanged)
+    }
 
     /**
      * Opens the database and makes the cash account on first run. Safe to call more than once.

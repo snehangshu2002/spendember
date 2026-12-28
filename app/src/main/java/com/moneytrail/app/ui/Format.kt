@@ -22,8 +22,8 @@ fun formatDateTime(at: Instant, zone: ZoneId): String =
     "${formatDate(at.atZone(zone).toLocalDate())}, ${formatTime(at, zone)}"
 
 fun dayLabel(date: LocalDate, today: LocalDate): String = when (date) {
-    today -> "Today"
-    today.minusDays(1) -> "Yesterday"
+    today -> "today"
+    today.minusDays(1) -> "yesterday"
     else -> DAY.format(date)
 }
 
@@ -32,11 +32,8 @@ fun Money.asInput(): String =
     if (paise % 100 == 0L) (paise / 100).toString() else BigDecimal.valueOf(paise, 2).toPlainString()
 
 fun accountKindLabel(kind: AccountKind): String = when (kind) {
-    AccountKind.BANK -> "Bank"
-    AccountKind.CASH -> "Cash"
-    AccountKind.WALLET -> "Wallet"
+    AccountKind.BANK -> "bank"
+    AccountKind.CASH -> "cash"
+    AccountKind.WALLET -> "wallet"
 }
 
-/** Shows the icon only when it is an emoji or symbol, not the name of an image. */
-fun categoryLabel(category: Category): String =
-    if (category.icon.any { it.code > 127 }) "${category.icon} ${category.name}" else category.name

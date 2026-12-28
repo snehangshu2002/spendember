@@ -19,13 +19,13 @@ import java.time.ZoneId
 // What the screens read. Built off the main thread; all totals come from Balances.
 
 enum class EntryKind(val label: String) {
-    SPENT("Spent"),
-    RECEIVED("Received"),
-    LENT("Lent"),
-    BORROWED("Borrowed"),
-    PAID_BACK("Paid back"),
-    TRANSFER("Transfer"),
-    UNCLEAR("Unclear"),
+    SPENT("spent"),
+    RECEIVED("received"),
+    LENT("lent"),
+    BORROWED("borrowed"),
+    PAID_BACK("paid back"),
+    TRANSFER("transfer"),
+    UNCLEAR("unclear"),
 }
 
 data class EntryItem(
@@ -51,6 +51,8 @@ data class PersonEvent(
     val at: Instant,
     val text: String,
     val amount: Money,
+    /** "+" when they paid me back, "−" when I paid them back, otherwise empty. */
+    val sign: String,
     /** Set for a loan that still has something left to pay. */
     val stillDue: Money?,
 )
@@ -134,26 +136,26 @@ fun buildLedgerView(data: LedgerSnapshot, today: LocalDate, zone: ZoneId): Ledge
         val names = splits.flatMap { peopleOf(it) }.distinct().mapNotNull { personById[it]?.name }
         val categories = splits.mapNotNull { split -> split.categoryId?.let { categoryById[it]?.name } }.distinct()
         val account = entry.accountId?.let { accountById[it]?.name ?: "Unknown account" }
-        val accountName = account ?: "Paid by ${names.joinToString().ifEmpty { "someone else" }}"
+        val accountName = account ?: "paid by ${names.joinToString().ifEmpty { "someone else" }}"
         val payee = entry.payee?.takeIf { it.isNotBlank() }
         val note = entry.note?.takeIf { it.isNotBlank() }
 
         val title = when {
             kind == EntryKind.TRANSFER && partner != null -> {
                 val other = partner.accountId?.let { accountById[it]?.name } ?: "Unknown account"
-                if (entry.direction == Direction.OUT) "$accountName to $other" else "$other to $accountName"
+                if (entry.direction == Direction.OUT) "$accountName -> $other" else "$other -> $accountName"
             }
             payee != null -> payee
             (kind == EntryKind.LENT || kind == EntryKind.BORROWED || kind == EntryKind.PAID_BACK) &&
                 names.isNotEmpty() -> names.joinToString()
             categories.isNotEmpty() -> categories.joinToString()
             note != null -> note
-            else -> kind.label
+            else -> kind.label.replaceFirstChar { it.uppercase() }
         }
         val kindText = when {
-            kind == EntryKind.PAID_BACK && entry.direction == Direction.IN -> "Paid back to you"
-            kind == EntryKind.PAID_BACK -> "You paid back"
-            kind == EntryKind.SPENT && EntryKind.LENT in kinds -> "Spent and shared"
+            kind == EntryKind.PAID_BACK && entry.direction == Direction.IN -> "paid back to you"
+            kind == EntryKind.PAID_BACK -> "you paid back"
+            kind == EntryKind.SPENT && EntryKind.LENT in kinds -> "spent and shared"
             else -> kind.label
         }
         val detail = if (kind == EntryKind.TRANSFER) {
@@ -199,6 +201,7 @@ fun buildLedgerView(data: LedgerSnapshot, today: LocalDate, zone: ZoneId): Ledge
                 at = entry.occurredAt,
                 text = text,
                 amount = split.amount,
+                sign = if (split.type == SplitType.REPAYMENT) (if (entry.direction == Direction.IN) "+" else "−") else "",
                 stillDue = openBySplit[split.id]?.remaining?.takeIf { it.isPositive },
             )
             peopleOf(split).forEach { events.getOrPut(it) { mutableListOf() }.add(event) }

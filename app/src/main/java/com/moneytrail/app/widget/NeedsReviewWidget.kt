@@ -1,0 +1,140 @@
+package com.moneytrail.app.widget
+
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.LocalContext
+import androidx.glance.LocalSize
+import androidx.glance.action.Action
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
+import androidx.glance.action.actionStartActivity
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.width
+import androidx.glance.text.Text
+import com.moneytrail.app.MainActivity
+import com.moneytrail.app.ledger.Balances
+import com.moneytrail.app.ledger.Direction
+import com.moneytrail.app.ledger.Entry
+import com.moneytrail.app.ledger.LedgerSnapshot
+import com.moneytrail.app.ui.theme.Term
+import kotlinx.coroutines.flow.first
+
+private val ENTRY = ActionParameters.Key<Long>("entry")
+private val CATEGORY = ActionParameters.Key<String>("category")
+
+data class ReviewModel(val count: Int, val newest: Entry?, val canCategorise: Boolean)
+
+private data class ReviewChoice(val label: String, val description: String, val action: Action)
+
+class NeedsReviewWidget : LedgerWidget<ReviewModel>() {
+    override val title = "needs review"
+
+    override fun read(data: LedgerSnapshot, balances: Balances): ReviewModel {
+        val newest = newestUnclear(balances)
+        return ReviewModel(
+            count = balances.unclear.size,
+            newest = newest,
+            canCategorise = newest != null && canCategorise(newest, balances.splitsOf(newest.id)),
+        )
+    }
+
+    @Composable
+    override fun Body(model: ReviewModel) {
+        val newest = model.newest
+        WidgetFrame(
+            title,
+            warning = true,
+            onClick = if (newest == null) actionStartActivity<MainActivity>() else null,
+        ) {
+            if (newest == null) {
+                Text("all clear", style = mono(14f, Term.muted))
+            } else {
+                Unclear(model.count, newest, model.canCategorise)
+            }
+        }
+    }
+}
+
+/** The newest unclear entry and what can be done with it. */
+@Composable
+private fun Unclear(count: Int, newest: Entry, canCategorise: Boolean) {
+    val context = LocalContext.current
+    val across = if (LocalSize.current.width >= 420.dp) 4 else 2
+    val column = (innerWidth() - 4f * (across - 1)) / across
+    val sign = if (newest.direction == Direction.IN) "+" else "−"
+    val payee = newest.payee?.takeIf { it.isNotBlank() } ?: "no name"
+
+    Text("$count unclear", style = mono(16f, Term.amber, bold = true), maxLines = 1)
+    // The amount comes first, so that a long name can never push it out.
+    Text("$sign${newest.amount.format()} $payee", style = mono(14f), maxLines = 1)
+    Spacer(GlanceModifier.height(4.dp))
+
+    val open = actionStartActivity(MainActivity.editEntryIntent(context, newest.id))
+    fun categorise(category: String) = actionRunCallback<CategoriseAction>(
+        actionParametersOf(ENTRY to newest.id, CATEGORY to category),
+    )
+    val spendingChoices = if (canCategorise) {
+        listOf(
+            ReviewChoice("food", "Mark $payee as food", categorise("Food")),
+            ReviewChoice("shopping", "Mark $payee as shopping", categorise("Shopping")),
+        )
+    } else {
+        emptyList()
+    }
+    val choices = spendingChoices + listOf(
+        ReviewChoice("lent", "Open $payee to mark as lent", open),
+        ReviewChoice("other", "Open $payee to sort it", open),
+    )
+    choices.chunked(across).forEachIndexed { index, line ->
+        if (index > 0) Spacer(GlanceModifier.height(4.dp))
+        Row(GlanceModifier.fillMaxWidth()) {
+            line.forEachIndexed { position, choice ->
+                if (position > 0) Spacer(GlanceModifier.width(4.dp))
+                WidgetButton(
+                    label = choice.label,
+                    description = choice.description,
+                    onClick = choice.action,
+                    width = column,
+                    modifier = GlanceModifier.defaultWeight(),
+                )
+            }
+        }
+    }
+}
+
+class NeedsReviewWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = NeedsReviewWidget()
+}
+
+/** Turns the newest unclear entry into spending of one category, if it is still unclear. */
+class CategoriseAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        quietly {
+            val entryId = parameters[ENTRY] ?: return@quietly
+            val category = parameters[CATEGORY] ?: return@quietly
+            val graph = context.graph
+            graph.ensureReady()
+            val data = graph.store.snapshot.first()
+            val balances = Balances(data)
+            val entry = balances.unclear.firstOrNull { it.id == entryId }
+            if (entry != null) {
+                val splits = balances.splitsOf(entry.id)
+                if (canCategorise(entry, splits)) {
+                    graph.writer.edit(entry.id, asExpense(entry, splits.single(), categoryId(data, category)))
+                }
+            }
+            NeedsReviewWidget().update(context, glanceId)
+        }
+    }
+}

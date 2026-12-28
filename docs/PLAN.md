@@ -199,6 +199,8 @@ The app uses no language model. SMS, statements and voice are read by fixed rule
 
 ## 7. App screens
 
+The look is a calm dark terminal: JetBrains Mono, square 1px panels, and brackets for buttons. Shared parts are in `ui/Components.kt`, `ui/TermField.kt` and `ui/theme/`.
+
 1. **Home:** available now, after dues, spent today and this month, items needing review
 2. **Entries:** search and filter; edit, split, attach a person, undo
 3. **Add:** amount pad, voice, or one typed sentence
@@ -228,7 +230,7 @@ Each phase ends with something usable on the phone.
 | **Backup** | Encrypted export and restore | A backup restores on a clean install with identical totals |
 | **2. SMS** | Receiver, inbox scan, SBI parser, review list, then PNB parser | Sample messages parse correctly; OTPs and failed payments add nothing |
 | **3. Statements** | CSV/XLSX, reconciliation, duplicate check, then PDF | The same month from SMS and statement is counted once and matches the bank's closing balance |
-| **4. Widgets** | Balance and Quick add, then Dues, Today and Needs review | Tea can be added and a due settled without opening the full app |
+| **4. Widgets** (built early) | Balance and Quick add, then Dues, Today and Needs review | Tea can be added and a due settled without opening the full app |
 | **5. Voice rules** | Speech, rule parser, confirmation card | A list of 50 real sentences is tested; no wrong amount is saved without confirmation |
 | **6. Reports and safety** | Reports, app lock, database upgrade tests | Totals exclude transfers and dues, and an upgrade keeps all data |
 

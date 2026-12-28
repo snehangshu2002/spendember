@@ -2,7 +2,7 @@
 
 A personal money tracker for Android. It reads bank SMS, imports bank statements, records cash spending and tracks who owes whom. All data stays on the phone.
 
-**Status:** the encrypted ledger and main screens work. Phone checks are ready to run on the phone. Encrypted backup is next, so do not rely on the app for real data yet.
+**Status:** the encrypted ledger, terminal-style screens and home screen widgets work. Phone checks are ready to run on the phone. Encrypted backup is next, so do not rely on the app for real data yet.
 
 ## What it will do
 

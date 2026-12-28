@@ -31,7 +31,7 @@ class MoneyTest {
         assertEquals("₹1,23,45,678", Money.rupees(12_345_678).format())
         assertEquals("₹1,23,456.50", Money(12_345_650).format())
         assertEquals("₹0.05", Money(5).format())
-        assertEquals("-₹5,000", Money.rupees(-5_000).format())
+        assertEquals("−₹5,000", Money.rupees(-5_000).format())
     }
 
     @Test
