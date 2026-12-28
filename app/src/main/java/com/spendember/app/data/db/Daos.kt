@@ -2,6 +2,7 @@ package com.spendember.app.data.db
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import androidx.room.Upsert
@@ -157,4 +158,91 @@ interface LedgerDao {
 
     @Query("DELETE FROM split WHERE entryId = :entryId")
     suspend fun deleteSplits(entryId: Long)
+
+    @Update
+    suspend fun updateSplit(split: SplitEntity)
+
+    @Update
+    suspend fun updateDue(due: DueEntity)
+
+    @Query(
+        "DELETE FROM settlement WHERE repaymentSplitId = :splitId " +
+            "OR dueId IN (SELECT id FROM due WHERE originSplitId = :splitId)",
+    )
+    suspend fun deleteSettlementsOfSplit(splitId: Long)
+
+    @Query("DELETE FROM due WHERE originSplitId = :splitId")
+    suspend fun deleteDuesOfSplit(splitId: Long)
+
+    @Query("DELETE FROM split WHERE id = :id")
+    suspend fun deleteSplit(id: Long)
+
+    @Query("DELETE FROM settlement WHERE repaymentSplitId IN (SELECT id FROM split WHERE entryId = :entryId)")
+    suspend fun deleteSettlementsFrom(entryId: Long)
+
+    @Query("SELECT * FROM account_key ORDER BY accountId, digits")
+    suspend fun accountKeys(): List<AccountKeyEntity>
+
+    @Query("SELECT * FROM import_batch ORDER BY id")
+    suspend fun importBatches(): List<ImportBatchEntity>
+
+    @Query("SELECT * FROM import_item ORDER BY id")
+    suspend fun importItems(): List<ImportItemEntity>
+
+    @Query("SELECT * FROM payee_rule ORDER BY id")
+    suspend fun payeeRules(): List<PayeeRuleEntity>
+
+    @Query("SELECT * FROM statement_layout ORDER BY headerSignature")
+    suspend fun statementLayouts(): List<StatementLayoutEntity>
+
+    @Query("SELECT * FROM refused_match ORDER BY entryId, fingerprint")
+    suspend fun refusedMatches(): List<RefusedMatchEntity>
+
+    @Query("SELECT * FROM import_batch WHERE id = :id")
+    suspend fun importBatch(id: Long): ImportBatchEntity?
+
+    @Query("SELECT * FROM import_batch WHERE fileHash = :fileHash")
+    suspend fun importBatchByHash(fileHash: String): ImportBatchEntity?
+
+    @Insert
+    suspend fun insertImportBatch(batch: ImportBatchEntity): Long
+
+    @Query("SELECT * FROM import_item WHERE id = :id")
+    suspend fun importItem(id: Long): ImportItemEntity?
+
+    @Query("SELECT * FROM import_item WHERE entryId = :entryId")
+    suspend fun importItemOfEntry(entryId: Long): ImportItemEntity?
+
+    @Query(
+        "SELECT * FROM import_item WHERE fingerprint = :fingerprint AND state IN ('SAVED', 'JOINED') " +
+            "AND batchId IN (SELECT id FROM import_batch WHERE accountId = :accountId) LIMIT 1",
+    )
+    suspend fun importedItem(accountId: Long, fingerprint: String): ImportItemEntity?
+
+    @Insert
+    suspend fun insertImportItem(item: ImportItemEntity): Long
+
+    @Update
+    suspend fun updateImportItem(item: ImportItemEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertRefusedMatch(refused: RefusedMatchEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAccountKey(key: AccountKeyEntity)
+
+    @Query("SELECT * FROM payee_rule WHERE payee = :payee")
+    suspend fun payeeRule(payee: String): PayeeRuleEntity?
+
+    @Insert
+    suspend fun insertPayeeRule(rule: PayeeRuleEntity): Long
+
+    @Update
+    suspend fun updatePayeeRule(rule: PayeeRuleEntity)
+
+    @Query("DELETE FROM payee_rule WHERE id = :id")
+    suspend fun deletePayeeRule(id: Long)
+
+    @Upsert
+    suspend fun putStatementLayout(layout: StatementLayoutEntity)
 }

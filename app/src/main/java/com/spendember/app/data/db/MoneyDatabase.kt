@@ -3,7 +3,7 @@ package com.spendember.app.data.db
 import androidx.room.Database
 import androidx.room.RoomDatabase
 
-const val SCHEMA_VERSION = 3
+const val SCHEMA_VERSION = 4
 
 /** Schema changes need a new version and a migration. Never fall back to destructive migration. */
 @Database(
@@ -20,6 +20,12 @@ const val SCHEMA_VERSION = 3
         RepeatingEntity::class,
         SettingEntity::class,
         QuickButtonEntity::class,
+        AccountKeyEntity::class,
+        ImportBatchEntity::class,
+        ImportItemEntity::class,
+        PayeeRuleEntity::class,
+        StatementLayoutEntity::class,
+        RefusedMatchEntity::class,
     ],
     version = SCHEMA_VERSION,
     exportSchema = true,

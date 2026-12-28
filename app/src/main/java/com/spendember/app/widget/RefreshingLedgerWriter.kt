@@ -2,12 +2,17 @@ package com.spendember.app.widget
 
 import com.spendember.app.core.Money
 import com.spendember.app.ledger.Account
+import com.spendember.app.ledger.BatchRequest
+import com.spendember.app.ledger.BatchResult
+import com.spendember.app.ledger.CandidateSplit
 import com.spendember.app.ledger.CandidateEntry
 import com.spendember.app.ledger.LedgerError
 import com.spendember.app.ledger.LedgerWriter
+import com.spendember.app.ledger.PayeeRule
 import com.spendember.app.ledger.PostResult
 import com.spendember.app.ledger.QuickButton
 import com.spendember.app.ledger.Repeating
+import com.spendember.app.ledger.RowDecision
 import com.spendember.app.ledger.TransferRequest
 import java.time.Instant
 import java.time.LocalDate
@@ -66,6 +71,32 @@ class RefreshingLedgerWriter(
     override suspend fun saveSummary(period: String, text: String) = writer.saveSummary(period, text)
 
     override suspend fun closeSummary(period: String) = writer.closeSummary(period)
+
+    override suspend fun saveBatch(batch: BatchRequest, decisions: Map<Int, RowDecision>): BatchResult =
+        writer.saveBatch(batch, decisions).also { if (it is BatchResult.Saved) changed() }
+
+    override suspend fun resolveRow(itemId: Long, decision: RowDecision): LedgerError? =
+        writer.resolveRow(itemId, decision).also { if (it == null) changed() }
+
+    override suspend fun undoJoin(entryId: Long): PostResult = posted(writer.undoJoin(entryId))
+
+    override suspend fun correct(
+        entryId: Long,
+        amount: Money?,
+        occurredAt: Instant?,
+        parts: List<CandidateSplit>?,
+    ): LedgerError? = writer.correct(entryId, amount, occurredAt, parts).also { if (it == null) changed() }
+
+    // No widget shows rules, account digits or layouts.
+    override suspend fun savePayeeRule(rule: PayeeRule): LedgerError? = writer.savePayeeRule(rule)
+
+    override suspend fun deletePayeeRule(id: Long) = writer.deletePayeeRule(id)
+
+    override suspend fun saveAccountKey(accountId: Long, digits: String): LedgerError? =
+        writer.saveAccountKey(accountId, digits)
+
+    override suspend fun saveStatementLayout(headerSignature: String, mapping: String) =
+        writer.saveStatementLayout(headerSignature, mapping)
 
     private fun posted(result: PostResult): PostResult {
         if (result is PostResult.Posted) changed()

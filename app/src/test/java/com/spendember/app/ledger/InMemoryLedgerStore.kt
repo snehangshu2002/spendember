@@ -4,7 +4,7 @@ import com.spendember.app.core.Money
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** A [LedgerStore] for tests. A transaction that throws is rolled back. */
+/** A [LedgerStore] for tests. A transaction that throws is rolled back, and keys are unique as in Room. */
 class InMemoryLedgerStore : LedgerStore {
     private val committed = MutableStateFlow(LedgerSnapshot())
     private var lastId = 0L
@@ -106,6 +106,100 @@ class InMemoryLedgerStore : LedgerStore {
         val id = ++lastId
         data = data.copy(settlements = data.settlements + settlement.copy(id = id))
         return id
+    }
+
+    override suspend fun updateSplit(split: Split) {
+        data = data.copy(splits = data.splits.map { if (it.id == split.id) split else it })
+    }
+
+    override suspend fun updateDue(due: Due) {
+        data = data.copy(dues = data.dues.map { if (it.id == due.id) due else it })
+    }
+
+    override suspend fun deleteSplit(splitId: Long) {
+        val dueIds = data.dues.filter { it.originSplitId == splitId }.map { it.id }.toSet()
+        data = data.copy(
+            splits = data.splits.filterNot { it.id == splitId },
+            dues = data.dues.filterNot { it.id in dueIds },
+            settlements = data.settlements.filterNot { it.repaymentSplitId == splitId || it.dueId in dueIds },
+        )
+    }
+
+    override suspend fun deleteSettlementsFrom(entryId: Long) {
+        val splitIds = splitIdsOf(entryId)
+        data = data.copy(settlements = data.settlements.filterNot { it.repaymentSplitId in splitIds })
+    }
+
+    override suspend fun importBatch(id: Long) = data.importBatches.find { it.id == id }
+    override suspend fun importBatchByHash(fileHash: String) = data.importBatches.find { it.fileHash == fileHash }
+
+    override suspend fun insertImportBatch(batch: ImportBatch): Long {
+        check(data.importBatches.none { it.fileHash == batch.fileHash }) { "File hash already used" }
+        check(data.accounts.any { it.id == batch.accountId }) { "No account ${batch.accountId}" }
+        val id = ++lastId
+        data = data.copy(importBatches = data.importBatches + batch.copy(id = id))
+        return id
+    }
+
+    override suspend fun importItem(id: Long) = data.importItems.find { it.id == id }
+    override suspend fun importItemOfEntry(entryId: Long) = data.importItems.find { it.entryId == entryId }
+
+    override suspend fun importedItem(accountId: Long, fingerprint: String): ImportItem? {
+        val batches = data.importBatches.filter { it.accountId == accountId }.map { it.id }.toSet()
+        return data.importItems.find {
+            it.batchId in batches && it.fingerprint == fingerprint &&
+                (it.state == ItemState.SAVED || it.state == ItemState.JOINED)
+        }
+    }
+
+    override suspend fun insertImportItem(item: ImportItem): Long {
+        val id = ++lastId
+        checkItem(item.copy(id = id))
+        data = data.copy(importItems = data.importItems + item.copy(id = id))
+        return id
+    }
+
+    override suspend fun updateImportItem(item: ImportItem) {
+        checkItem(item)
+        data = data.copy(importItems = data.importItems.map { if (it.id == item.id) item else it })
+    }
+
+    private fun checkItem(item: ImportItem) {
+        check(data.importBatches.any { it.id == item.batchId }) { "No batch ${item.batchId}" }
+        check(item.entryId == null || data.entries.any { it.id == item.entryId }) { "No entry ${item.entryId}" }
+        val others = data.importItems.filterNot { it.id == item.id }
+        check(others.none { it.batchId == item.batchId && it.rowNo == item.rowNo }) { "Row saved twice" }
+        check(item.entryId == null || others.none { it.entryId == item.entryId }) { "Entry linked twice" }
+    }
+
+    override suspend fun insertRefusedMatch(refused: RefusedMatch) {
+        if (refused !in data.refusedMatches) data = data.copy(refusedMatches = data.refusedMatches + refused)
+    }
+
+    override suspend fun insertAccountKey(key: AccountKey) {
+        if (key !in data.accountKeys) data = data.copy(accountKeys = data.accountKeys + key)
+    }
+
+    override suspend fun payeeRule(payee: String) = data.payeeRules.find { it.payee == payee }
+
+    override suspend fun insertPayeeRule(rule: PayeeRule): Long {
+        check(data.payeeRules.none { it.payee == rule.payee }) { "Payee already has a rule" }
+        val id = ++lastId
+        data = data.copy(payeeRules = data.payeeRules + rule.copy(id = id))
+        return id
+    }
+
+    override suspend fun updatePayeeRule(rule: PayeeRule) {
+        data = data.copy(payeeRules = data.payeeRules.map { if (it.id == rule.id) rule else it })
+    }
+
+    override suspend fun deletePayeeRule(id: Long) {
+        data = data.copy(payeeRules = data.payeeRules.filterNot { it.id == id })
+    }
+
+    override suspend fun putStatementLayout(layout: StatementLayout) {
+        val others = data.statementLayouts.filterNot { it.headerSignature == layout.headerSignature }
+        data = data.copy(statementLayouts = others + layout)
     }
 
     override suspend fun insertBalanceCheck(check: BalanceCheck): Long {

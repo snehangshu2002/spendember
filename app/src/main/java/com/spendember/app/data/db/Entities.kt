@@ -6,8 +6,10 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.spendember.app.core.Money
 import com.spendember.app.ledger.Account
+import com.spendember.app.ledger.AccountKey
 import com.spendember.app.ledger.AccountKind
 import com.spendember.app.ledger.BalanceCheck
+import com.spendember.app.ledger.BeforeJoin
 import com.spendember.app.ledger.Budget
 import com.spendember.app.ledger.Category
 import com.spendember.app.ledger.Direction
@@ -15,13 +17,21 @@ import com.spendember.app.ledger.Due
 import com.spendember.app.ledger.DueDirection
 import com.spendember.app.ledger.Entry
 import com.spendember.app.ledger.Every
+import com.spendember.app.ledger.ImportBatch
+import com.spendember.app.ledger.ImportItem
+import com.spendember.app.ledger.ItemState
+import com.spendember.app.ledger.MatchedBy
+import com.spendember.app.ledger.PayeeRule
 import com.spendember.app.ledger.Person
 import com.spendember.app.ledger.QuickButton
+import com.spendember.app.ledger.RefusedMatch
 import com.spendember.app.ledger.Repeating
+import com.spendember.app.ledger.SavedPart
 import com.spendember.app.ledger.Settlement
 import com.spendember.app.ledger.Source
 import com.spendember.app.ledger.Split
 import com.spendember.app.ledger.SplitType
+import com.spendember.app.ledger.StatementLayout
 import java.time.Instant
 import java.time.LocalDate
 
@@ -209,6 +219,109 @@ data class SettingEntity(
     val value: String,
 )
 
+/** Account digits that mean one account. */
+@Entity(
+    tableName = "account_key",
+    primaryKeys = ["accountId", "digits"],
+    foreignKeys = [
+        ForeignKey(entity = AccountEntity::class, parentColumns = ["id"], childColumns = ["accountId"]),
+    ],
+)
+data class AccountKeyEntity(
+    val accountId: Long,
+    val digits: String,
+)
+
+@Entity(
+    tableName = "import_batch",
+    foreignKeys = [
+        ForeignKey(entity = AccountEntity::class, parentColumns = ["id"], childColumns = ["accountId"]),
+    ],
+    indices = [Index(value = ["fileHash"], unique = true), Index("accountId")],
+)
+data class ImportBatchEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long,
+    val fileHash: String,
+    val accountId: Long,
+    val firstOn: String,
+    val lastOn: String,
+    val openingPaise: Long?,
+    val closingPaise: Long?,
+    val createdAt: Long,
+)
+
+@Entity(
+    tableName = "import_item",
+    foreignKeys = [
+        ForeignKey(entity = ImportBatchEntity::class, parentColumns = ["id"], childColumns = ["batchId"]),
+        ForeignKey(entity = EntryEntity::class, parentColumns = ["id"], childColumns = ["entryId"]),
+    ],
+    indices = [
+        Index(value = ["batchId", "rowNo"], unique = true),
+        // One row for each entry. Rows without one are NULL, which SQLite never counts as equal.
+        Index(value = ["entryId"], unique = true),
+        Index("fingerprint"),
+    ],
+)
+data class ImportItemEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long,
+    val batchId: Long,
+    val rowNo: Int,
+    val fingerprint: String,
+    val onDate: String,
+    val amountPaise: Long,
+    val direction: Direction,
+    val payee: String?,
+    val referenceNo: String?,
+    val state: ItemState,
+    val entryId: Long?,
+    val matchedBy: MatchedBy?,
+    // What a joined entry held before. All null for any other row.
+    val beforeAt: Long?,
+    val beforeAmountPaise: Long?,
+    val beforePayee: String?,
+    val beforeReferenceNo: String?,
+    val beforeParts: String?,
+    val appliedAt: Long?,
+    val appliedParts: String?,
+    val beforeOtherAt: Long?,
+)
+
+@Entity(
+    tableName = "payee_rule",
+    foreignKeys = [
+        ForeignKey(entity = CategoryEntity::class, parentColumns = ["id"], childColumns = ["categoryId"]),
+        ForeignKey(entity = PersonEntity::class, parentColumns = ["id"], childColumns = ["personId"]),
+    ],
+    indices = [Index(value = ["payee"], unique = true), Index("categoryId"), Index("personId")],
+)
+data class PayeeRuleEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long,
+    val payee: String,
+    val type: SplitType,
+    val categoryId: Long?,
+    val personId: Long?,
+)
+
+@Entity(tableName = "statement_layout")
+data class StatementLayoutEntity(
+    @PrimaryKey val headerSignature: String,
+    val mapping: String,
+)
+
+/** Pairs the user took apart, which the app must not join again. */
+@Entity(
+    tableName = "refused_match",
+    primaryKeys = ["entryId", "fingerprint"],
+    foreignKeys = [
+        ForeignKey(entity = EntryEntity::class, parentColumns = ["id"], childColumns = ["entryId"]),
+    ],
+)
+data class RefusedMatchEntity(
+    val entryId: Long,
+    val fingerprint: String,
+)
+
 private fun instant(millis: Long): Instant = Instant.ofEpochMilli(millis)
 
 fun AccountEntity.toModel() = Account(
@@ -290,3 +403,108 @@ fun QuickButtonEntity.toModel() = QuickButton(id, name, pricePaise?.let { Money(
 fun QuickButton.toEntity() = QuickButtonEntity(id, name, price?.paise, categoryId, accountId, position)
 
 fun BalanceCheck.toEntity() = BalanceCheckEntity(id, accountId, at.toEpochMilli(), reported.paise, source)
+
+fun AccountKeyEntity.toModel() = AccountKey(accountId, digits)
+
+fun AccountKey.toEntity() = AccountKeyEntity(accountId, digits)
+
+fun ImportBatchEntity.toModel() = ImportBatch(
+    id, fileHash, accountId, LocalDate.parse(firstOn), LocalDate.parse(lastOn),
+    openingPaise?.let { Money(it) }, closingPaise?.let { Money(it) }, instant(createdAt),
+)
+
+fun ImportBatch.toEntity() = ImportBatchEntity(
+    id, fileHash, accountId, firstOn.toString(), lastOn.toString(), opening?.paise, closing?.paise,
+    createdAt.toEpochMilli(),
+)
+
+fun ImportItemEntity.toModel() = ImportItem(
+    id = id,
+    batchId = batchId,
+    rowNo = rowNo,
+    fingerprint = fingerprint,
+    date = LocalDate.parse(onDate),
+    amount = Money(amountPaise),
+    direction = direction,
+    payee = payee,
+    referenceNo = referenceNo,
+    state = state,
+    entryId = entryId,
+    matchedBy = matchedBy,
+    before = beforeAt?.let {
+        BeforeJoin(
+            occurredAt = instant(it),
+            amount = Money(checkNotNull(beforeAmountPaise)),
+            payee = beforePayee,
+            referenceNo = beforeReferenceNo,
+            appliedAt = instant(checkNotNull(appliedAt)),
+            parts = readParts(beforeParts),
+            appliedParts = readParts(appliedParts),
+            otherAt = beforeOtherAt?.let(::instant),
+        )
+    },
+)
+
+fun ImportItem.toEntity() = ImportItemEntity(
+    id = id,
+    batchId = batchId,
+    rowNo = rowNo,
+    fingerprint = fingerprint,
+    onDate = date.toString(),
+    amountPaise = amount.paise,
+    direction = direction,
+    payee = payee,
+    referenceNo = referenceNo,
+    state = state,
+    entryId = entryId,
+    matchedBy = matchedBy,
+    beforeAt = before?.occurredAt?.toEpochMilli(),
+    beforeAmountPaise = before?.amount?.paise,
+    beforePayee = before?.payee,
+    beforeReferenceNo = before?.referenceNo,
+    beforeParts = before?.parts?.let(::writeParts),
+    appliedAt = before?.appliedAt?.toEpochMilli(),
+    appliedParts = before?.appliedParts?.let(::writeParts),
+    beforeOtherAt = before?.otherAt?.toEpochMilli(),
+)
+
+// One part on each line, with tabs between the fields. The note is last and escaped, as it may hold either.
+private fun writeParts(parts: List<SavedPart>): String = parts.joinToString("\n") { part ->
+    listOf(
+        part.amount.paise,
+        part.type.name,
+        part.categoryId ?: "",
+        part.personId ?: "",
+        part.expectedOn ?: "",
+        // The "=" tells an empty note from none.
+        part.note?.let { "=" + it.replace("\\", "\\\\").replace("\n", "\\n") } ?: "",
+    ).joinToString("\t")
+}
+
+private val ESCAPED = Regex("""\\(.)""")
+
+private fun readParts(text: String?): List<SavedPart> =
+    text.orEmpty().split('\n').filter { it.isNotEmpty() }.map { line ->
+        val field = line.split('\t', limit = 6)
+        SavedPart(
+            amount = Money(field[0].toLong()),
+            type = SplitType.valueOf(field[1]),
+            categoryId = field[2].toLongOrNull(),
+            personId = field[3].toLongOrNull(),
+            expectedOn = field[4].ifEmpty { null }?.let { LocalDate.parse(it) },
+            note = field[5].ifEmpty { null }?.drop(1)
+                ?.replace(ESCAPED) { if (it.groupValues[1] == "n") "\n" else it.groupValues[1] },
+        )
+    }
+
+fun PayeeRuleEntity.toModel() = PayeeRule(id, payee, type, categoryId, personId)
+
+fun PayeeRule.toEntity() = PayeeRuleEntity(id, payee, type, categoryId, personId)
+
+fun StatementLayoutEntity.toModel() = StatementLayout(headerSignature, mapping)
+
+fun StatementLayout.toEntity() = StatementLayoutEntity(headerSignature, mapping)
+
+fun RefusedMatchEntity.toModel() = RefusedMatch(entryId, fingerprint)
+
+fun RefusedMatch.toEntity() = RefusedMatchEntity(entryId, fingerprint)

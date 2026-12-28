@@ -21,6 +21,12 @@ data class LedgerSnapshot(
     /** Names the user does not want as a button. */
     val hiddenSuggestions: Set<String> = emptySet(),
     val summaries: SummaryState = SummaryState(),
+    val accountKeys: List<AccountKey> = emptyList(),
+    val importBatches: List<ImportBatch> = emptyList(),
+    val importItems: List<ImportItem> = emptyList(),
+    val payeeRules: List<PayeeRule> = emptyList(),
+    val statementLayouts: List<StatementLayout> = emptyList(),
+    val refusedMatches: List<RefusedMatch> = emptyList(),
 )
 
 /** What was written for the last finished week or month, and what the user closed. */
@@ -87,4 +93,38 @@ interface LedgerStore {
 
     /** Removes an entry's splits with the dues and settlements they created, for an edit. */
     suspend fun deleteSplitsOf(entryId: Long)
+
+    // For corrections, which keep the rows that others point at.
+    suspend fun updateSplit(split: Split)
+    suspend fun updateDue(due: Due)
+
+    /** Removes one split with the due it created and every settlement touching either. */
+    suspend fun deleteSplit(splitId: Long)
+
+    /** Removes what this entry's repayments settled. */
+    suspend fun deleteSettlementsFrom(entryId: Long)
+
+    suspend fun importBatch(id: Long): ImportBatch?
+    suspend fun importBatchByHash(fileHash: String): ImportBatch?
+    suspend fun insertImportBatch(batch: ImportBatch): Long
+    suspend fun importItem(id: Long): ImportItem?
+    suspend fun importItemOfEntry(entryId: Long): ImportItem?
+
+    /** A saved or joined row of this account with this fingerprint. */
+    suspend fun importedItem(accountId: Long, fingerprint: String): ImportItem?
+    suspend fun insertImportItem(item: ImportItem): Long
+    suspend fun updateImportItem(item: ImportItem)
+
+    /** Does nothing when the pair is already there. */
+    suspend fun insertRefusedMatch(refused: RefusedMatch)
+
+    /** Does nothing when the account already has these digits. */
+    suspend fun insertAccountKey(key: AccountKey)
+    suspend fun payeeRule(payee: String): PayeeRule?
+    suspend fun insertPayeeRule(rule: PayeeRule): Long
+    suspend fun updatePayeeRule(rule: PayeeRule)
+    suspend fun deletePayeeRule(id: Long)
+
+    /** Replaces the layout with the same signature. */
+    suspend fun putStatementLayout(layout: StatementLayout)
 }

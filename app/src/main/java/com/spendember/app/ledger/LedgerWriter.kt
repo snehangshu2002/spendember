@@ -57,7 +57,45 @@ data class TransferRequest(
     val idempotencyKey: String? = null,
     /** Voice transfers are rejected unless the user confirmed them. */
     val userConfirmed: Boolean = false,
+    val referenceNo: String? = null,
 )
+
+/** One statement file, ready to be saved. */
+data class BatchRequest(
+    /** Of the whole file, so that it is imported only once. */
+    val fileHash: String,
+    val accountId: Long,
+    val rows: List<StatementRow>,
+    val opening: Money? = null,
+    val closing: Money? = null,
+)
+
+/** What the user agreed to for one row. */
+sealed interface RowDecision {
+    /** A new entry, filled in by a payee rule, otherwise unclear. */
+    data object SaveNew : RowDecision
+
+    /** A new transfer with [otherAccountId], such as cash taken from an ATM. */
+    data class SaveAsTransfer(val otherAccountId: Long) : RowDecision
+
+    /** The row is the payment of this entry. */
+    data class Join(val entryId: Long, val matchedBy: MatchedBy) : RowDecision
+
+    /** Join, and take the statement's amount. [parts] is needed when it cannot be divided by itself. */
+    data class Correct(val entryId: Long, val parts: List<CandidateSplit>? = null) : RowDecision
+
+    data object Ignore : RowDecision
+
+    /** Decide later, with [LedgerWriter.resolveRow]. */
+    data object Wait : RowDecision
+}
+
+sealed interface BatchResult {
+    data class Saved(val batchId: Long) : BatchResult
+
+    /** Nothing was written. [rowNo] is the row that could not be saved, if it was one row. */
+    data class Rejected(val error: LedgerError, val rowNo: Int? = null) : BatchResult
+}
 
 enum class LedgerError(val message: String) {
     AMOUNT_NOT_POSITIVE("Enter an amount above zero"),
@@ -73,6 +111,18 @@ enum class LedgerError(val message: String) {
     TRANSFER_NOT_EDITABLE("Delete the transfer and add it again"),
     NOT_CONFIRMED("Confirm this entry before saving"),
     REPEAT_NOT_DUE("This was already confirmed or skipped"),
+    FILE_ALREADY_IMPORTED("This file was already imported"),
+    NOTHING_TO_IMPORT("This file has no rows"),
+    ROWS_INCOMPLETE("Choose what to do with each row"),
+    ROW_NOT_FOUND("That statement row was not found"),
+    ROW_ALREADY_SAVED("That statement row is already saved"),
+    ENTRY_ALREADY_LINKED("That entry already has a statement row"),
+    NOT_THE_SAME_PAYMENT("This row is not the payment of that entry"),
+    NOT_JOINED("This entry was not joined to a statement row"),
+    CHOOSE_PARTS("Choose how to divide the new amount"),
+    PAID_MORE_THAN_THAT("More than this has already been paid back"),
+    PAYEE_REQUIRED("Enter a payee"),
+    DIGITS_REQUIRED("Enter the digits of the account"),
 }
 
 sealed interface PostResult {
@@ -143,4 +193,40 @@ interface LedgerWriter {
 
     /** Does not show the summary of [period] again. */
     suspend fun closeSummary(period: String)
+
+    /**
+     * Saves a statement file, all of it or nothing. [decisions] has one for each row number. A row that
+     * an earlier file already brought in is left alone, whatever was decided.
+     */
+    suspend fun saveBatch(batch: BatchRequest, decisions: Map<Int, RowDecision>): BatchResult
+
+    /** Decides a row that was left waiting or ignored. Null means it worked. */
+    suspend fun resolveRow(itemId: Long, decision: RowDecision): LedgerError?
+
+    /**
+     * Takes a join back: the entry gets back what the statement changed, unless that was edited since,
+     * and the row becomes an entry of its own. Returns the id of that new entry.
+     */
+    suspend fun undoJoin(entryId: Long): PostResult
+
+    /**
+     * Changes the amount, the time or both. A single part follows the amount; otherwise give [parts].
+     * Both sides of a transfer change together. Null means it worked.
+     */
+    suspend fun correct(
+        entryId: Long,
+        amount: Money? = null,
+        occurredAt: Instant? = null,
+        parts: List<CandidateSplit>? = null,
+    ): LedgerError?
+
+    /** Creates the rule for this payee, or replaces it. Null means it worked. */
+    suspend fun savePayeeRule(rule: PayeeRule): LedgerError?
+    suspend fun deletePayeeRule(id: Long)
+
+    /** Remembers that these digits mean this account. Null means it worked. */
+    suspend fun saveAccountKey(accountId: Long, digits: String): LedgerError?
+
+    /** Remembers the columns of files with this header row. */
+    suspend fun saveStatementLayout(headerSignature: String, mapping: String)
 }

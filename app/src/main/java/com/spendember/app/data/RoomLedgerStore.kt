@@ -8,16 +8,22 @@ import com.spendember.app.data.db.SettingEntity
 import com.spendember.app.data.db.toEntity
 import com.spendember.app.data.db.toModel
 import com.spendember.app.ledger.Account
+import com.spendember.app.ledger.AccountKey
 import com.spendember.app.ledger.BalanceCheck
 import com.spendember.app.ledger.Due
 import com.spendember.app.ledger.Entry
+import com.spendember.app.ledger.ImportBatch
+import com.spendember.app.ledger.ImportItem
 import com.spendember.app.ledger.LedgerSnapshot
 import com.spendember.app.ledger.LedgerStore
+import com.spendember.app.ledger.PayeeRule
 import com.spendember.app.ledger.Person
 import com.spendember.app.ledger.QuickButton
+import com.spendember.app.ledger.RefusedMatch
 import com.spendember.app.ledger.Repeating
 import com.spendember.app.ledger.Settlement
 import com.spendember.app.ledger.Split
+import com.spendember.app.ledger.StatementLayout
 import com.spendember.app.ledger.SummaryState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -36,7 +42,11 @@ class RoomLedgerStore(private val db: MoneyDatabase) : LedgerStore {
 
     // One signal for all tables, then one transaction to read them, so no half-written state is seen.
     override val snapshot: Flow<LedgerSnapshot> = db.invalidationTracker
-        .createFlow("account", "entry", "split", "person", "due", "settlement", "category", "budget", "repeating", "setting", "quick_button")
+        .createFlow(
+            "account", "entry", "split", "person", "due", "settlement", "category", "budget", "repeating", "setting",
+            "quick_button", "account_key", "import_batch", "import_item", "payee_rule", "statement_layout",
+            "refused_match",
+        )
         .conflate()
         .map { readSnapshot() }
         .flowOn(Dispatchers.IO)
@@ -57,6 +67,12 @@ class RoomLedgerStore(private val db: MoneyDatabase) : LedgerStore {
             buttons = buttons(),
             hiddenSuggestions = hiddenSuggestions(),
             summaries = summaries(),
+            accountKeys = dao.accountKeys().map { it.toModel() },
+            importBatches = dao.importBatches().map { it.toModel() },
+            importItems = dao.importItems().map { it.toModel() },
+            payeeRules = dao.payeeRules().map { it.toModel() },
+            statementLayouts = dao.statementLayouts().map { it.toModel() },
+            refusedMatches = dao.refusedMatches().map { it.toModel() },
         )
     }
 
@@ -157,6 +173,50 @@ class RoomLedgerStore(private val db: MoneyDatabase) : LedgerStore {
 
     private suspend fun put(name: String, value: String?) =
         if (value == null) dao.deleteSetting(name) else dao.putSetting(SettingEntity(name, value))
+
+    override suspend fun updateSplit(split: Split) = dao.updateSplit(split.toEntity())
+
+    override suspend fun updateDue(due: Due) = dao.updateDue(due.toEntity())
+
+    override suspend fun deleteSplit(splitId: Long) = db.withTransaction {
+        dao.deleteSettlementsOfSplit(splitId)
+        dao.deleteDuesOfSplit(splitId)
+        dao.deleteSplit(splitId)
+    }
+
+    override suspend fun deleteSettlementsFrom(entryId: Long) = dao.deleteSettlementsFrom(entryId)
+
+    override suspend fun importBatch(id: Long): ImportBatch? = dao.importBatch(id)?.toModel()
+
+    override suspend fun importBatchByHash(fileHash: String): ImportBatch? =
+        dao.importBatchByHash(fileHash)?.toModel()
+
+    override suspend fun insertImportBatch(batch: ImportBatch): Long = dao.insertImportBatch(batch.toEntity())
+
+    override suspend fun importItem(id: Long): ImportItem? = dao.importItem(id)?.toModel()
+
+    override suspend fun importItemOfEntry(entryId: Long): ImportItem? = dao.importItemOfEntry(entryId)?.toModel()
+
+    override suspend fun importedItem(accountId: Long, fingerprint: String): ImportItem? =
+        dao.importedItem(accountId, fingerprint)?.toModel()
+
+    override suspend fun insertImportItem(item: ImportItem): Long = dao.insertImportItem(item.toEntity())
+
+    override suspend fun updateImportItem(item: ImportItem) = dao.updateImportItem(item.toEntity())
+
+    override suspend fun insertRefusedMatch(refused: RefusedMatch) = dao.insertRefusedMatch(refused.toEntity())
+
+    override suspend fun insertAccountKey(key: AccountKey) = dao.insertAccountKey(key.toEntity())
+
+    override suspend fun payeeRule(payee: String): PayeeRule? = dao.payeeRule(payee)?.toModel()
+
+    override suspend fun insertPayeeRule(rule: PayeeRule): Long = dao.insertPayeeRule(rule.toEntity())
+
+    override suspend fun updatePayeeRule(rule: PayeeRule) = dao.updatePayeeRule(rule.toEntity())
+
+    override suspend fun deletePayeeRule(id: Long) = dao.deletePayeeRule(id)
+
+    override suspend fun putStatementLayout(layout: StatementLayout) = dao.putStatementLayout(layout.toEntity())
 
     // Order matters: each step removes rows that point at the next one.
     override suspend fun deleteSplitsOf(entryId: Long) = db.withTransaction {

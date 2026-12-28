@@ -8,22 +8,36 @@ import com.spendember.app.core.crypto.DatabaseKeyLostException
 import com.spendember.app.core.crypto.DatabaseKeyManager
 import com.spendember.app.data.db.MoneyDatabase
 import com.spendember.app.ledger.Account
+import com.spendember.app.ledger.AccountKey
 import com.spendember.app.ledger.AccountKind
 import com.spendember.app.ledger.Balances
+import com.spendember.app.ledger.BatchRequest
+import com.spendember.app.ledger.BatchResult
+import com.spendember.app.ledger.DefaultLedgerWriter
 import com.spendember.app.ledger.Direction
 import com.spendember.app.ledger.Due
 import com.spendember.app.ledger.DueDirection
 import com.spendember.app.ledger.Entry
+import com.spendember.app.ledger.ImportBatch
+import com.spendember.app.ledger.ImportItem
+import com.spendember.app.ledger.ItemState
+import com.spendember.app.ledger.LedgerError
 import com.spendember.app.ledger.LedgerStore
+import com.spendember.app.ledger.MatchedBy
 import com.spendember.app.ledger.Person
+import com.spendember.app.ledger.PostResult
+import com.spendember.app.ledger.RowDecision
 import com.spendember.app.ledger.Settlement
 import com.spendember.app.ledger.Source
 import com.spendember.app.ledger.Split
 import com.spendember.app.ledger.SplitType
+import com.spendember.app.ledger.StatementRow
 import java.io.File
 import java.security.KeyStore
+import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -227,6 +241,70 @@ class RoomLedgerStoreTest {
         }
 
         assertEquals(writes, withTimeout(10_000) { last.await() }.splits.size)
+    }
+
+    private fun row(number: Int, rupees: Long) =
+        StatementRow(number, LocalDate.of(2025, 6, 15), Money.rupees(rupees), Direction.OUT)
+
+    @Test
+    fun aBatchIsSavedWholeOrNotAtAll() = runBlocking {
+        val store = RoomLedgerStore(open())
+        val writer = DefaultLedgerWriter(store, Clock.fixed(at, ZoneOffset.UTC)) { ZoneOffset.UTC }
+        val bank = store.addBank()
+        val typed = store.transaction {
+            store.insertEntry(newEntry(bank, Money.rupees(50))).also {
+                store.insertSplit(Split(entryId = it, amount = Money.rupees(50), type = SplitType.EXPENSE))
+            }
+        }
+        val rows = listOf(row(1, 20), row(2, 50), row(3, 50))
+        fun join() = RowDecision.Join(typed, MatchedBy.AMOUNT)
+
+        val twice = writer.saveBatch(
+            BatchRequest("h", bank, rows),
+            mapOf(1 to RowDecision.SaveNew, 2 to join(), 3 to join()),
+        )
+
+        assertEquals(BatchResult.Rejected(LedgerError.ENTRY_ALREADY_LINKED, 3), twice)
+        val nothing = store.snapshot.first()
+        assertTrue(nothing.importBatches.isEmpty())
+        assertTrue(nothing.importItems.isEmpty())
+        assertEquals(1, nothing.entries.size)
+
+        val saved = writer.saveBatch(
+            BatchRequest("h", bank, rows),
+            mapOf(1 to RowDecision.SaveNew, 2 to join(), 3 to RowDecision.SaveNew),
+        )
+        assertTrue(saved is BatchResult.Saved)
+        assertEquals(3, store.snapshot.first().entries.size)
+        assertTrue(writer.undoJoin(typed) is PostResult.Posted)
+        assertEquals(4, store.snapshot.first().entries.size)
+    }
+
+    @Test
+    fun importKeysAndLinksAreUnique() = runBlocking {
+        val store = RoomLedgerStore(open())
+        val bank = store.addBank()
+        val entry = store.insertEntry(newEntry(bank, Money.rupees(10)))
+        val day = LocalDate.of(2025, 6, 15)
+        val batch = ImportBatch(fileHash = "h", accountId = bank, firstOn = day, lastOn = day, createdAt = at)
+        val id = store.insertImportBatch(batch)
+        fun item(row: Int, entryId: Long?) = ImportItem(
+            batchId = id, rowNo = row, fingerprint = "f$row", date = day, amount = Money.rupees(10),
+            direction = Direction.OUT, state = ItemState.SAVED, entryId = entryId,
+        )
+        store.insertImportItem(item(1, entry))
+
+        assertTrue(runCatching { store.insertImportBatch(batch) }.isFailure)
+        assertTrue(runCatching { store.insertImportItem(item(1, null)) }.isFailure)
+        assertTrue(runCatching { store.insertImportItem(item(2, entry)) }.isFailure)
+        assertTrue(runCatching { store.insertImportItem(item(2, 999)) }.isFailure)
+        // Rows without an entry never collide.
+        store.insertImportItem(item(3, null))
+        store.insertImportItem(item(4, null))
+
+        store.insertAccountKey(AccountKey(bank, "1234"))
+        store.insertAccountKey(AccountKey(bank, "1234"))
+        assertEquals(1, store.snapshot.first().accountKeys.size)
     }
 
     @Test

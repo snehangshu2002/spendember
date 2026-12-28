@@ -16,20 +16,33 @@ import com.spendember.app.data.db.SCHEMA_VERSION
 import com.spendember.app.data.sqlCipherRawKey
 import com.spendember.app.ledger.Account
 import com.spendember.app.ledger.AccountKind
+import com.spendember.app.ledger.AccountRef
 import com.spendember.app.ledger.Balances
+import com.spendember.app.ledger.BatchRequest
+import com.spendember.app.ledger.BatchResult
+import com.spendember.app.ledger.CandidateEntry
+import com.spendember.app.ledger.CandidateSplit
+import com.spendember.app.ledger.DefaultLedgerWriter
 import com.spendember.app.ledger.Direction
 import com.spendember.app.ledger.Due
 import com.spendember.app.ledger.DueDirection
 import com.spendember.app.ledger.Entry
 import com.spendember.app.ledger.LedgerSnapshot
+import com.spendember.app.ledger.MatchedBy
+import com.spendember.app.ledger.PayeeRule
 import com.spendember.app.ledger.Person
+import com.spendember.app.ledger.PostResult
+import com.spendember.app.ledger.RowDecision
 import com.spendember.app.ledger.Source
 import com.spendember.app.ledger.Split
 import com.spendember.app.ledger.SplitType
+import com.spendember.app.ledger.StatementRow
 import java.io.File
 import java.security.KeyStore
+import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
@@ -138,6 +151,42 @@ class BackupTest {
             )
             store.putBudget(category, Money.rupees(3_000))
         }
+        fillImports(store)
+    }
+
+    /** Something in every table that importing uses, with a join, a correction and an undo. */
+    private suspend fun fillImports(store: RoomLedgerStore) {
+        val writer = DefaultLedgerWriter(store, Clock.fixed(at, ZoneOffset.UTC)) { ZoneOffset.UTC }
+        val bank = store.snapshot.first().accounts.first().id
+        val day = at.atZone(ZoneOffset.UTC).toLocalDate()
+        fun row(number: Int, rupees: Long, payee: String) =
+            StatementRow(number, day, Money.rupees(rupees), Direction.OUT, payee, "R$number")
+        suspend fun typed(rupees: Long): Long {
+            val result = writer.post(
+                CandidateEntry(
+                    account = AccountRef.ById(bank), occurredAt = at, amount = Money.rupees(rupees),
+                    direction = Direction.OUT, source = Source.MANUAL,
+                    splits = listOf(CandidateSplit(Money.rupees(rupees), SplitType.EXPENSE, note = "a\tnote")),
+                ),
+            )
+            return (result as PostResult.Posted).entryId
+        }
+
+        writer.saveAccountKey(bank, "1234")
+        writer.savePayeeRule(PayeeRule(payee = "Tea Stall", type = SplitType.EXPENSE))
+        writer.saveStatementLayout("date,amount", "0,1")
+        val joined = typed(70)
+        val corrected = typed(80)
+        val result = writer.saveBatch(
+            BatchRequest("hash", bank, listOf(row(1, 20, "Tea Stall"), row(2, 70, "Shop"), row(3, 90, "Mart"))),
+            mapOf(
+                1 to RowDecision.SaveNew,
+                2 to RowDecision.Join(joined, MatchedBy.AMOUNT),
+                3 to RowDecision.Correct(corrected),
+            ),
+        )
+        check(result is BatchResult.Saved) { "$result" }
+        check(writer.undoJoin(joined) is PostResult.Posted)
     }
 
     /** A backup of [SOURCE], made while its database is open, so that what was written is still in the -wal file. */
@@ -191,6 +240,14 @@ class BackupTest {
         val restored = open(TARGET)
 
         assertSame(data, snapshot(restored))
+        with(snapshot(restored)) {
+            assertEquals(1, accountKeys.size)
+            assertEquals(1, importBatches.size)
+            assertEquals(3, importItems.size)
+            assertEquals(1, payeeRules.size)
+            assertEquals(1, statementLayouts.size)
+            assertEquals(1, refusedMatches.size)
+        }
         assertFalse(startsLikeSqlite(context.getDatabasePath(TARGET.database)))
         restored.close()
 
@@ -202,7 +259,7 @@ class BackupTest {
 
     @Test
     fun olderDatabasesAreUpgraded() = runBlocking {
-        for (version in 1..2) {
+        for (version in 1..3) {
             context.deleteDatabase(OLD_SCHEMA_DB)
             helper.createDatabase(OLD_SCHEMA_DB, version).use { db ->
                 db.execSQL("INSERT INTO category (id, name, icon) VALUES (1, 'Food', '')")
