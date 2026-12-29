@@ -1,8 +1,13 @@
 package com.spendember.app.ui.theme
 
+import android.app.Activity
+import android.app.Application
 import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -71,16 +76,36 @@ fun setDarkTheme(context: Context, dark: Boolean) {
         .setApplicationNightMode(if (dark) UiModeManager.MODE_NIGHT_YES else UiModeManager.MODE_NIGHT_NO)
 }
 
-/** The app is light until the user chooses dark, also on a dark phone. Does something at the first start only. */
-internal fun startLight(context: Context) {
-    val prefs = context.getSharedPreferences("look", Context.MODE_PRIVATE)
+/**
+ * The app is light until the user chooses dark, also on a dark phone. Does something at the first screen only: a
+ * process that Android starts for a widget shows no colours.
+ */
+internal fun startLight(app: Application) {
+    val prefs = app.getSharedPreferences("look", Context.MODE_PRIVATE)
     if (prefs.getBoolean(STARTED, false)) return
-    prefs.edit { putBoolean(STARTED, true) }
-    // Up to version 0.5.0 the app followed the phone. Dark on a light phone was the user's own choice, so it stays.
-    val phoneIsLight = context.getSystemService(UiModeManager::class.java).nightMode == UiModeManager.MODE_NIGHT_NO
-    val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-    if (phoneIsLight && night == Configuration.UI_MODE_NIGHT_YES) return
-    setDarkTheme(context, dark = false)
+    app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+        override fun onActivityPreCreated(activity: Activity, savedInstanceState: Bundle?) {
+            app.unregisterActivityLifecycleCallbacks(this)
+            val phone = app.getSystemService(UiModeManager::class.java).nightMode
+            // On a light phone the app is light already, or dark because the user chose that in version 0.5.0 or
+            // older. That stays. Right after an update, Android tells about the choice only a moment later.
+            val delay = if (phone == UiModeManager.MODE_NIGHT_NO) SETTLED else 0
+            Handler(Looper.getMainLooper()).postDelayed({
+                val night = app.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+                if (delay == 0L || night != Configuration.UI_MODE_NIGHT_YES) setDarkTheme(app, dark = false)
+                prefs.edit { putBoolean(STARTED, true) }
+            }, delay)
+        }
+
+        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+        override fun onActivityStarted(activity: Activity) = Unit
+        override fun onActivityResumed(activity: Activity) = Unit
+        override fun onActivityPaused(activity: Activity) = Unit
+        override fun onActivityStopped(activity: Activity) = Unit
+        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+        override fun onActivityDestroyed(activity: Activity) = Unit
+    })
 }
 
 private const val STARTED = "started"
+private const val SETTLED = 3_000L
