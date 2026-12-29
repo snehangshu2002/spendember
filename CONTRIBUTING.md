@@ -22,7 +22,7 @@ This is one of the most useful reports. Give the sentence, with invented names a
 
 ## Setting up
 
-Follow [Build and test](README.md#build-and-test) in the README. Then create a branch from `main`:
+Follow [Development](README.md#development) in the README. Then create a branch from `main`:
 
 ```powershell
 git switch -c short-name-of-the-change

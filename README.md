@@ -5,16 +5,23 @@
 <h1 align="center">Spendember</h1>
 
 <p align="center">
-  A private, offline-first money tracker for Android.<br>
+  <b>A private, offline-first money tracker for Android.</b><br>
   Record spending in seconds, know who owes whom, and see what is safe to spend until the next salary.
 </p>
 
 <p align="center">
-  <a href="docs/GUIDE.md"><b>How to use the app: the user guide</b></a>
+  <a href="https://github.com/snehangshu2002/spendember/releases/latest"><img src="https://img.shields.io/github/v/release/snehangshu2002/spendember?label=release&color=FF6B1A" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Android-12%2B-14120E" alt="Android 12 or newer">
+  <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-14120E" alt="Kotlin and Jetpack Compose">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0-14120E" alt="Licence: GPL-3.0"></a>
 </p>
 
 <p align="center">
-  <b>Android 12+</b> · <b>Kotlin</b> · <b>Jetpack Compose</b> · <b>No account, no server, no analytics</b>
+  <a href="https://github.com/snehangshu2002/spendember/releases/latest"><b>Download</b></a> ·
+  <a href="https://snehangshu2002.github.io/spendember/"><b>Website</b></a> ·
+  <a href="docs/GUIDE.md"><b>User guide</b></a> ·
+  <a href="docs/PRIVACY.md"><b>Privacy</b></a> ·
+  <a href="docs/DEVELOPERS.md"><b>For developers</b></a>
 </p>
 
 <p align="center">
@@ -24,117 +31,81 @@
   <img src="docs/images/home-dark.png" width="24%" alt="Home in dark colours">
 </p>
 
-<p align="center"><sub>Real screenshots of the app, filled with invented data.</sub></p>
+<p align="center"><sub>Screenshots of the app with invented data.</sub></p>
 
-## Contents
+## Overview
 
-- [Status](#status)
-- [Features](#features)
-- [Screens](#screens)
-- [Privacy](#privacy)
-- [Voice and AI](#voice-and-ai)
-- [Build and test](#build-and-test)
-- [Project structure](#project-structure)
-- [Release](#release)
-- [Documentation](#documentation)
-- [Contributing](#contributing)
-- [Licence](#licence)
-
-## Status
-
-Spendember is in active development.
-
-| Area | State |
-|---|---|
-| Encrypted ledger, accounts, split bills, dues and repayments | Working |
-| Budgets, salary day, repeating entries and due reminders | Working |
-| Voice entry, questions and changes in Bengali and English | Working |
-| Home screen widgets | Working |
-| Encrypted backup and restore | Working |
-| App lock | Working |
-| Spending reports, with CSV and PDF export | Working |
-| Bank statement import | Next. The matching behind it is built, but files cannot be read yet |
-
-> [!WARNING]
-> Your data is only on your phone until you save a backup. Go to **Settings > Backup**, and keep the file somewhere other than the phone. If you lose both the passphrase and the spare code, nobody can open it.
+Spendember keeps a complete record of your money on your own phone: accounts, spending, shared bills, loans and budgets. There is no account to create, no server, no advertising and no analytics. You can type an entry, say it in Bengali or English, or add it from the home screen.
 
 ## Features
 
-- **One clear balance.** Money available now, across bank accounts, wallets and cash. Money owed to you is always shown apart from it.
-- **Fast entry.** Type it, say it, or tap a button on the home screen.
-- **Shared bills and loans.** Split a payment, record who owes what, and settle dues in full or in part.
-- **Safe to spend.** A daily amount that lasts until the next salary, after dues and repeating payments.
-- **Budgets and reminders.** Monthly limits by category, repeating payments, and a notice when a due is late.
-- **Reports.** Spending by category, by calendar month or from salary to salary, next to the periods before. Save it as CSV or PDF.
-- **Backup.** One locked file, saved where you choose. It opens with your passphrase, or a spare code on paper.
-- **App lock.** Fingerprint, face or the phone's PIN. Widgets hide your balance, spending, dues and names, and can still add.
-- **Ask your ledger.** "How much did I spend on food this month?" is answered by the app from your own entries.
-- **Mixed Bengali and English.** "Biryani 900, Amit er kache 300 pabo" becomes a shared bill with a due.
-- **Remembers your account.** A new entry starts with the account you used last.
-- **Nothing is saved without a tap.** Everything from voice is shown as a card first.
+| | |
+|---|---|
+| **Accounts and balance** | One balance across bank accounts, wallets and cash. Money owed to you is always shown separately |
+| **Shared bills and loans** | Split a payment, record who owes what, and settle in full or in part |
+| **Safe to spend** | A daily amount that lasts until the next salary, after dues and repeating payments |
+| **Budgets and reminders** | Monthly limits by category, repeating payments, and a notice when a due is late |
+| **Voice in Bengali and English** | "Biryani 900, Amit er kache 300 pabo" becomes a shared bill with a due. You confirm every entry before it is saved |
+| **Questions** | "How much did I spend on food this month?" is answered from your own entries, which are listed with the answer |
+| **Reports** | Spending by category, by month or from salary to salary, with CSV and PDF export |
+| **Widgets** | Balance, Quick add, Dues, Today, Needs review, and Say it or ask |
+| **Encrypted backup** | One file, saved where you choose. It opens with your passphrase or a spare code |
+| **App lock** | Fingerprint, face or the phone's screen lock. Widgets then hide your balances, spending, dues and names |
 
-## Screens
+## Screenshots
 
-| Entries | People | Accounts | Settings |
+| Entries | People | Accounts | An answer |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/images/entries.png" width="200" alt="Entries with search and filters"> | <img src="docs/images/people.png" width="200" alt="People: what to receive and what to pay"> | <img src="docs/images/accounts.png" width="200" alt="Accounts: cash, bank and wallet"> | <img src="docs/images/settings.png" width="200" alt="Settings: app updates, voice entry and online providers"> |
+| <img src="docs/images/entries.png" width="200" alt="Entries with search and filters"> | <img src="docs/images/people.png" width="200" alt="People: what to receive and what to pay"> | <img src="docs/images/accounts.png" width="200" alt="Accounts: cash, bank and wallet"> | <img src="docs/images/voice-answer.png" width="200" alt="Food spending this month, compared with last month, with the entries behind it"> |
 
-### Ask a question
-
-<img src="docs/images/voice-answer.png" width="240" alt="An answer: food spending this month, compared with last month, with the entries behind it">
-
-The answer shows the entries behind each figure, so it can be checked.
-
-### Widgets
-
-| Balance | Quick add | Dues |
+| Balance widget | Quick add widget | Dues widget |
 |:---:|:---:|:---:|
 | <img src="docs/images/widget-balance.png" width="240" alt="Balance widget with the amount shown"> | <img src="docs/images/widget-quick-add.png" width="240" alt="Quick add widget with buttons for tea, lunch and auto"> | <img src="docs/images/widget-dues.png" width="240" alt="Dues widget with a Received button for each person"> |
 
-There are also **Today**, **Needs review** and **Say it or ask** widgets. The balance stays hidden until you tap **Show**. With the app lock on, widgets hide your balances, spending, dues and names. **Quick add** still shows your own buttons and their prices.
+## Installation
+
+Spendember needs **Android 12 or newer**. It is published on GitHub, not in the Play Store.
+
+1. Open the [latest release](https://github.com/snehangshu2002/spendember/releases/latest) on your phone.
+2. Download `spendember-<version>.apk`. Old 32-bit phones need `spendember-<version>-armeabi-v7a.apk`.
+3. Open the file and confirm the installation.
+
+The [user guide](docs/GUIDE.md#1-install-and-update) explains each step, and how to update later.
+
+> [!WARNING]
+> Your data exists only on your phone until you save a backup. Go to **Settings > Backup and restore**, and keep the file somewhere other than the phone. If you lose both the passphrase and the spare code, nobody can open it.
 
 ## Privacy
 
-- **All saved data stays on the phone.** The database is encrypted with SQLCipher, and its key is protected by the Android Keystore.
-- **Backups are encrypted** before they leave the app. API keys and app settings are not in them. A report saved as CSV or PDF is **not** encrypted, and the app says so first.
-- **The app lock protects the screens.** The database stays usable while locked, so that widgets can add.
-- **Online providers are off by default.** They work only with your own key, and the app says what will be sent before you enter it.
-- **App updates come from GitHub**, only when you tap **Check for updates** or turn on **Check for updates every day**. Nothing about you is sent. After version 0.5.0 the app downloads a new version when you tap **Update to version …**, checks it, and Android asks you before it installs. In version 0.5.0 your browser downloads the file.
-- **Your list of entries, people and balances is never sent** to anyone.
-- **The app never goes online by itself**, unless you turned on the daily check for updates, or let a provider understand you. Then a new summary on Home is sent to that provider when you open the app. If the phone cannot hear you, it says so instead of switching to an online service.
-- **Allowed addresses are fixed.** They are listed in [`network_security_config.xml`](app/src/main/res/xml/network_security_config.xml), and the build fails if the list changes unnoticed.
-- **Amounts are read by fixed rules**, never by a model, so an amount that was not said cannot be added.
+- **Your data stays on the phone.** The database is encrypted with SQLCipher, and its key is protected by the Android Keystore. Your list of entries, people and balances is never sent to anyone.
+- **Online features are optional.** With the default settings, the app goes online only when you tap **Check for updates**. Your browser downloads the new version.
+- **Online providers are off by default.** They need your own key. The app says what will be sent before you enter it.
+- **Network access is restricted.** The app trusts only the addresses in [`network_security_config.xml`](app/src/main/res/xml/network_security_config.xml), and the build fails if that list changes unnoticed.
+- **Amounts are read by fixed rules**, never by an AI model.
+- **Exports are your responsibility.** Backups are encrypted. CSV and PDF reports are not, and the app says so first.
+
+[Privacy and security](docs/PRIVACY.md) lists the permissions, everything that can be sent, and the limits of the protection.
 
 ## Voice and AI
 
-Voice works without any setup: Android's own recogniser hears you on the phone, and fixed rules read the sentence. This is free and sends nothing.
+Voice needs no setup. Android's own speech recogniser hears you on the phone, and fixed rules read the sentence. This is free and sends nothing. Many phones do not know Bengali offline. In that case you can type the sentence, or [choose another way](docs/GUIDE.md#if-your-phone-does-not-know-bengali).
 
-Many phones do not know Bengali offline. Then type the sentence, or tap the microphone on your keyboard. That is also free, but the maker of the keyboard may get your voice.
-
-An online provider is an extra, with your own key. Once a key is saved, **Settings** offers two separate choices:
-
-| Choice | Options | Default |
-|---|---|---|
-| **Who hears you** | Android, Sarvam, OpenAI or Groq | Android, on the phone |
-| **Who understands you** | Fixed rules, or a model at a provider | Fixed rules |
-
-They can be mixed, for example Sarvam for hearing Bengali and Claude for understanding. Versions up to 0.3.2 could also run a language model on the phone. That code is kept in the `local-llm` branch.
-
-### Online providers
+If you want more, you can connect a provider with your own key. Hearing and understanding are separate choices.
 
 | Provider | Hears | Understands |
 |---|:---:|:---:|
 | Sarvam, OpenAI, Groq | Yes | Yes |
 | Google Gemini, Anthropic Claude, OpenRouter | No | Yes |
 
-- A provider that **hears** you gets each voice recording and its language. A recording holds whatever names and amounts you say.
-- A provider that **understands** you gets the sentences the rules are not sure about, spending without a category, and the totals, categories and largest payment for your summary.
-- Keys are stored encrypted on the phone. Never put one in the code or in Git.
-- Each provider charges your own account. Sarvam may use what you send to improve its models unless you turn that off in your account there.
+A provider that hears you receives your voice recordings. A provider that understands you receives sentences that the rules are not sure about, spending without a category, and the figures for the summary on **Home**. That summary is sent when you open the app. [Details](docs/PRIVACY.md#online-providers)
 
-## Build and test
+## Project status
 
-**You need:** Android Studio with its bundled Java 21, and the Android SDK with platform 36. Create `local.properties` with `sdk.dir` set to your SDK folder.
+Spendember is in active development. All the features above are available. **Bank statement import** is next: the matching is built, but the app cannot read statement files yet. See [Next steps](docs/NEXT.md).
+
+## Development
+
+**Requirements:** Java 21, which comes with Android Studio, and the Android SDK with platform 36. Set `sdk.dir` in `local.properties` to your SDK folder.
 
 ```powershell
 git clone https://github.com/snehangshu2002/spendember.git
@@ -143,67 +114,37 @@ tools\gw.cmd testDebugUnitTest
 tools\gw.cmd installDebug
 ```
 
-`tools\gw.cmd` runs Gradle on Windows with the Java that comes with Android Studio. On other systems, use `./gradlew` with Java 21.
+`tools\gw.cmd` runs Gradle on Windows with the Java from Android Studio. On other systems, use `./gradlew`. A debug build installs next to the released app as "Spendember debug", with its own data.
 
 > [!CAUTION]
 > Do not run `connectedDebugAndroidTest` on a phone with real data. Gradle uninstalls the app afterwards, and its data goes with it. Use an emulator.
 
-Checks for a new phone are described in [app/src/debug/README.md](app/src/debug/README.md).
-
-### Built with
-
-| Part | Used for |
+| Technology | Used for |
 |---|---|
 | Kotlin and Jetpack Compose | The app and its screens |
-| Room and SQLCipher | The encrypted ledger |
+| Room and SQLCipher | The encrypted database |
 | Jetpack Glance | Home screen widgets |
-| WorkManager | Reminders |
-| Android's BiometricPrompt | The app lock |
+| WorkManager | Reminders and the daily update check |
+| Android BiometricPrompt | The app lock |
 
-## Project structure
-
-```text
-app/src/main/java/com/spendember/app/
-  backup/     Locked backups and restoring them
-  core/       Money and encryption
-  data/       Database, migrations and storage
-  ledger/     Posting, splits, balances, dues, plans, reports and matching (plain Kotlin)
-  lock/       The app lock
-  reminder/   Notices for late dues, repeating entries and old backups
-  report/     Reports as text, PDF and CSV files
-  ui/         Compose screens
-  update/     Newer versions from GitHub releases
-  voice/      Speech, rules and providers
-  widget/     Home screen widgets and quick entry
-docs/         Plan, images and font licences
-tools/        Build and signing helpers
-```
-
-## Release
-
-1. Once only: run `tools\setup-signing.ps1`, then back up the key file and its password.
-2. On GitHub, open **Actions > Release APK > Run workflow** and enter a version, or push a tag such as `v0.3.0`.
-3. Install `spendember-<version>.apk` from the **Releases** page. Old 32-bit phones need `spendember-<version>-armeabi-v7a.apk` instead. For later versions, use **Settings > App updates** in the app. Version 0.5.0 and older open the download in your browser. Newer ones download it in the app.
-
-Updates in the app need this repository to be public, and a release with these two files, which the workflow makes. The app picks the right one. To build them yourself, run `gradlew assembleRelease -PsplitApks`.
-
-Every release must use the same key, or it cannot update the installed app. Debug builds install next to it as "Spendember debug".
+The [developer guide](docs/DEVELOPERS.md) covers the code structure, the tests, and how to [sign and publish a release](docs/DEVELOPERS.md#14-releases-and-signing).
 
 ## Documentation
 
-- **[User guide](docs/GUIDE.md): how to install and use every feature, in simple English**
-- [Voice phrasebook](docs/VOICE.md): what you can say or type, in Bengali and English
-- [Privacy and security](docs/PRIVACY.md): what is stored, what is sent, and how backups and the app lock work
-- [For developers](docs/DEVELOPERS.md): how to build, understand and extend the app
-- [Plan](docs/PLAN.md): requirements, accounting rules, architecture, data model, build order and tests
-- [Next steps](docs/NEXT.md): backup, app lock, reports and statement import, with what is built and what is not
-- [Phone checks](app/src/debug/README.md): offline speech and widget checks in debug builds
-
-Never commit real statements, backups or signing keys. Put real test files in `private/`, which Git ignores.
+| Document | Content |
+|---|---|
+| [User guide](docs/GUIDE.md) | How to install and use every feature |
+| [Voice phrasebook](docs/VOICE.md) | What you can say or type, in Bengali and English |
+| [Privacy and security](docs/PRIVACY.md) | What is stored, what is sent, and how it is protected |
+| [Developer guide](docs/DEVELOPERS.md) | How to build, understand and extend the app |
+| [Plan](docs/PLAN.md) | Requirements, accounting rules, architecture and data model |
+| [Next steps](docs/NEXT.md) | What is built and what comes next |
 
 ## Contributing
 
-Reports, corrections and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first, and never include real financial data.
+Bug reports, corrections and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first. Never include real financial data, backups or signing keys.
+
+To report a security problem, follow the [instructions for reporting](docs/PRIVACY.md#report-a-problem), and do not describe it in a public issue.
 
 ## Licence
 
@@ -211,4 +152,4 @@ Copyright (C) 2026 snehangshu2002
 
 Spendember is free software under the [GNU General Public License, version 3](LICENSE) (GPL-3.0-only). You may use, study, change and share it. If you give a changed version to others, you must also give them its source code under the same licence. It comes with no warranty.
 
-The bundled fonts are under the SIL Open Font License; see [docs/licenses](docs/licenses). Models you download have their own licences.
+The bundled fonts are under the SIL Open Font License. See [docs/licenses](docs/licenses).
