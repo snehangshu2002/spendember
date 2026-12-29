@@ -99,7 +99,7 @@ There are also **Today**, **Needs review** and **Say it or ask** widgets. The ba
 - **Backups are encrypted** before they leave the app. API keys and app settings are not in them. A report saved as CSV or PDF is **not** encrypted, and the app says so first.
 - **The app lock protects the screens.** The database stays usable while locked, so that widgets can add.
 - **Online providers are off by default.** They work only with your own key, and the app says what will be sent before you enter it.
-- **App updates come from GitHub**, only when you tap **Check for updates** or turn on **Check for updates every day**. Nothing about you is sent. Your browser downloads the file, so the app has no permission to install apps.
+- **App updates come from GitHub**, only when you tap **Check for updates** or turn on **Check for updates every day**. Nothing about you is sent. After version 0.5.0 the app downloads a new version when you tap **Update to version …**, checks it, and Android asks you before it installs. In version 0.5.0 your browser downloads the file.
 - **Your list of entries, people and balances is never sent** to anyone.
 - **The app never goes online by itself**, unless you turned on the daily check for updates, or let a provider understand you. Then a new summary on Home is sent to that provider when you open the app. If the phone cannot hear you, it says so instead of switching to an online service.
 - **Allowed addresses are fixed.** They are listed in [`network_security_config.xml`](app/src/main/res/xml/network_security_config.xml), and the build fails if the list changes unnoticed.
@@ -183,7 +183,7 @@ tools/        Build and signing helpers
 
 1. Once only: run `tools\setup-signing.ps1`, then back up the key file and its password.
 2. On GitHub, open **Actions > Release APK > Run workflow** and enter a version, or push a tag such as `v0.3.0`.
-3. Install `spendember-<version>.apk` from the **Releases** page. Old 32-bit phones need `spendember-<version>-armeabi-v7a.apk` instead. For later versions, **Settings > App updates** in the app opens the download in your browser.
+3. Install `spendember-<version>.apk` from the **Releases** page. Old 32-bit phones need `spendember-<version>-armeabi-v7a.apk` instead. For later versions, use **Settings > App updates** in the app. Version 0.5.0 and older open the download in your browser. Newer ones download it in the app.
 
 Updates in the app need this repository to be public, and a release with these two files, which the workflow makes. The app picks the right one. To build them yourself, run `gradlew assembleRelease -PsplitApks`.
 

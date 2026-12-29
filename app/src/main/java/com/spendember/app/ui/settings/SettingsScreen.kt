@@ -28,8 +28,12 @@ fun SettingsScreen(
     TaskScreen("Settings", onClose) {
         LockSettings()
         BackupSettings(backup, onBackUp, onRestore, onChangeLock)
-        // One updater for the whole app, so its work is not tied to this screen.
-        UpdateSettings(updater, onCheck = { app.scope.launch { updater.check() } })
+        // In the app's scope, so a download goes on when this screen is closed.
+        UpdateSettings(
+            updater,
+            onCheck = { app.scope.launch { updater.check() } },
+            onDownload = { app.scope.launch { updater.download(it) } },
+        )
         ModelSettings(model.models)
     }
 }

@@ -5,6 +5,7 @@ import com.spendember.app.backup.BackupService
 import com.spendember.app.lock.AppLock
 import com.spendember.app.reminder.clearReminder
 import com.spendember.app.reminder.scheduleReminders
+import com.spendember.app.update.removeOldUpdates
 import com.spendember.app.voice.removeOldModels
 import com.spendember.app.widget.refreshWidgets
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +29,7 @@ class SpendemberApp : Application() {
         BackupService.cleanUp(this)
         scheduleReminders(this)
         scope.launch(Dispatchers.IO) { runCatching { removeOldModels(this@SpendemberApp) } }
+        scope.launch(Dispatchers.IO) { runCatching { removeOldUpdates(this@SpendemberApp) } }
     }
 
     /** For short work that must outlive the screen or widget tap that started it. */

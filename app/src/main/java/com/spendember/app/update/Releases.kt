@@ -2,6 +2,7 @@ package com.spendember.app.update
 
 import android.os.Build
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import javax.net.ssl.SSLException
@@ -12,7 +13,7 @@ private const val REPOSITORY = "snehangshu2002/spendember"
 private const val FILES = "https://github.com/$REPOSITORY/releases/download/"
 
 /** One release on GitHub, with the app file in it. */
-data class Release(val version: String, val address: String, val bytes: Long)
+data class Release(val version: String, val address: String, val bytes: Long, val sha256: String)
 
 /** The message can be shown as it is. */
 class UpdateException(message: String) : Exception(message)
@@ -45,7 +46,7 @@ class ReleaseClient(
 
     /** Blocks. Call off the main thread. */
     fun latest(): Release {
-        val answer = get(LATEST)
+        val answer = get(LATEST) { it.readBytes().decodeToString() }
         return try {
             read(answer, abis)
         } catch (e: JSONException) {
@@ -53,7 +54,10 @@ class ReleaseClient(
         }
     }
 
-    private fun get(address: String): String {
+    /** Blocks while [use] reads the file. Call off the main thread. */
+    fun <T> file(release: Release, use: (InputStream) -> T): T = get(release.address, use)
+
+    private fun <T> get(address: String, use: (InputStream) -> T): T {
         val connection = open(URL(address))
         try {
             connection.connectTimeout = 10_000
@@ -62,11 +66,11 @@ class ReleaseClient(
             connection.setRequestProperty("User-Agent", "Spendember")
             val status = connection.responseCode
             if (status != 200) throw UpdateException(problem(status))
-            return connection.inputStream.use { it.readBytes().decodeToString() }
+            return connection.inputStream.use(use)
         } catch (e: SSLException) {
             throw UpdateException("Could not connect safely to GitHub.")
         } catch (e: IOException) {
-            throw UpdateException("Could not get an answer from GitHub. Check your internet and try again.")
+            throw UpdateException("Could not get an answer from GitHub. Check your internet and free storage, then try again.")
         } finally {
             connection.disconnect()
         }
@@ -82,7 +86,7 @@ class ReleaseClient(
             else -> "GitHub did not give the update (answer $status)."
         }
 
-        /** The release workflow names the file. A file from anywhere else is refused. */
+        /** The release workflow names the file. A file from anywhere else, or without a checksum, is refused. */
         fun read(answer: String, abis: List<String>): Release {
             val release = JSONObject(answer)
             val version = release.getString("tag_name").removePrefix("v")
@@ -94,7 +98,9 @@ class ReleaseClient(
                 ?: throw UpdateException("The newest release has no app file for this phone.")
             val address = file.getString("browser_download_url")
             if (!address.startsWith(FILES)) throw UpdateException("The newest release is not from this project, so it is not used.")
-            return Release(version, address, file.getLong("size"))
+            val digest = file.optString("digest")
+            if (!digest.matches(Regex("sha256:[0-9a-f]{64}"))) throw UpdateException("The newest release cannot be checked, so it is not used.")
+            return Release(version, address, file.getLong("size"), digest.removePrefix("sha256:"))
         }
     }
 }

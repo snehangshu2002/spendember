@@ -3,7 +3,7 @@
     The app may talk to these addresses only: the AI providers, which may hear or understand
     the user. Each is used only after the user entered a key and turned it on. Everywhere else no
     certificate is trusted, so a connection fails. The build checks this file, see app/build.gradle.kts.
-    api.github.com says which version is the newest. The browser downloads it. See update/Releases.kt.
+    Updates come from github.com, which hands over to release-assets.githubusercontent.com. See update/Releases.kt.
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">
@@ -17,6 +17,8 @@
         <domain includeSubdomains="false">api.groq.com</domain>
         <domain includeSubdomains="false">openrouter.ai</domain>
         <domain includeSubdomains="false">api.github.com</domain>
+        <domain includeSubdomains="false">github.com</domain>
+        <domain includeSubdomains="false">release-assets.githubusercontent.com</domain>
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>

@@ -64,7 +64,7 @@ There is one Gradle module, `app`. All packages below are in `app/src/main/java/
 | `lock` | The app lock | [AppLock.kt](../app/src/main/java/com/spendember/app/lock/AppLock.kt), [LockState.kt](../app/src/main/java/com/spendember/app/lock/LockState.kt) |
 | `report` | Report text, PDF and saving files | [ReportExporter.kt](../app/src/main/java/com/spendember/app/report/ReportExporter.kt) |
 | `reminder` | The daily check for notices | [Reminders.kt](../app/src/main/java/com/spendember/app/reminder/Reminders.kt) |
-| `update` | Looks for new releases on GitHub | [Releases.kt](../app/src/main/java/com/spendember/app/update/Releases.kt) |
+| `update` | Finds, downloads and checks new releases from GitHub | [Releases.kt](../app/src/main/java/com/spendember/app/update/Releases.kt), [Updater.kt](../app/src/main/java/com/spendember/app/update/Updater.kt) |
 
 `AppGraph` creates each shared object once per process.
 
@@ -253,7 +253,7 @@ The lock uses Android's prompt for a fingerprint, face or the phone's screen loc
 - It protects the screens, not the database key. Widgets must be able to add entries while the app is locked.
 - While the lock is on, the Balance, Dues, Today and Needs review widgets show no data, even if the app is unlocked. Quick add keeps the user's own buttons and their prices.
 - Voice can add while locked. Answers, changes and cards that depend on dues ask for the unlock first.
-- Before you open a file picker, a permission box or the browser, call `startTrip()`. If you do not, the app may lock when the user comes back.
+- Before you open a file picker, a permission box, the browser or the installer, call `startTrip()`. If you do not, the app may lock when the user comes back.
 
 ## 10. Reports
 
@@ -269,7 +269,7 @@ These files are not encrypted.
 | Work | When | What it does |
 |---|---|---|
 | `ReminderWorker` | Once a day, first planned for 9:00 | Tells about late dues, repeating entries and an old backup, each once |
-| `UpdateWorker` | Once a day, only if the user turned it on | Asks GitHub for the newest release |
+| `UpdateWorker` | Once a day, only if the user turned it on | Asks GitHub for the newest release. It does not download it |
 | `HideBalanceWorker` | About 30 seconds after **Show** | Hides the balance on the widget |
 
 Android may run background work later than planned. The reminder check covers the days since it last ran. Notifications show no amounts. With the app lock on, they show no names.
@@ -350,6 +350,10 @@ GitHub does not run these tests. The only workflow is the release, and it runs t
 | `spendember-<version>-armeabi-v7a.apk` | Old 32-bit phones |
 
 The app looks for these exact names when it checks for updates. If you change them, change `Releases.kt` too.
+
+After version 0.5.0 the app downloads the file itself. `Updater` compares its size and SHA-256 with what GitHub says, and checks that it has the same package name and a higher version code. Then a `FileProvider` hands it to Android's installer, which checks the signature and asks the user. A debug build has another package name, so it refuses the files of a release.
+
+> Version 0.3.1 also installed its own updates, and Google Play Protect then blocked the app as harmful. The permission `REQUEST_INSTALL_PACKAGES` was the likely cause, but this was never proven. After a release, check on a phone that Play Protect accepts the app.
 
 ### The signing key
 
