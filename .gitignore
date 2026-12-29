@@ -43,3 +43,7 @@ captures/
 
 # App backups
 *.mtbak
+
+# Website
+/website/dist/
+__pycache__/

@@ -91,7 +91,7 @@ The answer shows the entries behind each figure, so it can be checked.
 |:---:|:---:|:---:|
 | <img src="docs/images/widget-balance.png" width="240" alt="Balance widget with the amount shown"> | <img src="docs/images/widget-quick-add.png" width="240" alt="Quick add widget with buttons for tea, lunch and auto"> | <img src="docs/images/widget-dues.png" width="240" alt="Dues widget with a Received button for each person"> |
 
-There are also **Today**, **Needs review** and **Say it or ask** widgets. The balance stays hidden until you tap **Show**. With the app lock on, widgets show no amounts or names at all.
+There are also **Today**, **Needs review** and **Say it or ask** widgets. The balance stays hidden until you tap **Show**. With the app lock on, widgets hide your balances, spending, dues and names. **Quick add** still shows your own buttons and their prices.
 
 ## Privacy
 
@@ -101,7 +101,7 @@ There are also **Today**, **Needs review** and **Say it or ask** widgets. The ba
 - **Online providers are off by default.** They work only with your own key, and the app says what will be sent before you enter it.
 - **App updates come from GitHub**, only when you tap **Check for updates** or turn on **Check for updates every day**. Nothing about you is sent. Your browser downloads the file, so the app has no permission to install apps.
 - **Your list of entries, people and balances is never sent** to anyone.
-- **The app never goes online by itself**, unless you turned on the daily check for updates. If the phone cannot hear you, it says so instead of switching to an online service.
+- **The app never goes online by itself**, unless you turned on the daily check for updates, or let a provider understand you. Then a new summary on Home is sent to that provider when you open the app. If the phone cannot hear you, it says so instead of switching to an online service.
 - **Allowed addresses are fixed.** They are listed in [`network_security_config.xml`](app/src/main/res/xml/network_security_config.xml), and the build fails if the list changes unnoticed.
 - **Amounts are read by fixed rules**, never by a model, so an amount that was not said cannot be added.
 
@@ -192,6 +192,9 @@ Every release must use the same key, or it cannot update the installed app. Debu
 ## Documentation
 
 - **[User guide](docs/GUIDE.md): how to install and use every feature, in simple English**
+- [Voice phrasebook](docs/VOICE.md): what you can say or type, in Bengali and English
+- [Privacy and security](docs/PRIVACY.md): what is stored, what is sent, and how backups and the app lock work
+- [For developers](docs/DEVELOPERS.md): how to build, understand and extend the app
 - [Plan](docs/PLAN.md): requirements, accounting rules, architecture, data model, build order and tests
 - [Next steps](docs/NEXT.md): backup, app lock, reports and statement import, with what is built and what is not
 - [Phone checks](app/src/debug/README.md): offline speech and widget checks in debug builds

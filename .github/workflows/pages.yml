@@ -1,0 +1,65 @@
+name: Publish website
+
+# Builds website/ and the documents in docs/ into plain files for GitHub Pages.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "website/**"
+      - "docs/**"
+      - ".github/workflows/pages.yml"
+  # After a release, so that the download buttons name the new files.
+  workflow_run:
+    workflows: ["Release APK"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Runs a package from PyPI, so it may only read.
+  site:
+    if: github.repository == 'snehangshu2002/spendember' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      # The download buttons name the files of this release.
+      - name: Get the names of the newest files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view --repo "$GITHUB_REPOSITORY" --json assets,tagName > release.json
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Build the website
+        run: |
+          pip install markdown==3.6
+          python website/build.py --release release.json
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: website/dist
+
+  publish:
+    needs: site
+    runs-on: ubuntu-24.04
+    # One deployment at a time; one that has started is allowed to finish.
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deploy

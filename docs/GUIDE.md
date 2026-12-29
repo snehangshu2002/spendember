@@ -363,7 +363,7 @@ Tap the **microphone** in the app or on a widget. In the box you can **add** som
 
 <img src="images/guide/voice-card.png" width="280" alt="A shared biryani bill, read from one sentence, waiting for Yes, save it">
 
-You can mix Bengali and English, and write Bengali in English letters or in Bengali letters.
+You can mix Bengali and English, and write Bengali in English letters or in Bengali letters. The [voice phrasebook](VOICE.md) has many more sentences.
 
 > [!IMPORTANT]
 > **Say one payment at a time.** Version 0.5.0 has a mistake with sentences that hold several payments, such as "Lunch 120, chai 10, metro 25". It saves the first one, then shows it again and forgets the others. If this happens, tap the **X**, look at **Entries**, and add the missing ones one by one. A shared bill, such as "Biriyani 900, Amit er kache 300 pabo", is one payment and works.
@@ -380,7 +380,7 @@ You can mix Bengali and English, and write Bengali in English letters or in Beng
 | SBI ATM theke 2000 tullam | Moved ₹2,000 from SBI to Cash |
 | Rahul ke 3000 taka dilam, January te debe | Lent Rahul ₹3,000, expected back by the end of January |
 | রিয়ার কাছ থেকে দেড় হাজার টাকা ধার নিলাম | Borrowed ₹1,500 from Riya |
-| Amit paid me back 300 | Amit paid back ₹300 |
+| Amit paid me back 300 | Amit paid back ₹300, if Amit owes you money. If not, the card asks what happened |
 | I owe Amit 300 | Amit paid ₹300 for you |
 | Biriyani 900, Amit er kache 300 pabo | A bill of ₹900. Your share is ₹600 and Amit owes you ₹300 |
 | split 900 with Rahul and Amit | A bill of ₹900, shared equally by three |
@@ -468,9 +468,9 @@ Then **Settings** shows two choices, **Who hears you** and **Who understands you
 | If the provider… | It gets |
 |---|---|
 | hears you | Every voice recording and its language, with all names and amounts you say |
-| understands you | Sentences the app is not sure about, spending without a category, and for the summary on **Home** the totals, categories and largest payment of that week or month |
+| understands you | Sentences the app is not sure about, spending without a category together with the names of the categories, and for the summary on **Home** the totals, categories and largest payment of that week or month. This summary is sent when you open **Home**, without another tap |
 
-Your list of entries, your people and your balances are never sent. Sarvam may use what you send to improve its models. You can turn that off in your account at Sarvam.
+Every request also has your key and, as Android adds it, the model of your phone and its Android version. Your list of entries, your people and your balances are never sent. Sarvam may use what you send to improve its models. You can turn that off in your account at Sarvam.
 
 ---
 
@@ -641,13 +641,15 @@ When you come back after that time, the app shows only its name and **Unlock**. 
 
 | | |
 |---|---|
-| **Quick add** widget | Your buttons, **Custom** and **Undo** work as before |
+| **Quick add** widget | Your buttons, **Custom** and **Undo** still work, and the names and prices of your buttons stay visible. New buttons are not suggested |
 | **Balance**, **Today**, **Dues** and **Needs review** widgets | No amounts and no names, only **Locked. Tap to open**. This stays, even after you unlock the app |
 | Adding by voice | Works. The card does not show your saved names |
 | Questions and changes by voice | Ask for your fingerprint or PIN first |
 | Sentences that need your dues, such as "Rahul ke 500 dilam" | Also ask first, because the answer shows who owes money |
 | Notifications | Only say that something is due, without a name |
 | List of recent apps | Hides what is in Spendember, on Android 13 and newer |
+
+You can take screenshots while the lock is on. Version 0.5.0 still blocks them.
 
 The app lock protects the **screens**. If you remove the screen lock of your phone, the app lock turns off and the app tells you.
 
@@ -692,7 +694,7 @@ If you see no notifications, open the settings of Android, then **Apps**, **Spen
 
 - Everything you save stays on your phone, in an encrypted form. There is no account and no server of ours.
 - There are no ads, and nobody counts what you do in the app.
-- The app does not go online by itself. It goes online only when you look for updates, turn on the daily look for updates, or set up an online provider.
+- The app does not go online by itself. It goes online only when you look for updates, turn on the daily look for updates, or set up an online provider. More in [Privacy and security](PRIVACY.md).
 - The app does **not** read your SMS, your bank account or your other apps. It cannot send money.
 - It asks for only two permissions: the microphone, for your voice, and notifications. The app works without both.
 - Backup files are encrypted. **CSV and PDF files are not.**
