@@ -2,6 +2,7 @@ package com.spendember.app.ui.theme
 
 import android.app.UiModeManager
 import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,6 +13,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
 
 internal val CardShape = RoundedCornerShape(22.dp)
 internal val FieldShape = RoundedCornerShape(14.dp)
@@ -63,12 +65,22 @@ fun SpendemberTheme(content: @Composable () -> Unit) {
     }
 }
 
-/**
- * Switches this app between light and dark. Android remembers the choice, and redraws the app.
- * Choosing what the phone itself uses goes back to following the phone.
- */
+/** Switches this app between light and dark. Android remembers the choice, and redraws the app. */
 fun setDarkTheme(context: Context, dark: Boolean) {
-    val manager = context.getSystemService(UiModeManager::class.java)
-    val wanted = if (dark) UiModeManager.MODE_NIGHT_YES else UiModeManager.MODE_NIGHT_NO
-    manager.setApplicationNightMode(if (manager.nightMode == wanted) UiModeManager.MODE_NIGHT_AUTO else wanted)
+    context.getSystemService(UiModeManager::class.java)
+        .setApplicationNightMode(if (dark) UiModeManager.MODE_NIGHT_YES else UiModeManager.MODE_NIGHT_NO)
 }
+
+/** The app is light until the user chooses dark, also on a dark phone. Does something at the first start only. */
+internal fun startLight(context: Context) {
+    val prefs = context.getSharedPreferences("look", Context.MODE_PRIVATE)
+    if (prefs.getBoolean(STARTED, false)) return
+    prefs.edit { putBoolean(STARTED, true) }
+    // Up to version 0.5.0 the app followed the phone. Dark on a light phone was the user's own choice, so it stays.
+    val phoneIsLight = context.getSystemService(UiModeManager::class.java).nightMode == UiModeManager.MODE_NIGHT_NO
+    val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+    if (phoneIsLight && night == Configuration.UI_MODE_NIGHT_YES) return
+    setDarkTheme(context, dark = false)
+}
+
+private const val STARTED = "started"

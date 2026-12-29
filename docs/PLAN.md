@@ -232,7 +232,7 @@ Statements are read by fixed rules. The model chosen under "Who understands you"
 
 ## 7. App screens
 
-The look is warm paper by day and near black by night, with orange for main actions. Cards are soft fills without lines; only main buttons have an outline and a hard shadow. It follows the phone's light or dark setting until the switch on the top bar is used. Shared parts are in `ui/Components.kt`, `ui/InputField.kt` and `ui/theme/`.
+The look is warm paper by day and near black by night, with orange for main actions. Cards are soft fills without lines; only main buttons have an outline and a hard shadow. The app is light until the switch on the top bar is used. Widgets follow the phone's light or dark setting. Shared parts are in `ui/Components.kt`, `ui/InputField.kt` and `ui/theme/`.
 
 1. **Home:** available now, after dues, spent today and this month, items needing review
 2. **Entries:** search and filter; edit, split, attach a person, undo

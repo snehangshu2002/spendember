@@ -680,7 +680,7 @@ Open **Settings** with the button with two sliders at the top.
 
 ### Dark colours
 
-Tap the **moon** at the top to use dark colours. Tap the **sun** for light ones. At first the app uses the same colours as your phone. The widgets follow the colours of your phone.
+Tap the **moon** at the top to use dark colours. Tap the **sun** for light ones. The app starts light, also when your phone is dark, and remembers what you tap. Version 0.5.0 and older start with the colours of your phone. The widgets follow the colours of your phone.
 
 <img src="images/guide/home-dark.png" width="280" alt="Home in dark colours">
 

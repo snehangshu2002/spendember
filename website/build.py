@@ -57,7 +57,7 @@ TOUR = [
      "widgets", "The six Spendember widgets", "docs.html#8-home-screen-widgets"),
     ("Backup", "One locked file", "Save it where you like. It opens with your passphrase, or with a spare code on paper.",
      "restore-preview", "A backup compared with what is on the phone before restoring", "docs.html#10-backup-and-restore"),
-    ("Dark", "Easy on the eyes", "Dark colours with one tap, or the same as your phone.",
+    ("Dark", "Easy on the eyes", "Light at first, dark with one tap.",
      "home-dark", "Home in dark colours", "docs.html#dark-colours"),
 ]
 

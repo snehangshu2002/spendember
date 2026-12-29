@@ -18,7 +18,7 @@ This page says what Spendember keeps, what it sends, and what it cannot protect.
 | Accounts, entries, people, dues, budgets, repeating payments, widget buttons | Database in the app's private storage | Yes |
 | Keys for online providers | Separate files in private storage | Yes |
 | The two keys that lock your backups | Separate file in private storage | Yes |
-| App lock setting, voice language, provider and model choice, update check, dates of the last backup and reminder check | Small settings files in private storage | No |
+| App lock setting, whether the light colours were set, voice language, provider and model choice, update check, dates of the last backup and reminder check | Small settings files in private storage | No |
 | A downloaded update, until it is installed. Not in version 0.5.0 | A file in private storage | No. It is the public app file |
 
 The settings files hold no entries, amounts or people.
