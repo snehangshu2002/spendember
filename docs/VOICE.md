@@ -14,7 +14,7 @@ Nothing is saved or changed before you tap. A question changes nothing.
 
 You can mix Bengali and English, and write Bengali in English letters or in Bengali letters.
 
-> Say one payment at a time. Version 0.5.0 has a mistake: if one sentence holds several payments, it saves the first and loses the others. A shared bill is one payment, so it works.
+> With version 0.5.0, say one payment at a time. It has a mistake: if one sentence holds several payments, it saves the first and loses the others. Later versions show a card for each one, for example for "Lunch 120, chai 10, metro 25". A shared bill is one payment, so it works.
 
 ### If your phone does not know Bengali
 

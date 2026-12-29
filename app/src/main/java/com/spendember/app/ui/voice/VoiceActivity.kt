@@ -144,9 +144,11 @@ class VoiceActivity : ComponentActivity() {
     companion object {
         fun intent(context: Context): Intent = Intent(context, VoiceActivity::class.java)
 
+        // The view model finds these beside what it saves itself, so no name may be in SAVED_KEYS.
         internal const val EXTRA_FILL = "fill"
-        internal const val EXTRA_WORDS = "words"
+        internal const val EXTRA_WORDS = "typedWords"
         internal const val EXTRA_TYPING = "typing"
+        internal val EXTRAS = listOf(EXTRA_FILL, EXTRA_WORDS, EXTRA_TYPING)
         private const val SPOKEN = "spoken"
 
         /** The result when the box saved everything itself. */

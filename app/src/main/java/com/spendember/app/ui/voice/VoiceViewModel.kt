@@ -58,6 +58,9 @@ private const val EVENTS = "events"
 private const val POSITION = "position"
 private const val LANGUAGE = "language"
 
+/** What the view model keeps for a rebuilt screen. */
+internal val SAVED_KEYS = listOf(FORM, WORDS, SEVERAL, ASKED, EVENTS, POSITION)
+
 class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
     private val graph = (app as SpendemberApp).graph
     private val prefs = app.getSharedPreferences("voice", Context.MODE_PRIVATE)

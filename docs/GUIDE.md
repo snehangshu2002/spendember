@@ -366,7 +366,7 @@ Tap the **microphone** in the app or on a widget. In the box you can **add** som
 You can mix Bengali and English, and write Bengali in English letters or in Bengali letters. The [voice phrasebook](VOICE.md) has many more sentences.
 
 > [!IMPORTANT]
-> **Say one payment at a time.** Version 0.5.0 has a mistake with sentences that hold several payments, such as "Lunch 120, chai 10, metro 25". It saves the first one, then shows it again and forgets the others. If this happens, tap the **X**, look at **Entries**, and add the missing ones one by one. A shared bill, such as "Biriyani 900, Amit er kache 300 pabo", is one payment and works.
+> **With version 0.5.0, say one payment at a time.** In later versions you can say several, such as "Lunch 120, chai 10, metro 25", and check a card for each one. Version 0.5.0 has a mistake with such sentences. It saves the first one, then shows it again and forgets the others. If this happens, tap the **X**, look at **Entries**, and add the missing ones one by one. A shared bill, such as "Biriyani 900, Amit er kache 300 pabo", is one payment and works.
 
 ### Add something
 
@@ -739,7 +739,7 @@ Many phones do not know Bengali offline. Type the sentence, or see [If your phon
 Tap **Open app settings** in the voice box and allow the microphone. You can also type.
 
 **The app heard more than one amount.**
-Enter the right one on the card. Say only one payment at a time.
+Enter the right one on the card.
 
 **I forgot my passphrase.**
 Use the spare code from your paper. If you still have the app with your data, tap **Change passphrase and code** in **Settings** and make a new backup. If the phone **and** the passphrase **and** the code are gone, nobody can open the file.
