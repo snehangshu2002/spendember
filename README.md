@@ -67,7 +67,7 @@ Spendember is in active development.
 - **Budgets and reminders.** Monthly limits by category, repeating payments, and a notice when a due is late.
 - **Reports.** Spending by category, by calendar month or from salary to salary, next to the periods before. Save it as CSV or PDF.
 - **Backup.** One locked file, saved where you choose. It opens with your passphrase, or a spare code on paper.
-- **App lock.** Fingerprint, face or the phone's PIN. Widgets hide amounts and names, and can still add.
+- **App lock.** Fingerprint, face or the phone's PIN. Widgets hide your balance, spending, dues and names, and can still add.
 - **Ask your ledger.** "How much did I spend on food this month?" is answered by the app from your own entries.
 - **Mixed Bengali and English.** "Biryani 900, Amit er kache 300 pabo" becomes a shared bill with a due.
 - **Remembers your account.** A new entry starts with the account you used last.

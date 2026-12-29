@@ -647,9 +647,9 @@ When you come back after that time, the app shows only its name and **Unlock**. 
 | Questions and changes by voice | Ask for your fingerprint or PIN first |
 | Sentences that need your dues, such as "Rahul ke 500 dilam" | Also ask first, because the answer shows who owes money |
 | Notifications | Only say that something is due, without a name |
-| List of recent apps | Hides what is in Spendember, on Android 13 and newer |
+| List of recent apps | Hides what is in Spendember. After version 0.5.0, this works only on Android 13 and newer |
 
-You can take screenshots while the lock is on. Version 0.5.0 still blocks them.
+Version 0.5.0 blocks screenshots while the lock is on. Later versions allow them.
 
 The app lock protects the **screens**. If you remove the screen lock of your phone, the app lock turns off and the app tells you.
 

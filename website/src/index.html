@@ -67,7 +67,7 @@
         <path d="M96 88h42M156 88h10M96 102h34M152 102h14M96 116h46M156 116h10"/>
         <g class="wiggle"><path class="fill" d="M186 112h46q8 0 8 8v24q0 8-8 8h-28l-14 12v-12h-4q-8 0-8-8v-24q0-8 8-8z"/><path d="M194 126h30M194 138h20"/></g>
         <circle class="orange" cx="130" cy="142" r="9"/><path d="M130 138v8M126 142h8"/></svg></div>
-      <div class="body"><p class="num">02 / Add</p><h3>Add what you spend</h3><p>Tap a widget button, write “tea 20”, or say it in Bengali or English. You confirm before it is saved.</p></div></li>
+      <div class="body"><p class="num">02 / Add</p><h3>Add what you spend</h3><p>Write “tea 20”, or say it in Bengali or English, and check the card before you save. A widget button with a price saves with one tap.</p></div></li>
     <li class="card step reveal" style="--d:160ms">
       <div class="art"><svg viewBox="0 0 260 180" aria-hidden="true" class="ink">
         <path class="hatch" d="M52 154h158l12 9H66z"/>
@@ -92,7 +92,7 @@
       <div class="say-body"><p class="heard" id="heard"></p><div id="card" class="say-card" role="status"></div></div>
     </div>
     <ul class="ticks">
-      <li class="card reveal"><b>Nothing is saved without you.</b> Every sentence becomes a card to check first.</li>
+      <li class="card reveal"><b>Check it first.</b> A payment you say or type becomes a card. It is saved only when you tap.</li>
       <li class="card reveal" style="--d:60ms"><b>Ask questions.</b> “Rahul er kache koto pabo” shows what Rahul owes you.</li>
       <li class="card reveal" style="--d:120ms"><b>Change things.</b> “Delete the last tea” or “Set food budget to 3000”.</li>
       <li class="card reveal" style="--d:180ms"><b>Type it instead.</b> Every sentence also works as text, with no internet.</li>
@@ -105,13 +105,13 @@
   <div class="split plan-split">
     <div class="head reveal"><span class="stamp">03 · Safe to spend</span>
       <h2>An amount for <em class="serif">each day.</em></h2>
-      <p>What you have, less what you owe and the bills that are still to come, shared over the days until your salary. Move the sliders to see it work.</p>
+      <p>What you have, less what you owe and your repeating payments until then, shared over the days until your salary. Move the sliders to see it work.</p>
       <a class="btn" href="docs.html#salary-day-and-safe-to-spend">How it is worked out <svg class="arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
     <div class="card safe reveal" id="safe">
       <p class="num">Example</p>
       <p class="safe-sum"><output id="safe-day" for="s-have s-owe s-bills s-days">₹900</output> <span>a day</span></p>
       <div class="safe-bar" aria-hidden="true"><i class="b-owe"></i><i class="b-bills"></i><i class="b-left"></i></div>
-      <ul class="legend"><li class="l-owe">You owe</li><li class="l-bills">Bills to come</li><li class="l-left">Left for you</li></ul>
+      <ul class="legend"><li class="l-owe">You owe</li><li class="l-bills">Repeating payments</li><li class="l-left">Left for you</li></ul>
       <label for="s-have">Available now <b id="v-have">₹12,000</b></label><input id="s-have" type="range" min="0" max="40000" step="500" value="12000">
       <label for="s-owe">What you owe <b id="v-owe">₹1,000</b></label><input id="s-owe" type="range" min="0" max="10000" step="100" value="1000">
       <label for="s-bills">Repeating before your salary <b id="v-bills">₹2,000</b></label><input id="s-bills" type="range" min="0" max="15000" step="100" value="2000">
@@ -151,8 +151,8 @@
     <p>There is no account, no server of ours and no tracking. The app goes online only for things you turn on or ask for. This website counts no visits either.</p>
     <a class="btn" href="privacy.html">Privacy in detail <svg class="arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
   <div class="grid3">
-    <article class="card tilt lift reveal"><p class="num">A / On your phone</p><h3>Encrypted storage</h3><p>Your entries are kept in an encrypted database, on your phone only.</p></article>
-    <article class="card tilt lift reveal" style="--d:80ms"><p class="num">B / App lock</p><h3>Fingerprint, face or PIN</h3><p>With the lock on, widgets hide amounts and names, and you can still add a payment.</p></article>
+    <article class="card tilt lift reveal"><p class="num">A / On your phone</p><h3>Encrypted storage</h3><p>Your entries are kept in an encrypted database on your phone. The app never sends this list to anyone.</p></article>
+    <article class="card tilt lift reveal" style="--d:80ms"><p class="num">B / App lock</p><h3>Fingerprint, face or PIN</h3><p>With the lock on, widgets hide your balance, spending, dues and names. You can still add a payment.</p></article>
     <article class="card tilt lift reveal" style="--d:160ms"><p class="num">C / No SMS</p><h3>It does not read messages</h3><p>The app asks for the microphone and notifications. It works without both.</p></article>
   </div>
 </section>

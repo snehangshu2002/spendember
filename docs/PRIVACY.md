@@ -135,7 +135,7 @@ The [app lock](GUIDE.md#11-app-lock) asks for the fingerprint, face or screen lo
 | Adding by typing or voice from a widget | Still works. It can show names of accounts and categories, but not your saved people |
 | Questions and changes by voice | Ask for the unlock first |
 | Notifications about dues | No names. They can say how many are due |
-| Recent apps | The picture of the app is hidden on Android 13 and newer. On Android 12 it can still be seen |
+| Recent apps | The picture of the app is hidden on Android 13 and newer. On Android 12 it can still be seen, except in version 0.5.0, which hides it there too |
 
 Good to know:
 

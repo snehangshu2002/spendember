@@ -43,7 +43,7 @@ MARQUEE = ["Bank, cash and wallets", "Shared bills", "Who owes whom", "Safe to s
 TOUR = [
     ("Home", "Everything that needs a look", "What you have, what you spent, who is late and which budget is almost used, on one screen.",
      "home", "Home with the money available, spending and three notices", "docs.html#2-find-your-way-around"),
-    ("Entries", "Find any payment", "Search by name, note, person or category, or filter by kind. A deleted entry comes back with Undo.",
+    ("Entries", "Find any payment", "Search by name, note, person or category, or filter by kind. Deleted the wrong one? Tap Undo right away.",
      "entries", "The list of entries with search and filters", "docs.html#4-add-find-and-change-entries"),
     ("People", "Who owes whom", "Loans and shared bills become dues. Settle them in full or in parts, and see who is late.",
      "person", "What Rahul owes: original, paid and left, with the history", "docs.html#5-people-and-dues"),

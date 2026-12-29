@@ -98,18 +98,19 @@
 
   /* Sentences and the card the app makes of them. They are cases of the app's own tests. */
   const SAID = [
-    ['Biriyani 900, Amit er kache 300 pabo', 'Shared bill', '₹900', [['Name', 'Biriyani'], ['For', 'Food'], ['Your share', '₹600'], ['Amit owes you', '₹300']], 'Yes, save it'],
-    ['আজ বাজারে ৪৫০ টাকা খরচ হলো', 'Spent on Groceries', '₹450', [['Account', 'Cash']], 'Yes, save it'],
-    ['Rahul ke 3000 taka dilam, January te debe', 'Lent to Rahul', '₹3,000', [['Account', 'SBI'], ['Expected back by', '31 Jan']], 'Yes, save it'],
+    ['Biriyani 900, Amit er kache 300 pabo', 'Shared bill', '₹900', [['Name', 'Biriyani'], ['For', 'Food'], ['Your share', '₹600'], ['Amit owes you', '₹300'], ['Account', 'SBI']], 'Yes, save it'],
+    ['আজ বাজারে ৪৫০ টাকা খরচ হলো', 'Spent on Groceries', '₹450', [['Name', 'বাজার'], ['Account', 'Cash']], 'Yes, save it'],
+    ['Rahul ke 3000 taka dilam, January te debe', 'Lent to Rahul', '₹3,000', [['Account', 'SBI'], ['Expected back by', '31 Jan ' + (new Date().getFullYear() + (new Date().getMonth() ? 1 : 0))]], 'Yes, save it'],
     ['paid electricity bill 900', 'Spent on Bills', '₹900', [['Name', 'Electricity bill'], ['Account', 'SBI']], 'Yes, save it'],
     ['SBI ATM theke 2000 tullam', 'Moved between your accounts', '₹2,000', [['From', 'SBI'], ['To', 'Cash']], 'Yes, save it'],
-    ['Set food budget to 3000', 'Food budget', '₹3,000', [['Now', 'Not set'], ['New', '₹3,000 a month']], 'Yes, set it'],
+    ['Set food budget to 3000', 'Food budget', '', [['Now', 'Not set'], ['New', '₹3,000 a month']], 'Yes, set it'],
   ];
   const chips = $('#chips'), heard = $('#heard'), card = $('#card'), mic = $('#mic');
   let sayRun = 0;
   function showCard([, title, amount, lines, button]) {
     const box = make('div', 'made');
-    box.append(make('b', 'made-t', title), make('span', 'made-a', amount));
+    box.append(make('b', 'made-t', title));
+    if (amount) box.append(make('span', 'made-a', amount)); // a change shows only its lines
     lines.forEach(([k, v]) => { const p = make('p'); p.append(make('span', '', k), make('b', '', v)); box.append(p); });
     const ok = make('span', 'btn btn-accent', button); // a picture of the button, not a control
     ok.setAttribute('aria-hidden', 'true');

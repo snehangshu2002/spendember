@@ -27,7 +27,6 @@ Some phones cannot understand spoken Bengali without internet. You can still typ
 | Language | Say or type | The card shows |
 |---|---|---|
 | English | paid electricity bill 900 | Spent on Bills, ₹900 |
-| English | spent 2k on shoes | Spent on Shopping, ₹2,000 |
 | English letters | Cash e cha 20 taka | Spent on Food, ₹20, from Cash |
 | English letters | bus bhara 15 taka | Spent on Transport, ₹15 |
 | Bengali script | আজ বাজারে ৪৫০ টাকা খরচ হলো | Spent on Groceries, ₹450 |
@@ -126,7 +125,7 @@ You can use digits, such as 3000, 25,000 or 99.50. You can also use words.
 
 | Word | Meaning | Say or type | Amount |
 |---|---|---|---|
-| k | thousand, after digits | spent 2k on shoes | ₹2,000 |
+| k | thousand, after digits | spent 2k on shoes | ₹2,000. The card shows the name "K", so correct it with **Change details** |
 | hajar, হাজার | thousand | Rahul ke teen hajar taka dilam | ₹3,000 |
 | der, দেড় | one and a half | দেড় হাজার টাকা mobile recharge করলাম। | ₹1,500 |
 | arai, আড়াই | two and a half | আড়াই হাজার টাকা ভাড়া দিলাম। | ₹2,500 |
