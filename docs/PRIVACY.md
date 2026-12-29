@@ -6,7 +6,7 @@ This page says what Spendember keeps, what it sends, and what it cannot protect.
 
 - What you save stays on your phone, in an encrypted database.
 - There is no account, no server of ours, no ads and no analytics.
-- With the settings it starts with, the app goes online only when you tap **Check for updates** or **Update to version …**.
+- With the settings it starts with, the app goes online only when you tap **Check for updates**.
 - Online providers for voice are off until you enter your own key and choose one.
 - Backup files are encrypted. CSV and PDF files are not.
 - The app does not read SMS or bank accounts. It cannot send money.
@@ -19,7 +19,6 @@ This page says what Spendember keeps, what it sends, and what it cannot protect.
 | Keys for online providers | Separate files in private storage | Yes |
 | The two keys that lock your backups | Separate file in private storage | Yes |
 | App lock setting, whether the light colours were set, voice language, provider and model choice, update check, dates of the last backup and reminder check | Small settings files in private storage | No |
-| A downloaded update, until it is installed. Not in version 0.5.0 | A file in private storage | No. It is the public app file |
 
 The settings files hold no entries, amounts or people.
 
@@ -31,14 +30,13 @@ Android's own cloud backup and phone-to-phone copy are turned off for all app da
 
 ## 3. Permissions
 
-Android asks you about three permissions. The app works without them.
+Android asks you about two permissions. The app works without both.
 
 | Permission | Why | Does Android ask you? |
 |---|---|---|
 | Microphone (`RECORD_AUDIO`) | To hear a sentence that you say | Yes |
 | Notifications (`POST_NOTIFICATIONS`) | Late dues, repeating payments, old backups and new versions | Yes, on Android 13 and newer |
-| Install apps (`REQUEST_INSTALL_PACKAGES`) | To hand a new version of Spendember to Android's installer. Not in version 0.5.0 | Yes, at the first update in the app |
-| Internet (`INTERNET`) | Updates and online providers | No |
+| Internet (`INTERNET`) | Update checks and online providers | No |
 | Biometrics (`USE_BIOMETRIC`) | The app lock. Android checks your finger or face, and the app only learns if it passed | No |
 
 The finished app has five more entries that you do not see in [the app's own manifest](../app/src/main/AndroidManifest.xml). Libraries add them:
@@ -48,27 +46,15 @@ The finished app has five more entries that you do not see in [the app's own man
 | `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE` | Come with WorkManager, the Android library that runs the daily reminder and update checks |
 | `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | The app's own permission. It keeps other apps from sending it certain internal messages |
 
-The app does **not** ask for SMS, contacts, location, camera, calls or storage. When you save or open a file, Android's file picker gives the app only the file that you choose.
+The app does **not** ask for SMS, contacts, location, camera, calls, storage or permission to install apps. When you save or open a file, Android's file picker gives the app only the file that you choose.
 
 ## 4. When the app goes online
 
-### Updates
+### Checking for updates
 
 The app asks GitHub for the newest release when you tap **Check for updates**. If you turn on **Check for updates every day**, it also asks once a day. This is off at the start.
 
-The request holds the address of the project and the name "Spendember". It holds nothing from your entries, and not your phone model.
-
-If you tap **Update to version …**, the app downloads the file from GitHub. The request is just as small. GitHub sees your internet address, as with every download. The app never downloads an update without your tap.
-
-Before anything is installed:
-
-1. The app checks that the file is complete and has the checksum that GitHub gives for it.
-2. It checks that the file is Spendember, and newer than what you have.
-3. Android asks you. It refuses a file that is not signed with the same key as your app.
-
-The permission lets the app open Android's installer. It cannot install anything without your tap. You can take the permission back in the settings of your phone, under **Install unknown apps**. With **Use the browser instead** you do not need it.
-
-**In version 0.5.0** your browser does the download, and the app has no permission to install apps.
+The request holds the address of the project and the name "Spendember". It holds nothing from your entries, and not your phone model. Your browser does the download.
 
 ### Online providers
 
@@ -93,7 +79,6 @@ To stop, choose **Android, on this phone** and **Only the rules** in **Settings*
 | Address | Used for |
 |---|---|
 | `api.github.com` | Update check |
-| `github.com`, `release-assets.githubusercontent.com` | Download of an update. Not in version 0.5.0 |
 | `api.sarvam.ai` | Sarvam |
 | `api.openai.com` | OpenAI |
 | `generativelanguage.googleapis.com` | Google Gemini |
@@ -156,7 +141,7 @@ Good to know:
 
 - Anybody who knows the PIN of your phone can open the app lock.
 - The app stays open for the time you chose: **At once**, **1 minute** or **5 minutes**. Turning off the screen counts as leaving.
-- If the app sends you to a file picker, permission box, browser or installer, you have up to 10 minutes to come back without a lock.
+- If the app sends you to a file picker, permission box or browser, you have up to 10 minutes to come back without a lock.
 - If you remove the screen lock of your phone, the app lock turns itself off and tells you.
 - With the app lock **off**, a notification can name a person who is late. Amounts are never in it.
 

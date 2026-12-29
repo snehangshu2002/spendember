@@ -71,21 +71,12 @@ The app opens on **Home**. There is no account to make and nothing to sign in to
 
 1. Open **Settings** and go to **App updates**.
 2. Tap **Check for updates**.
-3. If there is a new version, tap **Update to version …**. The app downloads the file and checks it.
-4. Stay on this screen. Android's installer opens by itself. Tap **Update**.
-
-The first time, Android says that Spendember is not allowed to install apps. Tap **Settings** in that message, turn on **Allow from this source** and go back.
-
-Google Play Protect may also stop and offer to scan the app. This sends the app file to Google. It is your choice.
-
-If you left the screen during the download, come back to **App updates** and tap **Install version …**. If it does not work on your phone, tap **Use the browser instead** and open the downloaded file yourself.
-
-> [!NOTE]
-> **Version 0.5.0 and older cannot do this.** There you tap **Download version …**, your browser downloads the file, and you open it. After that update, the app does it itself.
+3. If there is a new version, tap **Download version …**. Your browser downloads the file.
+4. Open the file and tap **Update** or **Install**.
 
 Your entries stay. Do not uninstall the old version first, because that deletes your data.
 
-If you want the app to look by itself, turn on **Check for updates every day**. It then tells you about each new version once. It never downloads or installs anything by itself.
+If you want the app to look by itself, turn on **Check for updates every day**. It then tells you about each new version once. It never installs anything by itself.
 
 ---
 
@@ -703,7 +694,7 @@ If you see no notifications, open the settings of Android, then **Apps**, **Spen
 
 - Everything you save stays on your phone, in an encrypted form. There is no account and no server of ours.
 - There are no ads, and nobody counts what you do in the app.
-- The app does not go online by itself. It goes online only when you look for updates or download one, turn on the daily look for updates, or set up an online provider. More in [Privacy and security](PRIVACY.md).
+- The app does not go online by itself. It goes online only when you look for updates, turn on the daily look for updates, or set up an online provider. More in [Privacy and security](PRIVACY.md).
 - The app does **not** read your SMS, your bank account or your other apps. It cannot send money.
 - It asks for only two permissions: the microphone, for your voice, and notifications. The app works without both.
 - Backup files are encrypted. **CSV and PDF files are not.**
@@ -779,11 +770,8 @@ The widget could not read your data. Tap it to open the app.
 **Nothing happens when I look for updates.**
 You need internet. If the app says that GitHub got too many requests, try again in an hour.
 
-**The update does not download.**
-You need internet and enough free storage. Tap **Update to version …** again. It starts from the beginning. Or tap **Use the browser instead**.
-
 **Android does not install the update.**
-In the settings of your phone, look for **Install unknown apps** and allow it for Spendember. If that does not help, download the file from the [official page](https://github.com/snehangshu2002/spendember/releases/latest) and use the same kind of file as before. Make a backup before you try anything else. Uninstalling deletes your data.
+Download the file from the [official page](https://github.com/snehangshu2002/spendember/releases/latest) and use the same kind of file as before. Make a backup before you try anything else. Uninstalling deletes your data.
 
 **I found a mistake in the app.**
 Write to us in the [list of issues](https://github.com/snehangshu2002/spendember/issues). Everybody can read it, so do not put real names, amounts or screenshots with your own data in it.

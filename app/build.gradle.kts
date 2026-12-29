@@ -72,7 +72,7 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
-/** Fails the build if the app could talk to anything but the AI providers and the places updates come from. */
+/** Fails the build if the app could talk to anything but the AI providers and the place news of updates comes from. */
 abstract class CheckNetworkTask : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
@@ -92,7 +92,7 @@ abstract class CheckNetworkTask : DefaultTask() {
         val domains = Regex("<domain [^>]*>([^<]*)</domain>").findAll(config).map { it.groupValues[1].trim() }.toList()
         val allowed = listOf(
             "api.sarvam.ai", "api.openai.com", "generativelanguage.googleapis.com", "api.anthropic.com", "api.groq.com",
-            "openrouter.ai", "api.github.com", "github.com", "release-assets.githubusercontent.com",
+            "openrouter.ai", "api.github.com",
         )
         val problem = when {
             "android:networkSecurityConfig=\"@xml/network_security_config\"" !in manifest ->

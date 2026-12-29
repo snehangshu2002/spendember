@@ -68,7 +68,7 @@ FAQ = [
     ("Can it read my bank statement?", "Not yet. Work on this has started, but there is nothing to use on the screen so far."),
     ("Does voice work offline?", 'It can, if your phone knows the language offline. Many phones do not know Bengali. Then you can type the sentence, which always works offline. <a href="docs.html#if-your-phone-does-not-know-bengali">Other ways</a>'),
     ("What happens if I lose my phone?", 'Only a backup brings your data back, so save one outside the phone. <a href="docs.html#10-backup-and-restore">How to back up</a>'),
-    ("Why is it not in the Play Store?", "It is published on GitHub. The app can look for new versions there. After version 0.5.0 it also downloads them, and Android asks you before it installs one."),
+    ("Why is it not in the Play Store?", "It is published on GitHub. The app can look for new versions there, and your browser downloads them."),
     ("Is there an iPhone version?", "No. It needs a phone or tablet with Android 12 or newer."),
 ]
 

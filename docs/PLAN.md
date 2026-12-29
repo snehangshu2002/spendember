@@ -30,7 +30,7 @@ Spendember is a private money tracker for Android: one user, one phone, all data
 | Statement reading | Fixed rules | Predictable. A model could invent an amount. |
 | Voice parsing | Fixed rules, with a model at an online provider as an optional helper | The rules read every amount, so nothing is invented. See 5.4 for what the model may do |
 | Model on the phone | Removed after 0.3.2, kept in the `local-llm` branch | A download of 2.5 GB that still misheard Bengali was slower than typing, and its engine made up 23 MB of the 61 MB app |
-| Internet | **Off by default. Only for an online provider the user chose, or for app updates from GitHub** | The phone may not recognise Bengali offline, and some want help with unusual sentences. The network security config lists every address, and the build fails if that changes |
+| Internet | **Off by default. Only for an online provider the user chose, or asking GitHub for the newest version** | The phone may not recognise Bengali offline, and some want help with unusual sentences. The network security config lists every address, and the build fails if that changes |
 | Money values | Whole paise in a `Long`, never `Double` | No rounding errors |
 | Installation | The APK from GitHub releases, or `adb` from the laptop | No store account is needed |
 
@@ -245,7 +245,7 @@ The look is warm paper by day and near black by night, with orange for main acti
 
 ## 8. Privacy and safety
 
-- No analytics, crash uploader or ads. The `INTERNET` permission is for the online providers and for updates from GitHub. After version 0.5.0 the app downloads an update after a tap, checks it and hands it to Android's installer, which asks the user. This needs `REQUEST_INSTALL_PACKAGES`. The browser stays as a second way. The network security config lists the only addresses that are trusted, and an automated check fails the build if that changes.
+- No analytics, crash uploader or ads. The `INTERNET` permission is for the online providers and asking GitHub for the newest version. The browser downloads updates, so the app cannot install apps. The network security config lists the only addresses that are trusted, and an automated check fails the build if that changes.
 - Encrypted database, plus fingerprint or PIN lock.
 - `allowBackup=false`, so Android does not copy the data to the cloud automatically.
 - Offline speech recognition is done by a separate system service, and only the on-device recogniser is used. If it is unavailable, never switch silently to a provider (see 5.3). Never log a key, recordings, spoken words or what the model writes.
