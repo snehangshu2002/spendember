@@ -1,0 +1,2 @@
+three.js 0.185.0, unchanged, from https://www.npmjs.com/package/three (build/three.module.min.js and build/three.core.min.js).
+To update: take both files and LICENSE from the same version, and change this line.

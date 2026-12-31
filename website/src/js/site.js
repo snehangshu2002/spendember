@@ -1,25 +1,28 @@
-/* Shared by the home page and the documentation: theme, menu, progress bar, reveals. */
+/* Shared by the home page and the documentation: theme, menu, copying. */
 (function () {
   'use strict';
   const root = document.documentElement;
-  const $ = (s, el) => (el || document).querySelector(s);
-  const store = (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* private mode */ } };
+  const $ = (s) => document.querySelector(s);
 
-  const themeBtn = $('#theme');
+  const themeBtn = $('#theme'), tint = $('meta[name=theme-color]');
   if (themeBtn) {
-    const label = () => themeBtn.setAttribute('aria-label',
-      root.dataset.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+    const label = () => themeBtn.setAttribute('aria-label', root.dataset.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
     label();
     themeBtn.addEventListener('click', () => {
       root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
-      store('sp-theme', root.dataset.theme);
+      try { localStorage.setItem('sp-theme', root.dataset.theme); } catch (_) { /* private mode */ }
+      if (tint) tint.content = root.dataset.theme === 'dark' ? '#09090b' : '#f4f4f5';
       label();
+      dispatchEvent(new Event('sp-theme'));
     });
   }
 
   const menuBtn = $('#menu'), menu = $('#nav-links');
   if (menuBtn && menu) {
     const open = (on) => { menu.classList.toggle('open', on); menuBtn.setAttribute('aria-expanded', String(on)); };
+    const narrow = matchMedia('(max-width:480px)'), home = themeBtn.parentElement, after = themeBtn.nextElementSibling;
+    const settle = () => { if (narrow.matches) menu.append(themeBtn); else home.insertBefore(themeBtn, after); };
+    narrow.addEventListener('change', settle); settle();
     menuBtn.addEventListener('click', () => open(!menu.classList.contains('open')));
     menu.addEventListener('click', (e) => { if (e.target.closest('a')) open(false); });
     document.addEventListener('keydown', (e) => {
@@ -28,24 +31,10 @@
     document.addEventListener('click', (e) => { if (!e.target.closest('.nav')) open(false); });
   }
 
-  const nav = $('.nav'), bar = $('.progress');
-  let queued = false;
-  const onScroll = () => {
-    queued = false;
-    const max = root.scrollHeight - innerHeight;
-    if (nav) nav.classList.toggle('scrolled', scrollY > 20);
-    if (bar) bar.style.transform = `scaleX(${max > 0 ? Math.min(scrollY / max, 1) : 0})`;
-  };
-  addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  const nav = $('.nav');
+  const onScroll = () => nav.classList.toggle('scrolled', scrollY > 12);
+  addEventListener('scroll', onScroll, { passive: true });
   onScroll();
-
-  const reveals = document.querySelectorAll('.reveal');
-  if ('IntersectionObserver' in window) {
-    const io = new IntersectionObserver((es) => es.forEach((e) => {
-      if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
-    }), { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
-    reveals.forEach((el) => io.observe(el));
-  } else reveals.forEach((el) => el.classList.add('in'));
 
   /* Copies text; answers whether it worked, so that a button never claims a copy that failed. */
   window.spCopy = async (text) => {

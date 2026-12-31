@@ -36,40 +36,26 @@ BOOKS = [
      "How to build Spendember, how its ledger, voice rules, widgets and backups work, and how to contribute."),
 ]
 
-MARQUEE = ["Bank, cash and wallets", "Shared bills", "Who owes whom", "Safe to spend", "Budgets", "Repeating payments",
-           "Bengali and English", "Widgets", "Reports", "Encrypted backup", "App lock", "No account"]
-
-# (tab, heading, text, picture, picture description, where to read more)
-TOUR = [
-    ("Home", "Everything that needs a look", "What you have, what you spent, who is late and which budget is almost used, on one screen.",
-     "home", "Home with the money available, spending and three notices", "docs.html#2-find-your-way-around"),
-    ("Entries", "Find any payment", "Search by name, note, person or category, or filter by kind. Deleted the wrong one? Tap Undo right away.",
-     "entries", "The list of entries with search and filters", "docs.html#4-add-find-and-change-entries"),
-    ("People", "Who owes whom", "Loans and shared bills become dues. Settle them in full or in parts, and see who is late.",
-     "person", "What Rahul owes: original, paid and left, with the history", "docs.html#5-people-and-dues"),
-    ("Voice", "One sentence is enough", "Speak or type in Bengali, English or both. A card shows what was understood, and you confirm it.",
-     "voice-card", "A shared biryani bill read from one sentence", "voice.html"),
-    ("Answers", "Ask your own entries", "“How much did I spend on food this month?” The app counts the answer itself and lists the entries behind it.",
-     "voice-answer", "An answer about food spending with its entries", "voice.html"),
-    ("Reports", "See where it went", "By month or from salary to salary, by category, next to the periods before. Save it as CSV or PDF.",
-     "report", "The report of December with six months as bars", "docs.html#9-reports"),
-    ("Widgets", "Without opening the app", "Six widgets for the home screen: balance, quick add, dues, today, needs review, and one microphone.",
-     "widgets", "The six Spendember widgets", "docs.html#8-home-screen-widgets"),
-    ("Backup", "One locked file", "Save it where you like. It opens with your passphrase, or with a spare code on paper.",
-     "restore-preview", "A backup compared with what is on the phone before restoring", "docs.html#10-backup-and-restore"),
-    ("Dark", "Easy on the eyes", "Light at first, dark with one tap.",
-     "home-dark", "Home in dark colours", "docs.html#dark-colours"),
-]
+# The pictures here show the design that came after this release. The download button says so until there is a newer one.
+OLD_LOOK = (0, 6, 0)
 
 FAQ = [
-    ("Is it free?", 'Yes. Spendember is free and open source under the GPL-3.0 licence. There are no ads and nothing to buy.'),
-    ("Do I need an account?", "No. There is nothing to sign in to. Your entries stay on your phone, in an encrypted form."),
-    ("Does it read my SMS or connect to my bank?", "No. It does neither. You add your payments yourself, by typing, by voice or with a widget. It also cannot send money."),
-    ("Can it read my bank statement?", "Not yet. Work on this has started, but there is nothing to use on the screen so far."),
-    ("Does voice work offline?", 'It can, if your phone knows the language offline. Many phones do not know Bengali. Then you can type the sentence, which always works offline. <a href="docs.html#if-your-phone-does-not-know-bengali">Other ways</a>'),
-    ("What happens if I lose my phone?", 'Only a backup brings your data back, so save one outside the phone. <a href="docs.html#10-backup-and-restore">How to back up</a>'),
-    ("Why is it not in the Play Store?", "It is published on GitHub. The app can look for new versions there, and your browser downloads them."),
-    ("Is there an iPhone version?", "No. It needs a phone or tablet with Android 12 or newer."),
+    ("Cost and account", [
+        ("Is it free?", 'Yes. Spendember is free and open source under the GPL-3.0 licence. There are no ads and nothing to buy.'),
+        ("Do I need an account?", "No. There is nothing to sign in to. Your entries stay on your phone, in an encrypted form."),
+    ]),
+    ("Your data", [
+        ("Does it read my SMS or connect to my bank?", "No. It does neither. You add your payments yourself, by typing, by voice or with a widget. It also cannot send money."),
+        ("Can it read my bank statement?", "Not yet. Work on this has started, but there is nothing to use on the screen so far."),
+        ("What happens if I lose my phone?", 'Only a backup brings your data back, so save one outside the phone. <a href="docs.html#10-backup-and-restore">How to back up</a>'),
+    ]),
+    ("Voice", [
+        ("Does voice work offline?", 'Yes. If your phone does not know Bengali offline, get the speech model in Settings. It is a download of 71&nbsp;MB, and it hears Bengali and English on the phone. Typing a sentence always works offline. <a href="docs.html#if-your-phone-does-not-know-bengali">Other ways</a>'),
+    ]),
+    ("Install", [
+        ("Why is it not in the Play Store?", "It is published on GitHub. The app can look for new versions there, and your browser downloads them."),
+        ("Is there an iPhone version?", "No. It needs a phone or tablet with Android 12 or newer."),
+    ]),
 ]
 
 
@@ -83,10 +69,9 @@ def size(path):
     return struct.unpack(">II", data[16:24])
 
 
-def shot_img(name, alt, lazy=True):
-    w, h = size(DOCS / "images/guide" / f"{name}.png")
-    return (f'<img src="img/guide/{name}.png" alt="{html.escape(alt, quote=True)}" width="{w}" height="{h}"'
-            f'{" loading=lazy" if lazy else ""}>')
+def shot_img(name, alt, folder="guide"):
+    w, h = size(DOCS / "images" / folder / f"{name}.png")
+    return (f'<img src="img/{folder}/{name}.png" alt="{html.escape(alt, quote=True)}" width="{w}" height="{h}" loading="lazy" decoding="async">')
 
 
 def shell(page, home="", docs=False):
@@ -112,19 +97,19 @@ def downloads(release):
 
 
 def home_page(release):
-    strip = "<ul>" + "".join(f"<li>{f}</li>" for f in MARQUEE) + "</ul>"
-    tabs, panels = [], []
-    for i, (tab, title, text, pic, alt, link) in enumerate(TOUR):
-        tabs.append(f'<button type="button" role="tab" id="tab-{i}" aria-controls="panel-{i}" '
-                    f'aria-selected="{"false" if i else "true"}"{" tabindex=-1" if i else ""}>{tab}</button>')
-        w, h = size(DOCS / "images/guide" / f"{pic}.png")
-        panels.append(f'<div class="card tour-panel" role="tabpanel" id="panel-{i}" aria-labelledby="tab-{i}"{" hidden" if i else ""}>'
-                      f'<div><p class="num">{tab}</p><h3>{title}</h3><p>{text}</p><a href="{link}">Read more in the docs</a></div>'
-                      f'<figure class="stage{" flat" if w > h * .7 else ""}">{shot_img(pic, alt)}</figure></div>')
-    faq = "\n".join(f'<details class="card reveal"><summary>{q}</summary><p>{a}</p></details>' for q, a in FAQ)
+    links = downloads(release)
+    number = re.fullmatch(r"version (\d+)\.(\d+)\.(\d+)", links["VERSION"])
+    old = not number or tuple(map(int, number.groups())) <= OLD_LOOK
+    note = '<p class="fine">The pictures show the next version. This one still looks different.</p>' if number and old else ""
+    faq = "\n".join(f'<div class="topic"><h3>{topic}</h3><div>' + "".join(f"<details name=faq><summary>{q}</summary><p>{a}</p></details>" for q, a in items) + "</div></div>" for topic, items in FAQ)
+    faq = faq.replace("<details ", "<details open ", 1)
     page = read(SRC / "index.html")
-    for mark, text in {"HERO": read(SRC / "parts/hero.html"), "MARQUEE": strip + strip.replace("<ul>", '<ul aria-hidden="true">'),
-                       "TABS": "".join(tabs), "PANELS": "\n".join(panels), "FAQ": faq, **downloads(release)}.items():
+    for part in ("try", "more"):
+        page = page.replace(f"<!--{part.upper()}-->", read(SRC / f"parts/{part}.html").strip())
+    # <!--SHOT name|description--> is a full screen from docs/images/site, <!--GUIDE ...--> a picture of the user guide.
+    page = re.sub(r"<!--SHOT (\w+)\|(.+?)-->", lambda m: f'<figure class="phone">{shot_img(m[1], m[2], "site")}</figure>', page)
+    page = re.sub(r"<!--GUIDE ([\w-]+)\|(.+?)-->", lambda m: f"<figure>{shot_img(m[1], m[2])}</figure>", page)
+    for mark, text in {"FAQ": faq, "OLDLOOK": note, **links}.items():
         page = page.replace(f"<!--{mark}-->", text)
     return shell(page)
 
@@ -168,7 +153,7 @@ def document(source):
         name = Path(re.search(r'src="images/guide/([^"]+)"', m[1])[1]).stem
         alt = html.unescape(re.search(r'alt="([^"]*)"', m[1])[1])
         w, h = size(DOCS / "images/guide" / f"{name}.png")
-        return (f'<button type="button" class="shot {"wide" if w > h * .7 else "tall"} reveal" aria-label="Enlarge picture: '
+        return (f'<button type="button" class="shot {"wide" if w > h * .7 else "tall"}" aria-label="Enlarge picture: '
                 f'{html.escape(alt, quote=True)}">{shot_img(name, alt)}</button>')
     body = re.sub(r"(?:<p>)?\s*<img ([^>]+)>\s*(?:</p>)?", picture, body)
 
@@ -188,7 +173,7 @@ def document(source):
             parts.append((hid, plain, []))
         else:
             parts[-1][2].append((hid, plain))
-        stamp = f'<span class="stamp part">Part {num[1]}</span>' if num else ""
+        stamp = f'<span class="part">Part {num[1]}</span>' if num else ""
         return (f'<h{level} id="{hid}" data-title="{html.escape(plain, quote=True)}">{stamp}{text}'
                 f'<a class="hl" href="#{hid}" aria-label="Link to: {html.escape(short, quote=True)}">#</a></h{level}>')
     body = re.sub(r'<h([23]) id="([^"]+)">(.*?)</h\1>', heading, body, flags=re.S)
@@ -218,7 +203,7 @@ def check(pages):
     """Every link inside the site has to lead somewhere."""
     ids = {name: set(re.findall(r'\bid="([^"]+)"', text)) for name, text in pages.items()}
     for name, text in pages.items():
-        assert not re.search(r"<!--[A-Z0-9]+-->|\{(home|docs|title|description)\}", text), f"{name}: a placeholder was left"
+        assert not re.search(r"<!--[A-Z0-9]+( [^>]*)?-->|\{(home|docs|title|description)\}", text), f"{name}: a placeholder was left"
         for url in re.findall(r'(?:href|src)="([^"]+)"', text):
             if re.match(r"(https?:|mailto:|data:)", url):
                 continue
@@ -239,6 +224,13 @@ def main():
     for d in ("css", "js", "fonts", "img"):
         shutil.copytree(SRC / d, DIST / d)
     shutil.copytree(DOCS / "images/guide", DIST / "img/guide")
+    # Only the full screens that the home page has. The 3D story uses the same files.
+    screens = set(re.findall(r'img/site/([\w-]+\.png)', pages["index.html"]))
+    missing = {f"{n}.png" for n in re.findall(r"'(\w+)'", re.search(r"const SHOWN = \[(.*?)\]", read(SRC / "js/scene.js"))[1])} - screens
+    assert not missing, f"scene.js shows screens that index.html does not have: {missing}"
+    (DIST / "img/site").mkdir()
+    for name in sorted(screens):
+        shutil.copy(DOCS / "images/site" / name, DIST / "img/site")
     check(pages)
     for name, page in pages.items():
         (DIST / name).write_text(page, encoding="utf-8", newline="\n")

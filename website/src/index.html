@@ -1,195 +1,137 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Spendember: a private money tracker for Android</title>
-<meta name="description" content="Record spending in seconds, know who owes whom, and see what is safe to spend until the next salary. Free, open source, and your entries stay on your phone.">
+<meta name="description" content="Record a payment in seconds, know who owes whom, and see what is safe to spend until the next salary. Free, open source, and your entries stay on your phone.">
+<meta name="theme-color" content="#09090b">
 <meta property="og:title" content="Spendember: a private money tracker for Android">
-<meta property="og:description" content="Record spending in seconds, know who owes whom, and see what is safe to spend until the next salary.">
+<meta property="og:description" content="Record a payment in seconds, know who owes whom, and see what is safe to spend until the next salary.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://snehangshu2002.github.io/spendember/">
 <meta property="og:image" content="https://snehangshu2002.github.io/spendember/img/social.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="img/icon.png">
-<link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/schibsted-grotesk-600.woff2" as="font" type="font/woff2" crossorigin>
 <!--THEME-->
+<script>/* "live" is the 3D story. Without it the page is a finished, still one. */
+(function(d){try{var c=document.createElement('canvas');if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&innerHeight>=560&&c.getContext('webgl2'))d.classList.add('live')}catch(e){}})(document.documentElement)</script>
 <link rel="stylesheet" href="css/site.css">
 <link rel="stylesheet" href="css/home.css">
+<link rel="stylesheet" href="css/try.css">
+<link rel="stylesheet" href="css/more.css">
 </head>
 <body>
 <!--ICONS-->
 <a class="skip" href="#main">Skip to content</a>
-<div class="progress" aria-hidden="true"></div>
 <!--NAV-->
 <main id="main">
+<div class="film" id="film">
+<div class="stage" id="stage" aria-hidden="true">
+  <canvas></canvas>
+</div>
 
-<section class="hero wrap" id="hero">
-  <div class="hero-copy">
-    <h1><span class="w" style="--i:0">Know</span> <span class="w" style="--i:1">where</span> <span class="w" style="--i:2">your</span> <span class="w" style="--i:3">money</span> <span class="w" style="--i:4"><em class="serif">goes.<span class="under"><svg viewBox="0 0 300 40" aria-hidden="true"><path d="M6 16C70 32 180 34 284 18M258 4l28 13-20 21"/></svg></span></em></span></h1>
-    <p class="lead"><strong>Spendember</strong> records a payment in seconds, remembers who owes whom, and shows what is safe to spend until your next salary. Your entries stay on your phone.</p>
-    <div class="actions">
-      <a class="btn btn-accent" href="#download"><svg aria-hidden="true"><use href="#i-down"/></svg>Download free</a>
-      <a class="btn" href="https://github.com/snehangshu2002/spendember"><svg aria-hidden="true"><use href="#i-star"/></svg>Star on GitHub</a>
-      <a class="plain" href="docs.html">Read the guide</a>
-    </div>
-    <p class="fine">Free and open source. Android 12 or newer.</p>
+<section class="ch hero" id="hero">
+  <div class="copy here seen">
+    <h1>Tea, rent, and the ₹300 Amit owes&nbsp;you.</h1>
+    <p>Spendember records a payment in seconds, remembers who owes whom, and shows what is safe to spend until your next salary. Your entries stay on your phone.</p>
+    <div class="actions"><a class="btn btn-accent" href="#download"><svg aria-hidden="true"><use href="#i-down"/></svg>Download free</a><a class="btn" href="docs.html">Read the guide</a></div>
+    <p class="fine">Free and open source. Android&nbsp;12 or newer.</p>
   </div>
-  <div class="hero-art">
-    <!--HERO-->
-    <button class="replay" id="replay-hero" type="button"><svg aria-hidden="true"><use href="#i-replay"/></svg>Replay</button>
+  <figure class="art"><img src="img/cards.webp" width="944" height="1300" alt="A teal bank card, a blue glass wallet pass and a brown leather cash card" loading="lazy" fetchpriority="high"></figure>
+</section>
+
+<section class="ch" id="how" data-side="wide" data-low="bottom">
+  <div class="copy">
+    <h2>Start with your balances.</h2>
+    <div class="say-it"><p>Add your bank, your wallet and your cash with their balances. There is no sign&#8209;up, and the app needs no full card number and no bank password.</p>
+    <a class="more" href="docs.html#quick-start">Set it up, step by step</a></div>
   </div>
+  <!--SHOT accounts|The accounts screen: bank, wallet and cash as cards-->
 </section>
 
-<section class="strip" aria-label="What is in the app">
-  <div class="marquee"><!--MARQUEE--></div>
-  <button class="pause" id="pause" type="button" aria-pressed="false" aria-label="Pause moving elements"><svg class="p-on" aria-hidden="true"><use href="#i-pause"/></svg><svg class="p-off" aria-hidden="true"><use href="#i-play"/></svg></button>
+<section class="ch" id="balance" data-side="right" data-low="bottom">
+  <div class="copy">
+    <h2>See all your money in one&nbsp;balance.</h2>
+    <dl class="slip"><div><dt>SBI</dt><dd>88,071</dd></div><div><dt>Paytm</dt><dd>1,170</dd></div><div><dt>Cash</dt><dd>5,705</dd></div><div class="sum"><dt>Available now</dt><dd>₹94,946</dd></div></dl>
+    <p>Home shows what you have, what you spent today and this month, who is late, and which budget is almost used.</p>
+    <a class="more" href="docs.html#2-find-your-way-around">Find your way around</a>
+  </div>
+  <!--SHOT home|Home: the money available, the account cards and what needs a look-->
 </section>
 
-<section class="section wrap" id="how">
-  <div class="head reveal"><span class="stamp">01 · How it works</span>
-    <h2>Three steps.<br><em class="serif">No sign-up.</em></h2>
-    <p>Say what you have, add what you spend, and the app does the sums.</p></div>
-  <ol class="steps">
-    <li class="card step reveal">
-      <div class="art"><svg viewBox="0 0 260 180" aria-hidden="true" class="ink">
-        <path class="hatch" d="M44 152h176l14 10H58z"/>
-        <g class="peek"><rect class="fill" x="70" y="38" width="96" height="60" rx="6"/><circle cx="118" cy="66" r="13"/><path d="M80 48h8M148 88h8"/></g>
-        <g class="peek p2"><rect class="fill" x="96" y="52" width="96" height="60" rx="6"/><circle cx="144" cy="80" r="13"/><path d="M106 62h8M174 102h8"/></g>
-        <path class="orange" d="M40 76h172q10 0 10 10v56q0 10-10 10H50q-10 0-10-10z"/><path d="M40 76q0-8 9-10l22-5"/>
-        <path class="fill" d="M176 100h46v30h-46q-14 0-14-15t14-15z"/><circle class="orange" cx="180" cy="115" r="5"/><path d="M52 86h100M52 142h100" stroke-dasharray="5 6"/></svg></div>
-      <div class="body"><p class="num">01 / Accounts</p><h3>Say what you have</h3><p>Add your bank, wallet and cash with their balances. No full card number and no bank password is needed.</p></div></li>
-    <li class="card step reveal" style="--d:80ms">
-      <div class="art"><svg viewBox="0 0 260 180" aria-hidden="true" class="ink">
-        <path class="hatch" d="M74 158h112l12 9H88z"/>
-        <rect class="fill" x="82" y="16" width="96" height="144" rx="16"/><path d="M120 26h20"/>
-        <rect class="orange" x="92" y="38" width="76" height="34" rx="8"/><path d="M100 50h26M100 60h42"/>
-        <path d="M96 88h42M156 88h10M96 102h34M152 102h14M96 116h46M156 116h10"/>
-        <g class="wiggle"><path class="fill" d="M186 112h46q8 0 8 8v24q0 8-8 8h-28l-14 12v-12h-4q-8 0-8-8v-24q0-8 8-8z"/><path d="M194 126h30M194 138h20"/></g>
-        <circle class="orange" cx="130" cy="142" r="9"/><path d="M130 138v8M126 142h8"/></svg></div>
-      <div class="body"><p class="num">02 / Add</p><h3>Add what you spend</h3><p>Write “tea 20”, or say it in Bengali or English, and check the card before you save. A widget button with a price saves with one tap.</p></div></li>
-    <li class="card step reveal" style="--d:160ms">
-      <div class="art"><svg viewBox="0 0 260 180" aria-hidden="true" class="ink">
-        <path class="hatch" d="M52 154h158l12 9H66z"/>
-        <rect class="fill" x="50" y="34" width="150" height="120" rx="12"/><path class="orange" d="M62 34h126q12 0 12 12v18H50V46q0-12 12-12z"/><path d="M84 24v20M166 24v20"/>
-        <path d="M70 82h8M96 82h8M122 82h8M148 82h8M174 82h8M70 106h8M96 106h8M122 106h8M174 106h8M70 130h8M96 130h8"/>
-        <circle class="orange" cx="152" cy="106" r="11"/><path d="M147 106l4 4 7-8"/>
-        <g class="scan"><circle class="lens" cx="198" cy="134" r="24" style="fill-opacity:1"/><path d="M189 125h18M189 132h18M189 125h6q9 0 9 7t-9 7h-6l13 11"/></g></svg></div>
-      <div class="body"><p class="num">03 / Know</p><h3>Know what is left</h3><p>Set your salary day. The app shows an amount for each day until then, after dues and bills.</p></div></li>
-  </ol>
-  <div class="banner reveal"><p>Your spending is <em class="serif">nobody else's business.</em></p>
-    <a class="btn" href="docs.html#quick-start">Quick start <svg class="arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+<section class="ch" id="voice" data-side="left" data-low="top">
+  <div class="copy">
+    <h2>Add a payment by&nbsp;voice.</h2>
+    <p>“Biryani 900, Amit er kache 300 pabo” becomes a shared bill, and Amit owes you ₹300. Speak or type in Bengali, English or both. You check the card before anything is saved.</p>
+    <a class="more" href="voice.html">Open the phrasebook</a>
+  </div>
+  <!--SHOT voice|The voice box: a spoken sentence shown as a card to confirm-->
 </section>
 
-<section class="section wrap" id="voice">
-  <div class="head reveal"><span class="stamp">02 · Voice</span>
-    <h2>Say it the way you <em class="serif">talk.</em></h2>
-    <p>Bengali, English, or both in one sentence. Fixed rules read the amount, so an amount you did not say is never added. Try an example.</p></div>
-  <div class="split">
-    <div class="card window reveal" id="say">
-      <div class="win-bar"><span class="tab">Say it or ask</span><span class="mic" id="mic" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div>
-      <div class="chips" id="chips" role="group" aria-label="Example sentences"></div>
-      <div class="say-body"><p class="heard" id="heard"></p><div id="card" class="say-card" role="status"></div></div>
-    </div>
-    <ul class="ticks">
-      <li class="card reveal"><b>Check it first.</b> A payment you say or type becomes a card. It is saved only when you tap.</li>
-      <li class="card reveal" style="--d:60ms"><b>Ask questions.</b> “Rahul er kache koto pabo” shows what Rahul owes you.</li>
-      <li class="card reveal" style="--d:120ms"><b>Change things.</b> “Delete the last tea” or “Set food budget to 3000”.</li>
-      <li class="card reveal" style="--d:180ms"><b>Type it instead.</b> Every sentence also works as text, with no internet.</li>
-      <li class="card reveal" style="--d:240ms"><b>With version 0.5.0, one payment at a time.</b> Later versions show a card for each one. <a href="voice.html">Phrasebook</a></li>
+<section class="ch" id="plan" data-side="left" data-low="top" data-high>
+  <div class="copy">
+    <h2>Know what you can spend each&nbsp;day.</h2>
+    <p>Set your salary day. The app takes what you have, less what you owe and the repeating payments still to come, and shares it over the days until then.</p>
+    <a class="more" href="docs.html#salary-day-and-safe-to-spend">How it is worked out</a>
+  </div>
+  <!--SHOT plan|Plan: what is safe to spend each day, and the budgets-->
+</section>
+
+<section class="ch" id="split" data-side="wide" data-low="bottom">
+  <div class="copy">
+    <h2>Split a bill and see who owes&nbsp;you.</h2>
+    <div class="say-it"><p>Only your own share counts as spending. The rest waits under People until each friend has paid you back, in full or in parts. Loans wait there too, and you see who is late.</p>
+    <a class="more" href="docs.html#share-a-bill-that-you-paid">Share a bill that you paid</a></div>
+  </div>
+  <!--SHOT people|People: what to receive and what to pay, for each person-->
+</section>
+
+<section class="ch" id="reports" data-side="top" data-low="top">
+  <div class="copy">
+    <h2>See your spending by month and&nbsp;category.</h2>
+    <div class="say-it"><p>By month or from salary to salary, by category, next to the periods before. Save a report as CSV or PDF when you need one.</p>
+    <a class="more" href="docs.html#9-reports">What the reports show</a></div>
+  </div>
+  <!--SHOT report|A report: spending by month and by category-->
+</section>
+
+<section class="ch" id="privacy" data-side="right" data-low="bottom">
+  <div class="copy">
+    <h2>Your entries stay on your&nbsp;phone.</h2>
+    <p>There is no account, no server of ours and no tracking. The app goes online only for things you turn on or ask for.</p>
+    <ul class="facts">
+      <li>Entries are kept in an encrypted database on your phone.</li>
+      <li>With the app lock on, widgets hide your balance, spending, dues and names.</li>
+      <li>It does not read your SMS or connect to your bank.</li>
     </ul>
+    <a class="more" href="privacy.html">Privacy in detail</a>
   </div>
 </section>
 
-<section class="section wrap" id="plan">
-  <div class="split plan-split">
-    <div class="head reveal"><span class="stamp">03 · Safe to spend</span>
-      <h2>An amount for <em class="serif">each day.</em></h2>
-      <p>What you have, less what you owe and your repeating payments until then, shared over the days until your salary. Move the sliders to see it work.</p>
-      <a class="btn" href="docs.html#salary-day-and-safe-to-spend">How it is worked out <svg class="arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
-    <div class="card safe reveal" id="safe">
-      <p class="num">Example</p>
-      <p class="safe-sum"><output id="safe-day" for="s-have s-owe s-bills s-days">₹900</output> <span>a day</span></p>
-      <div class="safe-bar" aria-hidden="true"><i class="b-owe"></i><i class="b-bills"></i><i class="b-left"></i></div>
-      <ul class="legend"><li class="l-owe">You owe</li><li class="l-bills">Repeating payments</li><li class="l-left">Left for you</li></ul>
-      <label for="s-have">Available now <b id="v-have">₹12,000</b></label><input id="s-have" type="range" min="0" max="40000" step="500" value="12000">
-      <label for="s-owe">What you owe <b id="v-owe">₹1,000</b></label><input id="s-owe" type="range" min="0" max="10000" step="100" value="1000">
-      <label for="s-bills">Repeating before your salary <b id="v-bills">₹2,000</b></label><input id="s-bills" type="range" min="0" max="15000" step="100" value="2000">
-      <label for="s-days">Days until your salary <b id="v-days">10</b></label><input id="s-days" type="range" min="1" max="31" step="1" value="10">
-    </div>
+<div class="sheet" id="sheet">
+<!--TRY-->
+
+<!--MORE-->
+</div>
+
+<section class="ch last" id="download" data-side="left" data-low="bottom">
+  <div class="copy">
+    <h2>Download Spendember.</h2>
+    <p>It is free and open source under the GPL&#8209;3.0 licence. Get the app file from GitHub and open it on your phone.</p>
+    <div class="actions"><a class="btn btn-accent" href="<!--APK-->"><svg aria-hidden="true"><use href="#i-down"/></svg>Download for Android</a></div>
+    <p class="fine">For Android&nbsp;12 or newer, <!--VERSION-->. <a href="docs.html#install">How to install it</a></p>
+    <p class="fine">An old 32&#8209;bit phone needs <a href="<!--APK32-->">this file</a>. <a href="https://github.com/snehangshu2002/spendember/releases">All versions</a></p>
+    <!--OLDLOOK-->
   </div>
 </section>
-
-<section class="section wrap" id="split">
-  <div class="split">
-    <div class="card window bill reveal" id="bill">
-      <div class="win-bar"><span class="tab">Dinner, ₹900</span><span class="num">You paid</span></div>
-      <div class="bill-body"><div class="people" id="people" role="group" aria-label="Who shared the bill"></div>
-        <svg id="pie" viewBox="0 0 200 200" aria-hidden="true"></svg>
-        <ul class="shares" id="shares" aria-live="polite"></ul></div>
-    </div>
-    <div class="head reveal"><span class="stamp">04 · Shared bills</span>
-      <h2>You paid. <em class="serif">Everyone owes.</em></h2>
-      <p>Only your own share counts as spending. The rest waits under People until each friend has paid you back, in full or in parts. Tap a name to add or remove it.</p>
-      <a class="btn" href="docs.html#share-a-bill-that-you-paid">Share a bill <svg class="arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
-  </div>
-</section>
-
-<section class="section wrap" id="features">
-  <div class="head reveal"><span class="stamp">05 · Features</span>
-    <h2>Look inside <em class="serif">the app.</em></h2>
-    <p>These are pictures of the real app, filled with invented names and amounts.</p></div>
-  <div class="tour reveal" id="tour">
-    <div class="tour-tabs" role="tablist" aria-label="Parts of the app"><!--TABS--></div>
-    <!--PANELS-->
-  </div>
-</section>
-
-<section class="section wrap" id="privacy">
-  <div class="head reveal"><span class="stamp">06 · Privacy</span>
-    <h2>Your money stays <em class="serif">your matter.</em></h2>
-    <p>There is no account, no server of ours and no tracking. The app goes online only for things you turn on or ask for. This website counts no visits either.</p>
-    <a class="btn" href="privacy.html">Privacy in detail <svg class="arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
-  <div class="grid3">
-    <article class="card tilt lift reveal"><p class="num">A / On your phone</p><h3>Encrypted storage</h3><p>Your entries are kept in an encrypted database on your phone. The app never sends this list to anyone.</p></article>
-    <article class="card tilt lift reveal" style="--d:80ms"><p class="num">B / App lock</p><h3>Fingerprint, face or PIN</h3><p>With the lock on, widgets hide your balance, spending, dues and names. You can still add a payment.</p></article>
-    <article class="card tilt lift reveal" style="--d:160ms"><p class="num">C / No SMS</p><h3>It does not read messages</h3><p>The app asks for the microphone and notifications. It works without both.</p></article>
-  </div>
-</section>
-
-<section class="panel-wrap wrap" id="scope">
-  <div class="panel reveal"><span class="stamp">07 · Honest list</span>
-    <h2>What it does, and what <em class="serif">not yet.</em></h2>
-    <div class="cols">
-      <div><h3>It does this</h3><ul><li>Bank, cash and wallet balances</li><li>Shared bills, loans and dues</li><li>Budgets and repeating payments</li><li>Six home screen widgets</li><li>Reports, as CSV and PDF too <small>these files are not encrypted</small></li></ul></div>
-      <div><h3>Not yet</h3><ul><li>Reading bank statements</li><li>Credit card accounts</li><li>Your own categories</li><li>The same data on two phones</li><li>Screens in Bengali <small>you can speak and type it</small></li></ul></div>
-    </div></div>
-</section>
-
-<section class="section wrap" id="download">
-  <div class="head center reveal"><span class="stamp">08 · Download</span>
-    <h2>Free to use. <em class="serif">Yours to change.</em></h2>
-    <p>Spendember is open source under the GPL-3.0 licence. Get the app file from GitHub and open it on your phone.</p></div>
-  <div class="dl-cards">
-    <article class="card dl reveal"><h3>Android</h3><p>Android 12 or newer, <!--VERSION--></p>
-      <a class="btn btn-accent" href="<!--APK-->"><svg aria-hidden="true"><use href="#i-down"/></svg>Download the app</a>
-      <ul><li><a href="<!--APK-->"><code>spendember.apk</code></a> Nearly every phone</li><li><a href="<!--APK32-->"><code>armeabi-v7a.apk</code></a> Only old 32-bit phones</li></ul>
-      <p class="fine">Android may ask you to allow your browser to install apps. <a href="docs.html#install">Installing, step by step</a></p></article>
-  </div>
-  <p class="fine dl-all"><a href="https://github.com/snehangshu2002/spendember/releases">All versions and files</a></p>
-</section>
-
-<section class="section wrap" id="faq">
-  <div class="head center reveal"><span class="stamp">09 · FAQ</span><h2>Common questions.<br><em class="serif">Straight</em> answers.</h2></div>
-  <div class="faq"><!--FAQ--></div>
-</section>
-
-<section class="wrap"><div class="cta reveal">
-  <h2>Start with your next <em class="serif">tea.</em></h2><p>One payment takes a few seconds.</p>
-  <div class="actions"><a class="btn" href="#download">Download free <svg class="arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a><a class="btn" href="docs.html">Read the guide</a></div></div></section>
+</div>
 </main>
 <!--FOOT-->
 <script src="js/site.js"></script>
 <script src="js/home.js"></script>
+<script type="module" src="js/try.js"></script>
+<script type="module" src="js/more.js"></script>
 </body>
 </html>
