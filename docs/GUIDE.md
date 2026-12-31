@@ -522,11 +522,11 @@ All widgets except **Needs review** have a microphone or a **Speak** button.
 
 - **A button with a price**, such as "Tea ₹20", saves at once. The widget then says **Tea added** with an **Undo** button.
 - **A button with …** asks for the amount first.
-- **Custom** opens a small box for any other spending. Enter the amount, what it was, the category and the account. Or write one line, such as "Biryani 180 from bank", and tap the tick. Turn on **Save as a widget button** to keep it as a button.
+- **Custom** opens a small box for any other spending. Enter the amount and what it was, and scroll down for the category and the account. Or write one line, such as "Biryani 180 from bank", and tap the tick. Turn on **Save as a widget button** to keep it as a button.
 
 You need a cash account for this widget. The app makes one at the start.
 
-<img src="images/guide/quick-add-box.png" width="280" alt="The Quick add box with amount, name, category, account and number pad">
+<img src="images/guide/quick-add-box.png" width="280" alt="The Quick add box: the amount, the number pad, one line to type or say, and what it was">
 
 You make the buttons under [Plan](#widget-buttons). On some phones you can also touch and hold the widget and tap the small pencil.
 

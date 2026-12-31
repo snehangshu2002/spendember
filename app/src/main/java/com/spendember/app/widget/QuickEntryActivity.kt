@@ -59,6 +59,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.spendember.app.MainActivity
 import com.spendember.app.SpendemberApp
 import com.spendember.app.ledger.Balances
@@ -93,6 +95,7 @@ import kotlinx.coroutines.launch
  */
 class QuickEntryActivity : ComponentActivity() {
     private val model by viewModels<QuickEntryViewModel>()
+    private var keyboardOpen by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -100,11 +103,16 @@ class QuickEntryActivity : ComponentActivity() {
         setContent {
             SpendemberTheme {
                 HoldBackUntilLocked()
-                QuickEntry(model, onClose = ::finish, onOpenApp = ::openApp)
+                QuickEntry(model, keyboardOpen, onClose = ::finish, onOpenApp = ::openApp)
             }
         }
         window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         window.setGravity(Gravity.BOTTOM)
+        // The window makes room for the keyboard itself and does not tell its content, so this asks the window.
+        ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { view, insets ->
+            keyboardOpen = insets.isVisible(WindowInsetsCompat.Type.ime())
+            ViewCompat.onApplyWindowInsets(view, insets)
+        }
     }
 
     private fun openApp() {
@@ -140,7 +148,7 @@ class QuickEntryActivity : ComponentActivity() {
 }
 
 @Composable
-private fun QuickEntry(model: QuickEntryViewModel, onClose: () -> Unit, onOpenApp: () -> Unit) {
+private fun QuickEntry(model: QuickEntryViewModel, keyboardOpen: Boolean, onClose: () -> Unit, onOpenApp: () -> Unit) {
     LaunchedEffect(model.done) {
         if (model.done) onClose()
     }
@@ -178,7 +186,7 @@ private fun QuickEntry(model: QuickEntryViewModel, onClose: () -> Unit, onOpenAp
                 }
                 data == null -> Hint("Opening your ledger")
                 hidden -> LockedPart("This shows what is owed to you, so it needs your fingerprint or PIN.")
-                personId == null -> SpendingForm(model, data, onOpenApp)
+                personId == null -> SpendingForm(model, data, keyboardOpen, onOpenApp)
                 else -> ReceivedForm(model, data, personId)
             }
         }
@@ -188,7 +196,7 @@ private fun QuickEntry(model: QuickEntryViewModel, onClose: () -> Unit, onOpenAp
 }
 
 @Composable
-private fun SpendingForm(model: QuickEntryViewModel, data: LedgerSnapshot, onOpenApp: () -> Unit) {
+private fun SpendingForm(model: QuickEntryViewModel, data: LedgerSnapshot, keyboardOpen: Boolean, onOpenApp: () -> Unit) {
     if (cashAccount(data) == null) {
         // Nothing to save into: the app can set up an account.
         LaunchedEffect(Unit) { onOpenApp() }
@@ -212,6 +220,10 @@ private fun SpendingForm(model: QuickEntryViewModel, data: LedgerSnapshot, onOpe
             }
         }
     }
+    // The keys come right after the amount, so that it can be typed as soon as the box opens, also on a short screen.
+    AmountBox(model.amount)
+    // The phone's keyboard needs the room, so that the field being typed in stays in sight.
+    if (!keyboardOpen) Pad(model)
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         InputField(
             value = model.line,
@@ -226,7 +238,6 @@ private fun SpendingForm(model: QuickEntryViewModel, data: LedgerSnapshot, onOpe
             IconButton(Icons.Check, "Fill in", { model.read { words -> voice.launch(VoiceActivity.fillIntent(context, words)) } })
         }
     }
-    AmountBox(model.amount)
     InputField(
         value = model.name,
         onValueChange = { model.rename(it) },
@@ -264,7 +275,6 @@ private fun SpendingForm(model: QuickEntryViewModel, data: LedgerSnapshot, onOpe
             columns = 2,
         )
     }
-    Pad(model)
 }
 
 @Composable
