@@ -14,6 +14,7 @@ import com.spendember.app.ledger.LedgerWriter
 import com.spendember.app.report.ReportExporter
 import com.spendember.app.update.Updater
 import com.spendember.app.voice.SmartReader
+import com.spendember.app.voice.SpeechModel
 import com.spendember.app.widget.RefreshingLedgerWriter
 import java.time.Clock
 import java.time.ZoneId
@@ -35,6 +36,7 @@ class AppGraph(context: Context, private val onLedgerChanged: () -> Unit = {}) {
     }
 
     val smartReader: SmartReader by lazy { SmartReader(appContext) }
+    val speechModel: SpeechModel by lazy { SpeechModel(appContext) }
     val updater: Updater by lazy { Updater(appContext) }
     val reportExporter: ReportExporter by lazy { ReportExporter(appContext) }
 

@@ -27,6 +27,7 @@ import com.spendember.app.ui.SectionTitle
 import com.spendember.app.ui.Warning
 import com.spendember.app.ui.theme.Tone
 import com.spendember.app.voice.Hearing
+import com.spendember.app.voice.ModelState
 import com.spendember.app.voice.Provider
 import com.spendember.app.voice.Understanding
 
@@ -40,7 +41,7 @@ internal fun ModelSettings(models: ModelChoices) {
         Section("Voice", "entry") {
             Hint("Android hears you, and fixed rules read the sentence. This is free, works on this phone and sends nothing.")
             Hint(
-                "Many phones do not know Bengali offline. Then type the sentence, or tap the microphone on your keyboard: " +
+                "Many phones do not know Bengali offline. Then get the speech model below, type the sentence, or tap the microphone on your keyboard: " +
                     "it writes what you say, but the maker of the keyboard may get your voice.",
             )
         }
@@ -50,6 +51,7 @@ internal fun ModelSettings(models: ModelChoices) {
             Hint(
                 when (val now = models.hearing) {
                     is Hearing.Online -> "Every recording goes to ${now.provider.label}."
+                    Hearing.Model -> "Recordings stay on this phone. Nothing is sent."
                     Hearing.Android -> "Recordings stay on this phone, but many phones do not know Bengali offline."
                 },
             )
@@ -64,11 +66,38 @@ internal fun ModelSettings(models: ModelChoices) {
             )
         }
     }
+    if (models.speechModel.works) SpeechModelSettings(models)
     Providers(models)
+}
+
+/** Gets or removes the model that hears on the phone. */
+@Composable
+private fun SpeechModelSettings(models: ModelChoices) = Section("Speech model,", "on this phone") {
+    val model = models.speechModel
+    val size = "${model.downloadBytes / 1_000_000} MB"
+    when (val state = model.state) {
+        ModelState.Ready -> {
+            Hint("TinyASR is on this phone and hears Bengali and English without internet. Check the amount: it can mishear, like any other.")
+            PillButton("Remove the speech model", { models.removeSpeechModel() }, Modifier.fillMaxWidth(), kind = ButtonKind.DANGER)
+        }
+        is ModelState.Getting -> {
+            Hint("Getting it: ${(state.done * 100).toInt()} of 100. You can leave this page, but keep the app open.")
+            PillButton("Stop", { model.cancel() }, Modifier.fillMaxWidth())
+        }
+        ModelState.Missing, is ModelState.Failed -> {
+            Hint(
+                "TinyASR hears Bengali and English without internet, and no recording leaves this phone. It is free. " +
+                    "The download is $size and comes from Hugging Face, which sees your internet address but nothing from your entries.",
+            )
+            if (state is ModelState.Failed) ErrorText(state.message)
+            PillButton("Get the speech model ($size)", { models.getSpeechModel() }, Modifier.fillMaxWidth(), kind = ButtonKind.ACCENT)
+        }
+    }
 }
 
 private fun nameOf(who: Hearing): String = when (who) {
     Hearing.Android -> "Android, on this phone"
+    Hearing.Model -> "TinyASR, on this phone"
     is Hearing.Online -> "${who.provider.label}, online"
 }
 

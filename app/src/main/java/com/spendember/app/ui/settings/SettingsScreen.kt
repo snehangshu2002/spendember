@@ -8,10 +8,12 @@ import com.spendember.app.SpendemberApp
 import com.spendember.app.backup.BackupController
 import com.spendember.app.ui.TaskScreen
 import com.spendember.app.voice.SmartReader
+import com.spendember.app.voice.SpeechModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-class SettingsViewModel(smart: SmartReader) : ViewModel() {
-    val models = ModelChoices(viewModelScope, smart)
+class SettingsViewModel(smart: SmartReader, speech: SpeechModel, appScope: CoroutineScope) : ViewModel() {
+    val models = ModelChoices(viewModelScope, smart, speech, appScope)
 }
 
 @Composable

@@ -7,6 +7,7 @@ import com.spendember.app.voice.Hearing
 import com.spendember.app.voice.OnlineException
 import com.spendember.app.voice.Provider
 import com.spendember.app.voice.SmartReader
+import com.spendember.app.voice.SpeechModel
 import com.spendember.app.voice.Understanding
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -15,14 +16,20 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Who hears the user and who understands: this phone alone, or a provider. Main thread only. */
-class ModelChoices(private val scope: CoroutineScope, private val smart: SmartReader) {
+class ModelChoices(
+    private val scope: CoroutineScope,
+    private val smart: SmartReader,
+    val speechModel: SpeechModel,
+    /** For the download, which goes on when Settings is closed. */
+    private val appScope: CoroutineScope,
+) {
     // ---------- The two choices ----------
 
     val hearing: Hearing get() = smart.hearing
 
     /** What can be chosen right now. A provider needs a key first. */
     val hearingOptions: List<Hearing>
-        get() = listOf(Hearing.Android) +
+        get() = listOf(Hearing.Android) + listOf(Hearing.Model).filter { speechModel.isReady || hearing == it } +
             Provider.entries.filter { it.hears && (hasKey(it) || hearing == Hearing.Online(it)) }.map { Hearing.Online(it) }
 
     fun choose(next: Hearing) = smart.chooseHearing(next)
@@ -37,6 +44,16 @@ class ModelChoices(private val scope: CoroutineScope, private val smart: SmartRe
         }
 
     fun choose(next: Understanding) = smart.chooseUnderstanding(next)
+
+    // ---------- The model on the phone ----------
+
+    /** Getting it means wanting to use it. */
+    fun getSpeechModel() = speechModel.download(appScope) { choose(Hearing.Model) }
+
+    fun removeSpeechModel() {
+        if (hearing == Hearing.Model) choose(Hearing.Android)
+        appScope.launch { speechModel.remove() }
+    }
 
     // ---------- Providers ----------
 

@@ -35,7 +35,7 @@ class OnDeviceSpeech(private val context: Context) : SpeechInput {
         release()
         partial = ""
         if (!isAvailable()) {
-            state = SpeechState.Failed("This phone cannot turn speech into text offline. Type it below, or speak with your keyboard's microphone.")
+            state = SpeechState.Failed("This phone cannot turn speech into text offline. Get the speech model in Settings, or type it below.")
             return
         }
         try {
@@ -131,7 +131,7 @@ class OnDeviceSpeech(private val context: Context) : SpeechInput {
             "This language is not on your phone yet.", canDownload = Build.VERSION.SDK_INT >= 33,
         )
         SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ->
-            SpeechState.Failed("Your phone does not know this language offline. Type it below, or speak with your keyboard's microphone.")
+            SpeechState.Failed("Your phone does not know this language offline. Get the speech model in Settings, or type it below.")
         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> SpeechState.Failed("The microphone is not allowed.")
         SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> SpeechState.Failed("The microphone is busy. Try again.")
         else -> SpeechState.Failed("Could not listen. Try again, or type the sentence.")

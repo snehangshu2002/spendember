@@ -10,7 +10,7 @@ class HearingTest {
 
     @Test
     fun everyChoiceIsKept() {
-        val all = listOf(Hearing.Android) + Provider.entries.filter { it.hears }.map { Hearing.Online(it) }
+        val all = listOf(Hearing.Android, Hearing.Model) + Provider.entries.filter { it.hears }.map { Hearing.Online(it) }
         all.forEach { assertEquals(it, hearingFrom(it.saved)) }
         assertEquals(all.size, all.map { it.saved }.toSet().size)
     }

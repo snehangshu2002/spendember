@@ -7,7 +7,8 @@ This page explains how Spendember is built, where things are in the code, and wh
 You need:
 
 - Java 21. Android Studio brings its own copy.
-- The Android SDK with platform 36.
+- The Android SDK with platform 36, and NDK 28.2.13676358 (**SDK Manager > SDK Tools > NDK**).
+- [Rust](https://rustup.rs), with `cargo` on the path. It gets the right version by itself at the first build.
 - Git.
 
 The app runs on Android 12 (API 31) and newer. The Gradle wrapper is in the project. Library versions are in [libs.versions.toml](../gradle/libs.versions.toml).
@@ -189,7 +190,7 @@ SQLCipher encrypts the database with a random 32-byte key. A key in the Android 
 
 A sentence is spoken or typed. Then:
 
-1. **Hear.** Android's on-device recogniser turns speech into text. If the user chose a provider to hear, that provider gets the recording instead.
+1. **Hear.** Android's on-device recogniser turns speech into text. If the user chose a provider to hear, that provider gets the recording instead. If the user got the speech model, [SpeechModel.kt](../app/src/main/java/com/spendember/app/voice/SpeechModel.kt) hears on the phone.
 2. **Sort.** [Commands.kt](../app/src/main/java/com/spendember/app/voice/Commands.kt) decides if the sentence is a question, a change, or something to add.
 3. **Read.** `VoiceParser` finds amounts, people, accounts and dates. [Events.kt](../app/src/main/java/com/spendember/app/voice/Events.kt) makes one event for each amount, and keeps a shared bill as one event.
 4. **Ask a provider, only if needed.** This happens only if the user chose a model. It is asked when the rules are not sure, or when spending has no category.
@@ -339,6 +340,12 @@ tools\gw.cmd connectedDebugAndroidTest
 ```
 
 GitHub does not run these tests. The only workflow is the release, and it runs the unit tests. Run both kinds yourself before a change to the database, backup or encryption.
+
+### The speech model
+
+[native/speech](../native/speech/src/lib.rs) is a small bridge in Rust to the TinyASR library, which is copied to [native/tinyasr](../native/tinyasr/ORIGIN.md). Gradle builds it for each processor. The model files are not in the APK: `SpeechModel.kt` downloads them from one fixed version and checks their SHA-256.
+
+`SpeechModelTest` checks the download with invented files. Its last test uses the real model and runs only with `-e realModel true`.
 
 ## 14. Releases and signing
 

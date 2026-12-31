@@ -266,6 +266,12 @@ class VoiceParser(
                         j++
                     }
                     if (half) number += if (halfHundred) 5_000 else 50
+                    // "one point five"
+                    val tenths = Words.NUMBERS[text(j + 1)] ?: text(j + 1).toLongOrNull()
+                    if (!half && at(j, Words.POINT) && tenths != null && tenths in 1..9) {
+                        number += tenths * 10
+                        j += 2
+                    }
                 }
                 val times = Words.TIMES[text(j)] ?: if (digits && text(j) == "k") 1_000L else null
                 if (times != null && times < lastTimes &&

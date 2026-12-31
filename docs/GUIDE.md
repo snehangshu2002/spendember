@@ -436,10 +436,23 @@ You always see what will change, and must confirm it. If the app chose the wrong
 
 Many phones cannot understand Bengali without internet. The app then says **This language is not on your phone yet** or **Your phone does not know this language offline**. You can:
 
+- get the speech model, see below
 - tap **Get বাংলা for offline use**, if the app shows this button
 - type the sentence
 - tap **Or type it** and use the microphone of your keyboard. This is free, but the maker of the keyboard may get your voice
 - use an online provider with your own key, see below
+
+### The speech model (Bengali and English without internet)
+
+TinyASR is a small, free model that turns speech into text on your phone. Your recordings never leave it.
+
+1. Use Wi-Fi if you can. The download is 71 MB, and takes about 81 MB on the phone.
+2. Open **Settings** and scroll to **Speech model, on this phone**.
+3. Tap **Get the speech model**. Keep the app open until it is done.
+
+The app then uses it by itself. Under **Who hears you** you can go back to **Android, on this phone** at any time. **Remove the speech model** gives the storage back.
+
+Choose **বাংলা** or **English** before you speak. The words come when you have finished, not while you speak. The model can mishear, most of all short words and English words in a Bengali sentence. Look at the amount before you save.
 
 ### Online providers (only if you want one)
 

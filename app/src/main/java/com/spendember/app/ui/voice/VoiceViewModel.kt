@@ -36,6 +36,7 @@ import com.spendember.app.voice.events
 import com.spendember.app.voice.isClear
 import com.spendember.app.voice.isPlainSpending
 import com.spendember.app.voice.onlineSpeech
+import com.spendember.app.voice.phoneSpeech
 import com.spendember.app.voice.routeQuestion
 import java.time.Instant
 import java.time.LocalDate
@@ -67,6 +68,9 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
     private val onDevice = OnDeviceSpeech(app)
     private val smart = graph.smartReader
     private val online = onlineSpeech(viewModelScope, smart)
+    private val byModel = phoneSpeech(viewModelScope, graph.speechModel, { language }) {
+        view?.let { now -> now.data.people.map { it.name } + now.accounts.map { it.account.name } }.orEmpty()
+    }
 
     /** Opened by the Quick add box, which only wants to know what was bought. */
     private val fills: Boolean = saved.get<Boolean>(VoiceActivity.EXTRA_FILL) == true
@@ -79,8 +83,11 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     /** Follows the choice in Settings, but a recording that runs is never left to itself. */
     val speech: SpeechInput
-        get() = listOf(online, onDevice).firstOrNull { it.isBusy }
-            ?: if (smart.hearing is Hearing.Online) online else onDevice
+        get() = listOf(online, byModel, onDevice).firstOrNull { it.isBusy } ?: when (smart.hearing) {
+            is Hearing.Online -> online
+            Hearing.Model -> byModel
+            Hearing.Android -> onDevice
+        }
 
     var view by mutableStateOf<LedgerView?>(null)
         private set
@@ -395,6 +402,9 @@ class VoiceViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     override fun onCleared() {
         online.release()
+        byModel.release()
         onDevice.release()
+        // The view model's own scope is gone by now.
+        getApplication<SpendemberApp>().scope.launch { graph.speechModel.forget() }
     }
 }

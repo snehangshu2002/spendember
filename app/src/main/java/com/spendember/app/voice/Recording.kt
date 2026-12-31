@@ -56,3 +56,16 @@ internal class EndOfSpeech {
         const val LONGEST = 28_000
     }
 }
+
+/** The sound in a file from [wavOf], from -1 to 1. */
+internal fun samplesOf(wav: ByteArray): FloatArray {
+    val sound = ByteBuffer.wrap(wav, 44, wav.size - 44).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+    return FloatArray(sound.remaining()) { sound.get(it) / 32_768f }
+}
+
+/** The names a model for [language] can write. Names in other letters would only pull it away from what was said. */
+internal fun hintsFor(names: List<String>, language: SpokenLanguage): List<String> =
+    names.map { it.trim().replace('\n', ' ') }.distinct().filter { name ->
+        val letters = name.filter { it.isLetter() }
+        letters.isNotEmpty() && letters.all { (it in '\u0980'..'\u09ff') == (language == SpokenLanguage.BENGALI) }
+    }

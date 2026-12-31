@@ -88,7 +88,7 @@ The [user guide](docs/GUIDE.md#1-install-and-update) explains each step, and how
 
 ## Voice and AI
 
-Voice needs no setup. Android's own speech recogniser hears you on the phone, and fixed rules read the sentence. This is free and sends nothing. Many phones do not know Bengali offline. In that case you can type the sentence, or [choose another way](docs/GUIDE.md#if-your-phone-does-not-know-bengali).
+Voice needs no setup. Android's own speech recogniser hears you on the phone, and fixed rules read the sentence. This is free and sends nothing. Many phones do not know Bengali offline. In that case you can get a small speech model (71 MB) in **Settings**. It hears Bengali and English on the phone, without internet. You can also type the sentence, or [choose another way](docs/GUIDE.md#if-your-phone-does-not-know-bengali).
 
 If you want more, you can connect a provider with your own key. Hearing and understanding are separate choices.
 
@@ -105,7 +105,7 @@ Spendember is in active development. All the features above are available. **Ban
 
 ## Development
 
-**Requirements:** Java 21, which comes with Android Studio, and the Android SDK with platform 36. Set `sdk.dir` in `local.properties` to your SDK folder.
+**Requirements:** Java 21, which comes with Android Studio, the Android SDK with platform 36 and NDK 28.2.13676358, and [Rust](https://rustup.rs). Set `sdk.dir` in `local.properties` to your SDK folder.
 
 ```powershell
 git clone https://github.com/snehangshu2002/spendember.git
@@ -152,4 +152,4 @@ Copyright (C) 2026 snehangshu2002
 
 Spendember is free software under the [GNU General Public License, version 3](LICENSE) (GPL-3.0-only). You may use, study, change and share it. If you give a changed version to others, you must also give them its source code under the same licence. It comes with no warranty.
 
-The bundled fonts are under the SIL Open Font License. See [docs/licenses](docs/licenses).
+The speech model and its library, [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR), are under the Apache License 2.0. The bundled fonts are under the SIL Open Font License. See [docs/licenses](docs/licenses).

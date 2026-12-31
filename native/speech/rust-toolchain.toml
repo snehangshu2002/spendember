@@ -1,0 +1,5 @@
+# rustup installs this by itself at the first build.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+targets = ["aarch64-linux-android", "thumbv7neon-linux-androideabi", "x86_64-linux-android"]

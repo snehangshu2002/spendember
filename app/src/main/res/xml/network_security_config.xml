@@ -4,6 +4,8 @@
     the user. Each is used only after the user entered a key and turned it on. Everywhere else no
     certificate is trusted, so a connection fails. The build checks this file, see app/build.gradle.kts.
     api.github.com says which version is the newest. The browser downloads it. See update/Releases.kt.
+    huggingface.co has the speech model, and sends the download on to a computer under hf.co that is near the
+    user. Only when the user asks for the model. See voice/SpeechModel.kt.
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">
@@ -17,6 +19,8 @@
         <domain includeSubdomains="false">api.groq.com</domain>
         <domain includeSubdomains="false">openrouter.ai</domain>
         <domain includeSubdomains="false">api.github.com</domain>
+        <domain includeSubdomains="false">huggingface.co</domain>
+        <domain includeSubdomains="true">hf.co</domain>
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>

@@ -1,5 +1,7 @@
 package com.spendember.app.ui
 
+import com.spendember.app.SpendemberApp
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.CubicBezierEasing
@@ -174,6 +176,7 @@ fun SpendemberRoot(
     onOpened: () -> Unit = {},
 ) {
     val ledger = viewModel<LedgerViewModel> { LedgerViewModel(store, writer, smartReader) }
+    val app = LocalContext.current.applicationContext as SpendemberApp
     val state = ledger.state.collectAsStateWithLifecycle()
     val nav = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
@@ -316,7 +319,7 @@ fun SpendemberRoot(
             }
             composable(SETTINGS_ROUTE) { screen ->
                 SettingsScreen(
-                    model = viewModel { SettingsViewModel(smartReader) },
+                    model = viewModel { SettingsViewModel(smartReader, app.graph.speechModel, app.scope) },
                     backup = backup,
                     onBackUp = { nav.open(backupRoute(save = true)) },
                     onRestore = { nav.open(RESTORE) },

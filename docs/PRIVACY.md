@@ -18,6 +18,7 @@ This page says what Spendember keeps, what it sends, and what it cannot protect.
 | Accounts, entries, people, dues, budgets, repeating payments, widget buttons | Database in the app's private storage | Yes |
 | Keys for online providers | Separate files in private storage | Yes |
 | The two keys that lock your backups | Separate file in private storage | Yes |
+| The speech model, if you got it | Files in private storage | No, it is the same for everybody |
 | App lock setting, whether the light colours were set, voice language, provider and model choice, update check, dates of the last backup and reminder check | Small settings files in private storage | No |
 
 The settings files hold no entries, amounts or people.
@@ -36,7 +37,7 @@ Android asks you about two permissions. The app works without both.
 |---|---|---|
 | Microphone (`RECORD_AUDIO`) | To hear a sentence that you say | Yes |
 | Notifications (`POST_NOTIFICATIONS`) | Late dues, repeating payments, old backups and new versions | Yes, on Android 13 and newer |
-| Internet (`INTERNET`) | Update checks and online providers | No |
+| Internet (`INTERNET`) | Update checks, getting the speech model, and online providers | No |
 | Biometrics (`USE_BIOMETRIC`) | The app lock. Android checks your finger or face, and the app only learns if it passed | No |
 
 The finished app has five more entries that you do not see in [the app's own manifest](../app/src/main/AndroidManifest.xml). Libraries add them:
@@ -55,6 +56,12 @@ The app does **not** ask for SMS, contacts, location, camera, calls, storage or 
 The app asks GitHub for the newest release when you tap **Check for updates**. If you turn on **Check for updates every day**, it also asks once a day. This is off at the start.
 
 The request holds the address of the project and the name "Spendember". It holds nothing from your entries, and not your phone model. Your browser does the download.
+
+### Getting the speech model
+
+This happens only when you tap **Get the speech model** in **Settings**. The app gets three files from Hugging Face, a site for such models. Hugging Face sees your internet address, the files you ask for and the name "Spendember", but nothing from your entries. The app checks each file, and refuses one that was changed.
+
+After that the model works without internet. Your recordings are turned into text on the phone. The names of your people and accounts help it to spell what you said, and they stay on the phone too.
 
 ### Online providers
 
@@ -79,6 +86,7 @@ To stop, choose **Android, on this phone** and **Only the rules** in **Settings*
 | Address | Used for |
 |---|---|
 | `api.github.com` | Update check |
+| `huggingface.co`, and addresses under `hf.co` | Getting the speech model |
 | `api.sarvam.ai` | Sarvam |
 | `api.openai.com` | OpenAI |
 | `generativelanguage.googleapis.com` | Google Gemini |

@@ -8,6 +8,9 @@ sealed interface Hearing {
     /** Android's own recogniser, on the phone. */
     data object Android : Hearing
 
+    /** TinyASR, a model the user downloaded, on the phone. */
+    data object Model : Hearing
+
     /** Every recording goes to this provider. */
     data class Online(val provider: Provider) : Hearing
 }
@@ -22,12 +25,13 @@ sealed interface Understanding {
 val Hearing.saved: String
     get() = when (this) {
         Hearing.Android -> "android"
+        Hearing.Model -> "tinyasr"
         is Hearing.Online -> "online.${provider.name}"
     }
 
 /** The saved choice. Anything unknown stays on the phone, also "automatic" and "phone" from older versions. */
 fun hearingFrom(saved: String?): Hearing =
-    Provider.entries.filter { it.hears }.map { Hearing.Online(it) }.firstOrNull { it.saved == saved } ?: Hearing.Android
+    (Provider.entries.filter { it.hears }.map { Hearing.Online(it) } + Hearing.Model).firstOrNull { it.saved == saved } ?: Hearing.Android
 
 /**
  * The first choice, from what was set before there was one: "online voice" was Sarvam and came before

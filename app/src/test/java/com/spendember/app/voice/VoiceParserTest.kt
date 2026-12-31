@@ -112,6 +112,12 @@ class VoiceParserTest {
         Case("তিন হাজার চারশো পঁচিশ টাকা ভাড়া দিলাম।", 3425, SPENT),
         Case("বেতন পেলাম আটাশ হাজার টাকা।", 28000, RECEIVED),
         Case("teensho chollish taka bazar", 340, SPENT),
+        // As the speech model on the phone writes it
+        Case("সাডে তিন হাজার টাকা ভাড়া দিলাম।", 3500, SPENT),
+        Case("সাদে চারশ টাকা খরচ হল।", 450, SPENT),
+        Case("এক দশমিক পাঁচ হাজার টাকা ভাড়া দিলাম।", 1500, SPENT),
+        Case("one point five thousand for rent", 1500, SPENT),
+        Case("অমিতের কাছ থেকে পাঁচশ টাকা পেলাম।", 500, GOT, "Amit"),
         // English
         Case("lent Rahul 3000", 3000, LENT, "Rahul"),
         Case("I gave 3000 rupees to Rahul", 3000, GIVEN, "Rahul"),

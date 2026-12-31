@@ -1,4 +1,6 @@
 import com.android.build.api.artifact.SingleArtifact
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
 
 plugins {
     alias(libs.plugins.android.application)
@@ -9,6 +11,8 @@ plugins {
 android {
     namespace = "com.spendember.app"
     compileSdk = 36
+    // Builds native/speech.
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "com.spendember.app"
@@ -72,7 +76,7 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
-/** Fails the build if the app could talk to anything but the AI providers and the place news of updates comes from. */
+/** Fails the build if the app could talk to anything but the AI providers and where updates and the speech model come from. */
 abstract class CheckNetworkTask : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
@@ -92,7 +96,7 @@ abstract class CheckNetworkTask : DefaultTask() {
         val domains = Regex("<domain [^>]*>([^<]*)</domain>").findAll(config).map { it.groupValues[1].trim() }.toList()
         val allowed = listOf(
             "api.sarvam.ai", "api.openai.com", "generativelanguage.googleapis.com", "api.anthropic.com", "api.groq.com",
-            "openrouter.ai", "api.github.com",
+            "openrouter.ai", "api.github.com", "huggingface.co", "hf.co",
         )
         val problem = when {
             "android:networkSecurityConfig=\"@xml/network_security_config\"" !in manifest ->
@@ -105,14 +109,77 @@ abstract class CheckNetworkTask : DefaultTask() {
             "debug-overrides" in config -> "debug-overrides would trust other addresses."
             else -> null
         }
-        if (problem != null) throw GradleException("$problem Spendember may only talk to the AI providers and GitHub.")
+        if (problem != null) throw GradleException("$problem Spendember may only talk to the AI providers, GitHub and Hugging Face.")
         report.get().asFile.writeText("ok\n")
+    }
+}
+
+/** Builds native/speech, the bridge to the speech model on the phone. Needs Rust, see docs/DEVELOPERS.md. */
+abstract class BuildSpeechTask @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: ConfigurableFileCollection
+
+    @get:Input
+    abstract val abis: ListProperty<String>
+
+    @get:Input
+    abstract val ndkVersion: Property<String>
+
+    @get:Internal
+    abstract val ndk: DirectoryProperty
+
+    @get:Internal
+    abstract val crate: DirectoryProperty
+
+    @get:Internal
+    abstract val work: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    /** Rust's name for a processor, and the start of the name of its compiler in the NDK. */
+    private val targets = mapOf(
+        "arm64-v8a" to ("aarch64-linux-android" to "aarch64-linux-android"),
+        // With NEON, which the model needs and every phone with Android 12 has.
+        "armeabi-v7a" to ("thumbv7neon-linux-androideabi" to "armv7a-linux-androideabi"),
+        "x86_64" to ("x86_64-linux-android" to "x86_64-linux-android"),
+    )
+
+    @TaskAction
+    fun build() {
+        val windows = System.getProperty("os.name").startsWith("Windows")
+        val tools = ndk.get().dir("toolchains/llvm/prebuilt").asFile.listFiles()!!.first { it.isDirectory }.resolve("bin")
+        val wanted = abis.get().map { it to targets.getValue(it) }
+        exec.exec {
+            workingDir(crate.get().asFile)
+            commandLine(listOf("cargo", "build", "--release", "--locked", "--quiet", "--target-dir", work.get().asFile.path) + wanted.flatMap { listOf("--target", it.second.first) })
+            wanted.forEach { (_, target) ->
+                val key = "CARGO_TARGET_" + target.first.uppercase().replace('-', '_')
+                environment("${key}_LINKER", tools.resolve("${target.second}31-clang" + if (windows) ".cmd" else "").path)
+            }
+        }
+        output.get().asFile.deleteRecursively()
+        wanted.forEach { (abi, target) ->
+            work.get().asFile.resolve("${target.first}/release/libspeech.so").copyTo(output.get().asFile.resolve("$abi/libspeech.so"))
+        }
     }
 }
 
 androidComponents {
     onVariants { variant ->
         val name = variant.name.replaceFirstChar { it.uppercase() }
+        val speech = tasks.register<BuildSpeechTask>("build${name}Speech") {
+            val native = rootProject.layout.projectDirectory.dir("native")
+            sources.from(fileTree(native) { exclude("**/target/**", "**/*.md") })
+            // Only emulators need x86_64.
+            abis.set(listOf("arm64-v8a", "armeabi-v7a") + if (variant.buildType == "debug") listOf("x86_64") else emptyList())
+            ndkVersion.set(android.ndkVersion)
+            ndk.set(sdkComponents.ndkDirectory)
+            crate.set(native.dir("speech"))
+            work.set(layout.buildDirectory.dir("speech"))
+        }
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(speech, BuildSpeechTask::output)
         val check = tasks.register<CheckNetworkTask>("check${name}Network") {
             mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
             networkConfig.set(layout.projectDirectory.file("src/main/res/xml/network_security_config.xml"))

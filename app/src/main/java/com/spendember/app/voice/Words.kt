@@ -160,9 +160,13 @@ internal object Words {
         words("thousand thousands hajar hazar hajaar hazaar", "হাজার").forEach { put(it, 1_000L) }
         words("lakh lakhs lac", "লাখ লক্ষ").forEach { put(it, 100_000L) }
     }
-    val ONE_AND_HALF = words("der der", "দেড়")
-    val TWO_AND_HALF = words("arai aarai", "আড়াই")
-    val AND_HALF = words("sare share saare", "সাড়ে")
+    // Speech models also write these with a plain "ড" or "দ".
+    val ONE_AND_HALF = words("der der", "দেড় দেড")
+    val TWO_AND_HALF = words("arai aarai", "আড়াই আডাই")
+    val AND_HALF = words("sare share saare", "সাড়ে সাডে সাদে")
+
+    /** "এক দশমিক পাঁচ হাজার" is 1.5 thousand. */
+    val POINT = words("point", "দশমিক")
 
     /** After a number these mean it is not money: "2 ta", "5 jon", "3 kg". */
     val COUNTS = words(

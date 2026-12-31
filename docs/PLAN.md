@@ -29,8 +29,9 @@ Spendember is a private money tracker for Android: one user, one phone, all data
 | Background work | WorkManager | Reminders, including for backups |
 | Statement reading | Fixed rules | Predictable. A model could invent an amount. |
 | Voice parsing | Fixed rules, with a model at an online provider as an optional helper | The rules read every amount, so nothing is invented. See 5.4 for what the model may do |
-| Model on the phone | Removed after 0.3.2, kept in the `local-llm` branch | A download of 2.5 GB that still misheard Bengali was slower than typing, and its engine made up 23 MB of the 61 MB app |
-| Internet | **Off by default. Only for an online provider the user chose, or asking GitHub for the newest version** | The phone may not recognise Bengali offline, and some want help with unusual sentences. The network security config lists every address, and the build fails if that changes |
+| Speech model on the phone | TinyASR, a download of 71 MB, only if the user asks | It hears Bengali offline and adds 1 MB to the app. In a test with 127 computer-spoken money sentences the rules read 109 fully right |
+| Language model on the phone | Removed after 0.3.2, kept in the `local-llm` branch | A download of 2.5 GB that still misheard Bengali was slower than typing, and its engine made up 23 MB of the 61 MB app |
+| Internet | **Off by default. Only for an online provider the user chose, getting the speech model, or asking GitHub for the newest version** | The phone may not recognise Bengali offline, and some want help with unusual sentences. The network security config lists every address, and the build fails if that changes |
 | Money values | Whole paise in a `Long`, never `Double` | No rounding errors |
 | Installation | The APK from GitHub releases, or `adb` from the laptop | No store account is needed |
 
@@ -145,7 +146,7 @@ The statement is the authority for bank amounts and dates. Categories, splits an
 ### 5.3 Voice
 
 1. Tap the microphone in the app or on a widget.
-2. Android's **on-device** recogniser turns speech into text. If the user chose an online provider to hear them, it does it instead.
+2. Android's **on-device** recogniser turns speech into text. If the user chose the speech model or an online provider to hear them, it does it instead.
 3. Rules look for amount, person, direction and purpose. They understand "3000", "3 হাজার", "teen hajar", "dilam", "pelam", "gave" and "got".
 4. If the rules fail, the app asks for the missing part or offers typing.
 5. Safety checks: the amount must exist in the original words, a new person must be confirmed, and missing information stays blank.
@@ -171,7 +172,7 @@ Once statements can be imported: if a spoken entry matches a bank payment alread
 
 | | Choices | Default |
 |---|---|---|
-| **Hears** | Android, Sarvam, OpenAI, Groq | Android. It never goes online |
+| **Hears** | Android, TinyASR on the phone, Sarvam, OpenAI, Groq | Android. It never goes online |
 | **Understands** | Only the rules, or a model at any provider | The rules |
 
 - They can be mixed, such as Sarvam for hearing Bengali and Claude for understanding. They show only once a key is saved, because before that there is nothing to choose.
