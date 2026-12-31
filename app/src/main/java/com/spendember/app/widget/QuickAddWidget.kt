@@ -8,7 +8,6 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalContext
 import androidx.glance.LocalGlanceId
-import androidx.glance.LocalSize
 import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
@@ -28,7 +27,6 @@ import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
-import androidx.glance.layout.padding
 import androidx.glance.layout.width
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.Text
@@ -37,7 +35,6 @@ import com.spendember.app.ledger.Balances
 import com.spendember.app.ledger.buttonSuggestions
 import com.spendember.app.ledger.LedgerSnapshot
 import com.spendember.app.ledger.PostResult
-import com.spendember.app.ledger.QuickButton
 import com.spendember.app.lock.appLock
 import com.spendember.app.ui.voice.VoiceActivity
 import java.time.Instant
@@ -49,6 +46,9 @@ private const val GENERATION = "tapGeneration."
 private fun generationKey(buttonId: Long) = longPreferencesKey("$GENERATION$buttonId")
 private val BUTTON = ActionParameters.Key<Long>("button")
 private val NAME = ActionParameters.Key<String>("name")
+
+/** From this height the title fits above two rows of buttons and the line at the bottom. */
+private val TITLED = 216.dp
 
 /** A row of buttons and the gap above it. */
 private const val ROW = 52f
@@ -72,7 +72,8 @@ class QuickAddWidget : LedgerWidget<QuickAddModel>() {
         val context = LocalContext.current
         val widgetId = GlanceAppWidgetManager(context).getAppWidgetId(LocalGlanceId.current)
         val undoName = currentState(UNDO_ENTRY)?.let { model.added[it] }
-        val fontScale = context.resources.configuration.fontScale
+        val fontScale = fontScale()
+        val titled = isTall(TITLED)
 
         // Without a cash account there is nothing to save into, so every button opens the app.
         val openApp = actionStartActivity<MainActivity>()
@@ -83,7 +84,7 @@ class QuickAddWidget : LedgerWidget<QuickAddModel>() {
         fun labelRoom(across: Int) = columnWidth(inner, across) - BUTTON_EDGE
         val across = buttonsAcross(model.buttons) { lettersIn(labelRoom(it), fontScale) }
         // One row for Custom and Speak, and one for the line at the bottom.
-        val rows = ((LocalSize.current.height.value - frameHeight() - 2 * ROW + 4f) / ROW).toInt().coerceIn(1, MOST_ROWS)
+        val rows = ((innerHeight(titled) - (if (titled) titleHeight() else 0f) - 2 * ROW + 4f) / ROW).toInt().coerceIn(1, MOST_ROWS)
         val own = model.buttons.take(rows * across).map { button ->
             val price = button.price
             Choice(
@@ -101,11 +102,12 @@ class QuickAddWidget : LedgerWidget<QuickAddModel>() {
             actionStartActivity(MainActivity.buttonsIntent(context)),
         )
         val others = listOf(
-            Choice("Custom", "Add another amount", box()),
-            Choice("Speak", "Speak, to add, ask or change something", actionStartActivity(VoiceActivity.widgetIntent(context)), accent = true),
+            Choice("Custom", "Add another amount", box(), accent = true),
+            Choice("Speak", "Speak, to add, ask or change something", actionStartActivity(VoiceActivity.widgetIntent(context))),
         )
 
-        WidgetFrame(title) {
+        WidgetFrame(tall = titled) {
+            if (titled) TitleRow(title)
             Column(GlanceModifier.fillMaxWidth()) {
                 (if (own.isEmpty()) listOf(listOf(first)) else own.chunked(across)).forEachIndexed { index, line ->
                     if (index > 0) Spacer(GlanceModifier.height(4.dp))
@@ -159,16 +161,16 @@ private fun ButtonRow(line: List<Choice>, across: Int) {
 @Composable
 private fun LineWithButton(text: String, label: String, description: String, onClick: Action) {
     val width = if (label.length > 5) 116f else 96f
-    val room = innerWidth() - width - 12f
-    val shown = shorten(text, lettersIn(room, LocalContext.current.resources.configuration.fontScale))
+    val room = innerWidth() - width - 4f
+    val shown = shorten(text, lettersIn(room, fontScale()))
     Row(
-        GlanceModifier.fillMaxWidth().height(48.dp).padding(start = 8.dp),
+        GlanceModifier.fillMaxWidth().height(48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             shown,
             modifier = GlanceModifier.defaultWeight(),
-            style = words(fit(shown, room, 14f)),
+            style = words(fit(shown, room, 14f), WidgetTone.muted),
             maxLines = 1,
         )
         WidgetButton(

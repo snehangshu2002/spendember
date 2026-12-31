@@ -3,10 +3,10 @@ package com.spendember.app.ui.reports
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.AlertDialog
@@ -32,9 +33,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -46,6 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.spendember.app.core.Money
@@ -67,7 +74,11 @@ import com.spendember.app.report.unclearLines
 import com.spendember.app.ui.AmountLine
 import com.spendember.app.ui.BigAmount
 import com.spendember.app.ui.ButtonKind
+import com.spendember.app.ui.CARD_EDGE
+import com.spendember.app.ui.CARD_GAP
 import com.spendember.app.ui.ChoiceRow
+import com.spendember.app.ui.EASE
+import com.spendember.app.ui.GROW
 import com.spendember.app.ui.Hint
 import com.spendember.app.ui.IconButton
 import com.spendember.app.ui.Icons
@@ -79,14 +90,16 @@ import com.spendember.app.ui.Ring
 import com.spendember.app.ui.RowsCard
 import com.spendember.app.ui.SectionTitle
 import com.spendember.app.ui.TaskScreen
-import com.spendember.app.ui.emberGlow
+import com.spendember.app.ui.chartColor
 import com.spendember.app.ui.lineAbove
+import com.spendember.app.ui.rememberCounted
 import com.spendember.app.ui.rememberEntrance
-import com.spendember.app.ui.theme.Ember
-import com.spendember.app.ui.theme.PillShape
+import com.spendember.app.ui.stagger
+import com.spendember.app.ui.touchable
 import com.spendember.app.ui.theme.Tone
 import com.spendember.app.ui.theme.asAmount
 import java.time.YearMonth
+import kotlin.math.roundToInt
 
 /** What the entries screen lists, besides a category id. */
 const val NO_CATEGORY_LINE = "none"
@@ -135,12 +148,17 @@ fun ReportScreen(
         }
 
         if (report.categories.isNotEmpty()) {
-            SectionTitle("By category")
-            CategoryRing(report)
-            RowsCard {
-                report.categories.forEachIndexed { index, category ->
-                    CategoryRow(category, first = index == 0) {
-                        onLine(kind, report.period.start, category.categoryId?.toString() ?: NO_CATEGORY_LINE)
+            val slices = report.categories.filter { it.amount.isPositive }
+            Column(verticalArrangement = Arrangement.spacedBy(CARD_GAP)) {
+                SectionTitle("By category")
+                CategoryRing(report, slices)
+                RowsCard {
+                    report.categories.forEachIndexed { index, category ->
+                        // A category with only refunds has no slice.
+                        val slice = slices.indexOf(category)
+                        CategoryRow(category, index, if (slice >= 0) chartColor(slice) else Tone.track) {
+                            onLine(kind, report.period.start, category.categoryId?.toString() ?: NO_CATEGORY_LINE)
+                        }
                     }
                 }
             }
@@ -178,7 +196,7 @@ private fun PeriodPicker(report: Report, onEarlier: () -> Unit, onLater: () -> U
 private fun Totals(report: Report, onUnclear: () -> Unit) {
     Panel(if (report.chosen.current) "Spent so far" else "Spent") {
         if (report.chosen.recorded) {
-            BigAmount(report.spent.format())
+            BigAmount(rememberCounted(report.spent).format())
         }
         Hint(changeText(report))
         if (report.chosen.recorded) {
@@ -186,14 +204,14 @@ private fun Totals(report: Report, onUnclear: () -> Unit) {
             val words = lines.joinToString { (label, amount) -> "$label ${amount.format()}" } + ", not counted as spending"
             Box(
                 Modifier.fillMaxWidth().lineAbove()
-                    .clickable(onClickLabel = "Show unclear entries", role = Role.Button, onClick = onUnclear)
+                    .touchable("Show unclear entries", Role.Button, onUnclear)
                     .semantics { contentDescription = words }
                     .heightIn(min = 56.dp).padding(top = 10.dp),
             ) {
                 // Read as one, by the words above.
                 Column(Modifier.clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     lines.forEach { (label, amount) ->
-                        val ink = if (amount == Money.ZERO) Tone.muted else Tone.warning
+                        val ink = if (amount == Money.ZERO) Tone.muted else Tone.info
                         AmountLine(label, amount.format(), labelColor = ink, amountColor = ink)
                     }
                     Hint("Not counted as spending. Tap to see the entries.")
@@ -206,7 +224,6 @@ private fun Totals(report: Report, onUnclear: () -> Unit) {
 /** Six periods as bars. With large text there is no room side by side, so they lie below each other. */
 @Composable
 private fun Bars(report: Report, onChoose: (PeriodSpent) -> Unit) {
-    val grown by rememberEntrance(150, tween(800))
     val most = report.six.maxOf { it.spent.paise }.coerceAtLeast(1)
     // Only for drawing: how long a bar is, from 0 to 1.
     fun part(item: PeriodSpent): Float = (item.spent.paise.coerceAtLeast(0).toFloat() / most.toFloat()).coerceIn(0f, 1f)
@@ -233,23 +250,48 @@ private fun Bars(report: Report, onChoose: (PeriodSpent) -> Unit) {
             }
         }
     } else {
-        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            report.six.forEach { item ->
+        val at by animateFloatAsState(report.six.indexOf(report.chosen).toFloat(), GROW, label = "at")
+        val line by animateFloatAsState((report.six.indexOf(report.chosen) % 2).toFloat(), GROW, label = "line")
+        val fill = Tone.accentFill
+        val edge = Tone.accentEdge
+        val grid = Tone.text.copy(alpha = 0.05f)
+        Row(
+            Modifier.fillMaxWidth().selectableGroup().drawBehind {
+                val dashes = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
+                repeat(4) { rule ->
+                    val y = (LABEL * 2 + 8.dp + PLOT * (rule / 3f)).toPx()
+                    drawLine(grid, Offset(0f, y), Offset(size.width, y), 1.dp.toPx(), pathEffect = dashes)
+                }
+                // The bubble around the chosen amount slides to the bar that is touched.
+                val gap = BAR_GAP.toPx()
+                val wide = (size.width - gap * (report.six.size - 1)) / report.six.size
+                val bubble = Size(labelWidth(wide, gap), LABEL.toPx())
+                val corner = Offset(labelStart(at, report.six.lastIndex, wide, gap), line * LABEL.toPx())
+                val round = CornerRadius(8.dp.toPx())
+                drawRoundRect(fill, corner, bubble, round)
+                drawRoundRect(edge, corner, bubble, round, style = Stroke(1.dp.toPx()))
+            },
+            horizontalArrangement = Arrangement.spacedBy(BAR_GAP),
+        ) {
+            report.six.forEachIndexed { index, item ->
                 Box(frame(item, Modifier.weight(1f))) {
                     Column(Modifier.fillMaxWidth().clearAndSetSemantics {}, horizontalAlignment = Alignment.CenterHorizontally) {
                         val chosen = item == report.chosen
-                        // The chosen amount stands in an orange bubble over its bar.
+                        val grown by rememberEntrance(80 + stagger(index), GROW)
+                        val part by animateFloatAsState(part(item), GROW, label = "part")
+                        val low = index % 2
                         Box(
-                            Modifier.fillMaxWidth().then(if (chosen) Modifier.background(Ember, PillShape) else Modifier)
-                                .padding(horizontal = 4.dp, vertical = 5.dp),
+                            Modifier.fillMaxWidth().padding(top = LABEL * low, bottom = LABEL * (1 - low))
+                                .labelOver(index, report.six.lastIndex).padding(horizontal = 4.dp),
+                            Alignment.Center,
                         ) {
-                            SmallText(if (item.recorded) item.spent.format() else "No data", chosen, if (chosen) Tone.onAccent else Tone.muted)
+                            SmallText(if (item.recorded) item.spent.format() else "No data", chosen)
                         }
-                        Box(Modifier.fillMaxWidth().height(164.dp).padding(vertical = 6.dp), Alignment.BottomCenter) {
-                            if (part(item) > 0f) Bar(item == report.chosen, Modifier.fillMaxWidth(0.62f).height(152.dp * part(item) * grown))
+                        Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp).height(PLOT), Alignment.BottomCenter) {
+                            if (part > 0f) Bar(chosen, Modifier.fillMaxWidth(0.6f).height((PLOT * part * grown).coerceIn(0.dp, PLOT)))
                         }
-                        SmallText(barLabel(item.period), item == report.chosen)
-                        SmallText(if (item.current) "so far" else " ", item == report.chosen)
+                        SmallText(barLabel(item.period), chosen)
+                        SmallText(if (item.current) "so far" else " ", chosen)
                     }
                 }
             }
@@ -258,17 +300,38 @@ private fun Bars(report: Report, onChoose: (PeriodSpent) -> Unit) {
     if (report.six.any { !it.recorded }) Hint("Nothing is recorded before your first entry.")
 }
 
-/** The chosen bar is orange, and its words are bold. */
+/** The height of a line of amounts over the bars, and of the bars. */
+private val LABEL = 26.dp
+private val PLOT = 144.dp
+private val BAR_GAP = 4.dp
+
+// An amount does not fit over a bar that is a sixth of a phone wide. So every second one stands a line lower, and each
+// has the room of almost two bars. The first and the last stay inside the card.
+
+private fun labelWidth(wide: Float, gap: Float): Float = (wide * 2.5f + gap) * 2 / 3
+
+private fun labelStart(at: Float, last: Int, wide: Float, gap: Float): Float {
+    val label = labelWidth(wide, gap)
+    return (at * (wide + gap) + (wide - label) / 2).coerceIn(0f, last * (wide + gap) + wide - label)
+}
+
+/** Lays an amount out over the bar at [index], wider than the bar itself. */
+private fun Modifier.labelOver(index: Int, last: Int): Modifier = layout { measurable, constraints ->
+    val wide = constraints.maxWidth
+    val gap = BAR_GAP.toPx()
+    val label = measurable.measure(Constraints.fixed(labelWidth(wide.toFloat(), gap).toInt(), LABEL.roundToPx()))
+    layout(wide, label.height) {
+        label.place((labelStart(index.toFloat(), last, wide.toFloat(), gap) - index * (wide + gap)).roundToInt(), 0)
+    }
+}
+
+private val BAR = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)
+
+/** The chosen bar is ember, and its words are bold. */
 @Composable
 private fun Bar(chosen: Boolean, modifier: Modifier) {
-    val lit by animateFloatAsState(if (chosen) 1f else 0f, label = "bar")
-    val rest = Tone.field
-    Box(
-        modifier.emberGlow(reach = 1.6f) { lit * 0.5f }.clip(PillShape).drawBehind {
-            drawRect(rest)
-            drawRect(Ember, alpha = lit)
-        },
-    )
+    val color by animateColorAsState(if (chosen) Tone.accent else Tone.track, tween(180, easing = EASE), label = "bar")
+    Box(modifier.background(color, BAR))
 }
 
 @Composable
@@ -294,8 +357,7 @@ private fun SmallText(text: String, chosen: Boolean, ink: Color = if (chosen) To
 
 /** Where the money went, as a ring. The rows below say the same, so it is not read aloud. */
 @Composable
-private fun CategoryRing(report: Report) {
-    val parts = report.categories.filter { it.amount.isPositive }
+private fun CategoryRing(report: Report, parts: List<CategoryAmount>) {
     // Large text does not fit inside.
     if (parts.isEmpty() || LocalDensity.current.fontScale > 1.3f) return
     var chosen by rememberSaveable(report.period.start.toString(), report.period.kind) { mutableIntStateOf(0) }
@@ -310,25 +372,25 @@ private fun CategoryRing(report: Report) {
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        BigAmount(category.amount.format(), textAlign = TextAlign.Center, size = 26.sp)
-        category.share?.let { Text("$it%", style = MaterialTheme.typography.titleMedium, color = Tone.accentText) }
+        BigAmount(category.amount.format(), textAlign = TextAlign.Center, size = 24.sp)
+        category.share?.let { Text("$it%", style = MaterialTheme.typography.titleMedium, color = Tone.heading) }
     }
 }
 
 @Composable
-private fun CategoryRow(category: CategoryAmount, first: Boolean, onClick: () -> Unit) {
+private fun CategoryRow(category: CategoryAmount, index: Int, color: Color, onClick: () -> Unit) {
     val words = "${category.name}, ${category.amount.format()}, ${shareText(category)}"
     Box(
-        Modifier.fillMaxWidth().lineAbove(!first)
-            .clickable(onClickLabel = "Show entries", role = Role.Button, onClick = onClick)
+        Modifier.fillMaxWidth().lineAbove(index > 0)
+            .touchable("Show entries", Role.Button, onClick)
             .semantics { contentDescription = words }
-            .heightIn(min = 68.dp).padding(horizontal = 18.dp, vertical = 12.dp),
+            .heightIn(min = 68.dp).padding(horizontal = CARD_EDGE, vertical = 12.dp),
     ) {
         // Read as one, by the words above.
         Column(Modifier.clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             AmountLine(category.name, category.amount.format(), labelStyle = MaterialTheme.typography.titleMedium)
+            category.share?.let { Progress(it, color = color, delayMs = 120 + stagger(index)) }
             Hint(shareText(category))
-            category.share?.let { Progress(it) }
         }
     }
 }

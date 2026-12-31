@@ -16,7 +16,6 @@ import androidx.glance.layout.height
 import androidx.glance.layout.width
 import androidx.glance.text.Text
 import com.spendember.app.MainActivity
-import com.spendember.app.core.Money
 import com.spendember.app.ledger.Balances
 import com.spendember.app.ledger.LedgerSnapshot
 import java.time.Instant
@@ -24,6 +23,12 @@ import java.time.ZoneId
 
 /** The line between the two figures, and the space after it. */
 private const val GAP = 16f
+private const val FIGURE = 20f
+private const val TALL_FIGURE = 28f
+
+/** The line on what most was spent on, and the space after it. */
+private const val MOST = 13f
+private const val MOST_GAP = 12f
 
 class TodayWidget : LedgerWidget<Spending>() {
     override val title = "Your spending"
@@ -33,47 +38,44 @@ class TodayWidget : LedgerWidget<Spending>() {
 
     @Composable
     override fun Body(model: Spending) {
-        val column = (innerWidth() - GAP - MIC_WIDTH - 6f) / 2
-        WidgetFrame(title, onClick = actionStartActivity<MainActivity>()) {
-            if (isTall()) {
+        val tall = isTall()
+        // The microphone stands beside the title, or beside the figures where there is no title.
+        val column = (innerWidth() - GAP - if (tall) 0f else MIC_WIDTH + 6f) / 2
+        // What is left for the two figures and the line above them.
+        val low = innerHeight() - if (tall) MIC_WIDTH + TITLE_GAP else 0f
+        val hasRoom = tall && low >= labelHeight(fontScale()) + linesHeight(fontScale(), MOST, FIGURE) + MOST_GAP
+        val most = if (hasRoom) mostLine(model.top, innerWidth(), fontScale()) else null
+        val height = low - labelHeight(fontScale()) - if (most == null) 0f else linesHeight(fontScale(), MOST) + MOST_GAP
+        val largest = if (tall) TALL_FIGURE else FIGURE
+        // Both as large as the longer one can be.
+        val size = listOf(model.today, model.month).minOf { fit(it.format(), column, largest, height) }
+        WidgetFrame(onClick = actionStartActivity<MainActivity>()) {
+            if (tall) {
+                TitleRow(title, MIC_WIDTH) { MicButton() }
                 Spacer(GlanceModifier.defaultWeight())
-                if (model.top.isNotEmpty()) {
-                    val most = "Most on " + model.top.joinToString(", ") { (name, amount) -> "$name ${amount.format()}" }
-                    Text(most, style = words(fit(most, innerWidth(), 14f), WidgetTone.muted), maxLines = 1)
-                    Spacer(GlanceModifier.height(8.dp))
+                if (most != null) {
+                    Text(most, style = words(fit(most, innerWidth(), MOST), WidgetTone.muted), maxLines = 1)
+                    Spacer(GlanceModifier.height(MOST_GAP.dp))
                 }
             }
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(GlanceModifier.defaultWeight()) {
-                    Figure("Spent today", model.today, column)
+                    MicroLabel(column, "Spent today", "Today")
+                    Amount(model.today.format(), size)
                 }
-                Spacer(GlanceModifier.width(1.dp).height(if (isTall()) 54.dp else 40.dp).background(WidgetTone.line))
+                Spacer(GlanceModifier.width(1.dp).height(40.dp).background(WidgetTone.line))
                 Spacer(GlanceModifier.width((GAP - 1f).dp))
                 Column(GlanceModifier.defaultWeight()) {
-                    Figure("This month", model.month, column)
+                    MicroLabel(column, "This month", "Month")
+                    Amount(model.month.format(), size)
                 }
-                Spacer(GlanceModifier.width(6.dp))
-                MicButton()
+                if (!tall) {
+                    Spacer(GlanceModifier.width(6.dp))
+                    MicButton()
+                }
             }
         }
     }
-}
-
-@Composable
-private fun Figure(label: String, amount: Money, width: Float) {
-    val text = amount.format()
-    Text(
-        label,
-        modifier = GlanceModifier.fillMaxWidth(),
-        style = words(fit(label, width, 14f), WidgetTone.muted),
-        maxLines = 1,
-    )
-    Text(
-        text,
-        modifier = GlanceModifier.fillMaxWidth(),
-        style = words(fit(text, width, if (isTall()) 26f else 20f), bold = true),
-        maxLines = 1,
-    )
 }
 
 class TodayWidgetReceiver : GlanceAppWidgetReceiver() {

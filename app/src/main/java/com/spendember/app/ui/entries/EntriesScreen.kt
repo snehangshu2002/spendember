@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.spendember.app.ui.Art
+import com.spendember.app.ui.CARD_GAP
 import com.spendember.app.ui.EntryKind
 import com.spendember.app.ui.EntryRow
 import com.spendember.app.ui.FilterChoice
@@ -26,12 +27,15 @@ import com.spendember.app.ui.InputField
 import com.spendember.app.ui.LIST_END
 import com.spendember.app.ui.LedgerView
 import com.spendember.app.ui.LedgerViewModel
+import com.spendember.app.ui.PART_GAP
 import com.spendember.app.ui.PictureCard
 import com.spendember.app.ui.PillButton
 import com.spendember.app.ui.RowsCard
 import com.spendember.app.ui.SIDE
 import com.spendember.app.ui.SectionTitle
+import com.spendember.app.ui.arrive
 import com.spendember.app.ui.dayLabel
+import com.spendember.app.ui.rememberArrival
 import com.spendember.app.ui.theme.Tone
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -46,6 +50,7 @@ fun EntriesScreen(view: LedgerView, model: LedgerViewModel, onEntry: (Long) -> U
             .groupBy { it.date }
             .toList()
     }
+    val clock = rememberArrival()
     val filters = listOf<EntryKind?>(null) + EntryKind.entries
 
     LazyColumn(
@@ -72,7 +77,7 @@ fun EntriesScreen(view: LedgerView, model: LedgerViewModel, onEntry: (Long) -> U
                         label = kind?.label ?: "All",
                         selected = kind == filter,
                         onSelect = { model.filter = kind },
-                        ink = if (kind == EntryKind.UNCLEAR) Tone.warning else Tone.muted,
+                        ink = if (kind == EntryKind.UNCLEAR) Tone.info else Tone.muted,
                     )
                 }
             }
@@ -101,18 +106,18 @@ fun EntriesScreen(view: LedgerView, model: LedgerViewModel, onEntry: (Long) -> U
                 }
             }
         }
-        days.forEach { (date, dayEntries) ->
+        days.forEachIndexed { index, (date, dayEntries) ->
             item(key = "day-$date") {
                 Text(
                     dayLabel(date, view.today),
                     style = MaterialTheme.typography.titleSmall,
-                    color = Tone.muted,
-                    modifier = Modifier.padding(top = 24.dp, bottom = 10.dp).semantics { heading() },
+                    color = Tone.heading,
+                    modifier = Modifier.arrive(clock, 1 + index).padding(top = PART_GAP, bottom = CARD_GAP).semantics { heading() },
                 )
             }
             item(key = "entries-$date") {
-                RowsCard {
-                    dayEntries.forEachIndexed { index, item -> EntryRow(item, first = index == 0, onClick = { onEntry(item.entry.id) }) }
+                RowsCard(Modifier.arrive(clock, 1 + index)) {
+                    dayEntries.forEachIndexed { row, item -> EntryRow(item, first = row == 0, onClick = { onEntry(item.entry.id) }) }
                 }
             }
         }

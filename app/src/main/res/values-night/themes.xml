@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="surface">#000000</color>
+    <color name="surface">#09090B</color>
     <style name="Theme.Spendember" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/surface</item>
         <item name="android:windowSplashScreenBackground">@color/surface</item>
-        <!-- Plain, because the app's own opening turns the coin in. -->
+        <!-- Plain, because the app's own opening brings the mark in. -->
         <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
     </style>
 </resources>

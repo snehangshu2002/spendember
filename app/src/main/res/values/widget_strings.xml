@@ -12,7 +12,6 @@
 
     <string name="widget_ask_label">Say it or ask</string>
     <string name="widget_ask_description">Speak to add an expense, ask about your money or change something</string>
-    <string name="widget_preview_ask">Say it\nor ask</string>
 
     <string name="widget_dues_label">Dues</string>
     <string name="widget_dues_description">Who owes you money, and record it when they pay</string>
@@ -24,21 +23,20 @@
     <string name="widget_review_description">Sort your unclear payments from the home screen</string>
 
     <!-- Words in the pictures of the widget list. -->
-    <string name="widget_preview_hidden">₹••••••</string>
+    <string name="widget_preview_rupee">₹</string>
+    <string name="widget_preview_hidden">••••••</string>
+    <string name="widget_preview_amount">₹••••••</string>
     <string name="widget_preview_show">Show</string>
-    <string name="widget_preview_today">Spent today</string>
     <string name="widget_preview_month">This month</string>
-    <string name="widget_preview_dues">Who owes</string>
-    <string name="widget_preview_dues_end">you</string>
+    <string name="widget_preview_ask">Say it</string>
+    <string name="widget_preview_ask_end">or ask</string>
+    <string name="widget_preview_dues">Who owes you</string>
     <string name="widget_preview_name">Name</string>
     <string name="widget_preview_received">Received</string>
-    <string name="widget_preview_quick">Quick</string>
-    <string name="widget_preview_quick_end">add</string>
     <string name="widget_preview_own">Your own buttons</string>
     <string name="widget_preview_custom">Custom</string>
     <string name="widget_preview_speak">Speak</string>
-    <string name="widget_preview_review">Needs</string>
-    <string name="widget_preview_review_end">review</string>
+    <string name="widget_preview_unclear">3 unclear</string>
     <string name="widget_preview_food">Food</string>
     <string name="widget_preview_shopping">Shopping</string>
     <string name="widget_preview_lent">Lent</string>

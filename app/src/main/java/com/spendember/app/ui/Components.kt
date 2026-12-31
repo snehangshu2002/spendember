@@ -1,13 +1,15 @@
 package com.spendember.app.ui
 
 import android.text.format.DateFormat
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -21,11 +23,14 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -64,9 +69,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -78,18 +84,20 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.spendember.app.core.Money
 import com.spendember.app.ledger.Direction
 import com.spendember.app.ui.theme.CardShape
-import com.spendember.app.ui.theme.EMBER_COLORS
-import com.spendember.app.ui.theme.Ember
 import com.spendember.app.ui.theme.FieldShape
 import com.spendember.app.ui.theme.PillShape
 import com.spendember.app.ui.theme.Tone
@@ -103,11 +111,12 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 
-// The parts every screen is built from: soft cards that are lit from above, and round buttons.
-// Pressing a card or a button makes it sink a little.
+// The parts every screen is built from: flat surfaces with a hairline around them, and round buttons.
+// Pressing a card, a row or a button makes it sink a little.
 
-/** Room at the end of a tab's list, which runs on behind the floating bar and the add button. */
-val LIST_END = 200.dp
+/** Room at the end of a list, so that its last row can always be scrolled clear of the floating bar. */
+val LIST_END: Dp
+    @Composable get() = 120.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
 /** Space at the sides of every screen. */
 val SIDE = 20.dp
@@ -115,15 +124,23 @@ val SIDE = 20.dp
 /** Space between the parts of a screen. */
 val PART_GAP = 24.dp
 
+/** Space between cards that belong together, and between a title and its card. */
+val CARD_GAP = 12.dp
+
+/** Space inside a card. */
+val CARD_EDGE = 16.dp
+
 // ---------- Headers and page frames ----------
 
 /**
  * The top of the sections. Home has the app's name, the others their own. The titles slide with
- * the pages, following [position], as in 1.5 for halfway between the second and the third.
+ * the pages, following [position], as in 1.5 for halfway between the second and the third. After a touch on the bar
+ * they come in with [settle], from 0 to 1.
  */
 @Composable
-fun AppHeader(position: () -> Float, onSettings: () -> Unit) {
+fun AppHeader(position: () -> Float, settle: () -> Float, onSettings: () -> Unit) {
     val context = LocalContext.current
+    val handoff = LocalHandoff.current
     val dark = isSystemInDarkTheme()
     Row(
         Modifier.fillMaxWidth().padding(start = SIDE, end = SIDE - 2.dp, top = 10.dp, bottom = 10.dp),
@@ -132,9 +149,8 @@ fun AppHeader(position: () -> Float, onSettings: () -> Unit) {
         val near by remember {
             derivedStateOf { floor(position()).toInt()..ceil(position()).toInt() }
         }
-        Box(Modifier.weight(1f)) {
-            // The app's name stays, out of sight, so that it does not come in again on every way back to Home.
-            Tab.entries.filter { it.ordinal in near || it == Tab.HOME }.forEach { tab ->
+        Box(Modifier.weight(1f).graphicsLayer { alpha = settle() }) {
+            Tab.entries.filter { it.ordinal in near }.forEach { tab ->
                 key(tab) {
                     val slide = Modifier.graphicsLayer {
                         val away = tab.ordinal - position()
@@ -142,9 +158,12 @@ fun AppHeader(position: () -> Float, onSettings: () -> Unit) {
                         alpha = (1f - abs(away) * 1.4f).coerceIn(0f, 1f)
                     }
                     // As wide as the header, so that two titles never touch.
-                    val quiet = if (tab.ordinal in near) Modifier else Modifier.clearAndSetSemantics {}
-                    Box(slide.fillMaxWidth().then(quiet)) {
-                        if (tab == Tab.HOME) Wordmark()
+                    Box(slide.fillMaxWidth()) {
+                        // Empty until the name from the opening has landed here.
+                        if (tab == Tab.HOME) Wordmark(
+                            Modifier.onGloballyPositioned { handoff?.home = it.boundsInRoot() }
+                                .graphicsLayer { alpha = if (handoff?.flying == true) 0f else 1f },
+                        )
                         else Text(
                             tab.label,
                             style = MaterialTheme.typography.displaySmall,
@@ -195,7 +214,7 @@ fun TaskScreen(
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = SIDE, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(PART_GAP),
             content = content,
         )
         if (footer != null) {
@@ -212,8 +231,19 @@ fun TaskScreen(
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = MaterialTheme.typography.headlineMedium, modifier = modifier.semantics { heading() })
+    Text(text, style = MaterialTheme.typography.titleSmall, color = Tone.heading, modifier = modifier.semantics { heading() })
 }
+
+/** A micro label in capitals. */
+@Composable
+fun Overline(text: String, modifier: Modifier = Modifier, color: Color = Tone.faint) = Text(
+    text.uppercase(),
+    // Some screen readers spell out capitals.
+    modifier.semantics { contentDescription = text },
+    style = MaterialTheme.typography.labelSmall,
+    color = color,
+    maxLines = 1,
+)
 
 @Composable
 fun FieldLabel(text: String, modifier: Modifier = Modifier) {
@@ -283,6 +313,17 @@ fun AmountLine(
     }
 }
 
+/** [text] with a smaller, quieter rupee sign, so that the figures lead. */
+@Composable
+fun rupees(text: String, color: Color): AnnotatedString {
+    val quiet = if (color == Tone.text) Tone.muted else color.copy(alpha = 0.75f)
+    return buildAnnotatedString {
+        append(text)
+        val at = text.indexOf('₹')
+        if (at >= 0) addStyle(SpanStyle(color = quiet, fontSize = 0.72.em, fontWeight = FontWeight.SemiBold), at, at + 1)
+    }
+}
+
 /** One large amount that shrinks to stay on one line, however large the font setting is. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -291,12 +332,12 @@ fun BigAmount(
     modifier: Modifier = Modifier,
     color: Color = Tone.text,
     textAlign: TextAlign = TextAlign.Start,
-    size: TextUnit = 40.sp,
+    size: TextUnit = 32.sp,
 ) {
     BasicText(
-        text = text,
+        text = rupees(text, color),
         modifier = modifier.fillMaxWidth(),
-        style = MaterialTheme.typography.displayMedium.asAmount()
+        style = MaterialTheme.typography.displayMedium
             .copy(color = color, lineHeight = TextUnit.Unspecified, textAlign = textAlign),
         maxLines = 1,
         softWrap = false,
@@ -304,35 +345,35 @@ fun BigAmount(
     )
 }
 
-/** How much of something is used, from 0 to 100. The words beside it say the same. */
+/** How much of something is used, from 0 to 100. The words beside it say the same. It grows after [delayMs]. */
 @Composable
-fun Progress(percent: Int, modifier: Modifier = Modifier, color: Color = Tone.accent) {
-    val grown by rememberEntrance(200, tween(800))
+fun Progress(percent: Int, modifier: Modifier = Modifier, color: Color = Tone.accent, delayMs: Int = 0) {
+    val grown by rememberEntrance(delayMs, GROW)
     val part by animateFloatAsState(percent.coerceIn(0, 100) / 100f, label = "progress")
-    val fill = if (color == Tone.accent) Brush.horizontalGradient(EMBER_COLORS.reversed()) else SolidColor(color)
-    Box(modifier.fillMaxWidth().height(10.dp).clip(PillShape).background(Tone.field)) {
-        if (percent > 0) Box(Modifier.fillMaxWidth(part * grown).fillMaxHeight().background(fill, PillShape))
+    Box(modifier.fillMaxWidth().height(6.dp).clip(PillShape).background(Tone.track)) {
+        if (percent > 0) {
+            Box(Modifier.fillMaxWidth((part * grown).coerceIn(0f, 1f)).fillMaxHeight().background(color, PillShape))
+        }
     }
 }
 
 // ---------- Panels and rows ----------
 
-/** A soft card, lit from above. With [onClick] it sinks under a finger. [fill] replaces its usual colour. */
+/** A card. With [onClick] it sinks under a finger. [fill] replaces its usual colour. */
 @Composable
 fun Slab(
     modifier: Modifier = Modifier,
-    fill: Color? = null,
+    fill: Color = Tone.panel,
     shape: RoundedCornerShape = CardShape,
-    padding: Dp = 20.dp,
+    padding: Dp = CARD_EDGE,
     gap: Dp = 8.dp,
     onClick: (() -> Unit)? = null,
     action: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
-    val face = if (fill == null) Brush.verticalGradient(listOf(Tone.panelTop, Tone.panel)) else SolidColor(fill)
     Column(
-        modifier.fillMaxWidth().sink(source).lit(shape).background(face)
+        modifier.fillMaxWidth().sink(source).clip(shape).background(fill).border(1.dp, Tone.outline, shape)
             .then(
                 if (onClick == null) Modifier
                 else Modifier.clickable(source, indication = null, onClickLabel = action, role = Role.Button, onClick = onClick),
@@ -345,22 +386,27 @@ fun Slab(
 
 /** Gives way a little while [source] is pressed. */
 @Composable
-private fun Modifier.sink(source: MutableInteractionSource, to: Float = 0.97f): Modifier {
+fun Modifier.sink(source: InteractionSource): Modifier {
     val pressed by source.collectIsPressedAsState()
-    val push by animateFloatAsState(if (pressed) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 1500f), label = "push")
+    val size by animateFloatAsState(if (pressed) 0.97f else 1f, tween(90, easing = EASE), label = "sink")
     return graphicsLayer {
-        scaleX = 1f - (1f - to) * push
-        scaleY = scaleX
+        scaleX = size
+        scaleY = size
     }
 }
 
-/** A soft shadow below and a thin edge that is brightest on top, cut to [shape]. */
+/** A row that can be touched: its content sinks a little. */
 @Composable
-fun Modifier.lit(shape: RoundedCornerShape, height: Dp = 10.dp): Modifier {
-    val edge = Tone.outline
-    return shadow(height, shape, clip = false, ambientColor = Tone.shadow, spotColor = Tone.shadow).clip(shape)
-        .border(1.dp, Brush.verticalGradient(listOf(edge, edge.copy(alpha = edge.alpha * 0.35f))), shape)
+fun Modifier.touchable(action: String? = null, role: Role? = null, onClick: () -> Unit): Modifier {
+    val source = remember { MutableInteractionSource() }
+    return clickable(source, LocalIndication.current, onClickLabel = action, role = role, onClick = onClick).sink(source)
 }
+
+/** The hairline of something that floats, brightest where the light falls on it. */
+@Composable
+fun Modifier.floating(shape: RoundedCornerShape): Modifier =
+    shadow(16.dp, shape, clip = false, ambientColor = Tone.shadow, spotColor = Tone.shadow)
+        .border(1.dp, Brush.verticalGradient(listOf(Tone.highlight, Tone.outline)), shape)
 
 /** A card with a title. */
 @Composable
@@ -371,16 +417,12 @@ fun Panel(title: String, modifier: Modifier = Modifier, content: @Composable Col
     }
 }
 
-/** A card with a picture on top, for a screen with nothing on it yet. */
+/** A card for a screen with nothing on it yet. */
 @Composable
 fun PictureCard(art: Art, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Slab(modifier, padding = 0.dp, gap = 0.dp) {
-        PictureBand(art)
-        Column(
-            Modifier.fillMaxWidth().padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            content = content,
-        )
+    Slab(modifier) {
+        PictureTile(art, Modifier.padding(bottom = 4.dp))
+        content()
     }
 }
 
@@ -406,19 +448,18 @@ fun ListRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     amountColor: Color = Tone.text,
-    titleColor: Color = Tone.text,
     detailColor: Color = Tone.muted,
     mark: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().lineAbove(!first)
-            .clickable(onClickLabel = "Open details", onClick = onClick)
-            .heightIn(min = 72.dp).padding(horizontal = 18.dp, vertical = 12.dp),
+            .touchable("Open details", onClick = onClick)
+            .heightIn(min = 68.dp).padding(horizontal = CARD_EDGE, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (mark != null) Box(Modifier.padding(end = 14.dp)) { mark() }
+        if (mark != null) Box(Modifier.padding(end = 12.dp)) { mark() }
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = titleColor)
+            Text(title, style = MaterialTheme.typography.titleMedium, color = Tone.text)
             Text(detail, style = MaterialTheme.typography.bodyMedium, color = detailColor)
         }
         Text(
@@ -432,9 +473,9 @@ fun ListRow(
 
 /** The round mark at the start of a row, with an [icon] or the first letter of a name. */
 @Composable
-fun RowMark(ink: Color = Tone.text, fill: Color = Tone.field, icon: ImageVector? = null, letter: String = "") {
+fun RowMark(ink: Color = Tone.muted, fill: Color = Tone.field, icon: ImageVector? = null, letter: String = "") {
     Box(
-        Modifier.size(44.dp).background(fill, PillShape).border(1.dp, Tone.outline, PillShape).clearAndSetSemantics {},
+        Modifier.size(40.dp).background(fill, PillShape).border(1.dp, Tone.fieldEdge, PillShape).clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
         if (icon != null) Icon(icon, null, Modifier.size(20.dp), tint = ink)
@@ -455,10 +496,10 @@ fun signOf(item: EntryItem): String = when {
 /** Which way the money of an entry went. */
 @Composable
 fun EntryMark(item: EntryItem) = when {
-    item.kind == EntryKind.UNCLEAR -> RowMark(Tone.warning, Tone.warningFill, Icons.Unclear)
-    item.kind == EntryKind.TRANSFER -> RowMark(Tone.muted, icon = Icons.Swap)
+    item.kind == EntryKind.UNCLEAR -> RowMark(Tone.info, Tone.infoFill, Icons.Unclear)
+    item.kind == EntryKind.TRANSFER -> RowMark(icon = Icons.Swap)
     item.entry.direction == Direction.IN -> RowMark(Tone.income, icon = Icons.In)
-    else -> RowMark(Tone.accentText, icon = Icons.Out)
+    else -> RowMark(Tone.text, icon = Icons.Out)
 }
 
 @Composable
@@ -472,10 +513,9 @@ fun EntryRow(item: EntryItem, first: Boolean, onClick: () -> Unit, modifier: Mod
         first = first,
         onClick = onClick,
         modifier = modifier,
-        titleColor = if (unclear) Tone.warning else Tone.text,
-        detailColor = if (unclear) Tone.warning else Tone.muted,
+        detailColor = if (unclear) Tone.info else Tone.muted,
         amountColor = when {
-            unclear -> Tone.warning
+            unclear -> Tone.info
             sign == "+" -> Tone.income
             item.kind == EntryKind.TRANSFER -> Tone.muted
             else -> Tone.text
@@ -488,75 +528,41 @@ fun EntryRow(item: EntryItem, first: Boolean, onClick: () -> Unit, modifier: Mod
 
 enum class ButtonKind { PRIMARY, SECONDARY, ACCENT, DANGER }
 
-/** A round button that sinks under a finger. With [ember] it is orange and glows. */
+/** A round button that sinks under a finger. With [ember] it is the main action. */
 @Composable
-private fun MainFrame(
+fun MainFrame(
     onClick: () -> Unit,
     description: String,
     ember: Boolean,
     modifier: Modifier = Modifier,
-    size: Dp = 56.dp,
+    size: Dp = 48.dp,
     side: Dp = 14.dp,
     content: @Composable RowScope.() -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
-    val frame = if (ember) {
-        Modifier.shadow(14.dp, PillShape, clip = false, ambientColor = Tone.accent, spotColor = Tone.accent)
-            .background(Ember, PillShape)
-            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.45f), Color.Transparent)), PillShape)
-    } else {
-        Modifier.lit(PillShape).background(Brush.verticalGradient(listOf(Tone.panelTop, Tone.field)))
-    }
-    Box(
-        modifier.sink(source, to = 0.94f)
+    val pressed by source.collectIsPressedAsState()
+    val fill = if (!ember) Tone.field else if (pressed) Tone.accentPressed else Tone.accent
+    Row(
+        modifier.sink(source).clip(PillShape).background(fill)
+            .then(if (ember) Modifier else Modifier.border(1.dp, Tone.fieldEdge, PillShape))
             .clickable(source, indication = null, role = Role.Button, onClick = onClick)
             .clearAndSetSemantics {
                 contentDescription = description
                 role = Role.Button
                 onClick { onClick(); true }
-            },
-        propagateMinConstraints = true,
-    ) {
-        Row(
-            frame.heightIn(min = size).widthIn(min = size).padding(horizontal = side, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-            content = content,
-        )
-    }
-}
-
-/** The microphone and the add button over every tab. They bounce in, one after the other. */
-@Composable
-fun AddButtons(onVoice: () -> Unit, onAdd: () -> Unit) {
-    val mic by rememberEntrance(350)
-    val add by rememberEntrance(470)
-    fun Modifier.bounce(part: () -> Float) = graphicsLayer {
-        scaleX = part()
-        scaleY = part()
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        MainFrame(onVoice, "Add by voice", ember = false, modifier = Modifier.bounce { mic }) {
-            Icon(Icons.Mic, null, Modifier.graphicsLayer { rotationZ = (1f - mic) * 60f }, tint = Tone.text)
-        }
-        MainFrame(onAdd, "Add", ember = true, modifier = Modifier.bounce { add }) {
-            Icon(Icons.Plus, null, Modifier.graphicsLayer { rotationZ = (1f - add) * -180f }, tint = Tone.onAccent)
-            Text(
-                "Add",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = Tone.onAccent,
-                modifier = Modifier.padding(horizontal = 6.dp),
-            )
-        }
-    }
+            }
+            .heightIn(min = size).widthIn(min = size).padding(horizontal = side, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
 }
 
 /** A small round button with only an icon. */
 @Composable
 fun IconButton(icon: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    MainFrame(onClick, description, ember = false, modifier = modifier, size = 48.dp, side = 8.dp) {
-        Icon(icon, contentDescription = null, Modifier.size(22.dp), tint = Tone.text)
+    MainFrame(onClick, description, ember = false, modifier = modifier, side = 8.dp) {
+        Icon(icon, contentDescription = null, Modifier.size(20.dp), tint = Tone.text)
     }
 }
 
@@ -586,7 +592,7 @@ fun PillButton(
     if (enabled && (kind == ButtonKind.PRIMARY || kind == ButtonKind.ACCENT)) {
         MainFrame(
             onClick, description, ember = true, modifier = modifier,
-            size = if (kind == ButtonKind.PRIMARY) 58.dp else 50.dp, side = 24.dp,
+            size = if (kind == ButtonKind.PRIMARY) 54.dp else 48.dp, side = 20.dp,
         ) { Label(Tone.onAccent, bold = true) }
         return
     }
@@ -595,20 +601,18 @@ fun PillButton(
         kind == ButtonKind.DANGER -> Tone.dangerFill to Tone.danger
         else -> Tone.field to Tone.text
     }
+    val source = remember { MutableInteractionSource() }
     Row(
-        modifier.heightIn(min = 48.dp).clip(PillShape).background(fill)
-            .border(1.dp, Tone.outline, PillShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        modifier.sink(source).heightIn(min = 48.dp).clip(PillShape).background(fill)
+            .border(1.dp, Tone.fieldEdge, PillShape)
+            .clickable(source, LocalIndication.current, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) { Label(ink, bold = false) }
 }
 
-/**
- * What is chosen among filters turns to ember. In a form, with [tick], it only gets an orange edge and a tick, so that
- * the button that saves stays the brightest thing on the screen.
- */
+/** What is chosen gets a soft ember tint and edge, so that the main button stays the brightest thing on the screen. */
 @Composable
 private fun ChoiceBox(
     text: String,
@@ -618,18 +622,11 @@ private fun ChoiceBox(
     ink: Color = Tone.text,
     tick: Boolean = true,
 ) {
-    val lit by animateFloatAsState(if (selected) 1f else 0f, label = "choice")
-    val rest = Tone.field
-    val soft = Tone.accentFill
-    val on = if (tick) Tone.text else Tone.onAccent
+    val fill by animateColorAsState(if (selected) Tone.accentFill else Tone.field, tween(140), label = "fill")
+    val edge by animateColorAsState(if (selected) Tone.accentEdge else Tone.fieldEdge, tween(140), label = "edge")
     Row(
-        modifier.heightIn(min = 48.dp)
-            .drawBehind {
-                drawRect(rest)
-                if (tick) drawRect(soft, alpha = lit) else drawRect(Ember, alpha = lit)
-            }
-            .border(if (selected && tick) 1.5.dp else 1.dp, if (selected && tick) Tone.accent else Tone.outline, shape)
-            .padding(horizontal = if (tick) 16.dp else 13.dp, vertical = 8.dp),
+        modifier.heightIn(min = 48.dp).background(fill).border(1.dp, edge, shape)
+            .padding(horizontal = if (tick) 16.dp else 14.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -637,8 +634,8 @@ private fun ChoiceBox(
         Text(
             text,
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) on else ink,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (!selected) ink else if (tick) Tone.text else Tone.accentText,
         )
     }
 }
@@ -712,7 +709,7 @@ private fun PickerField(label: String, value: String, onClick: () -> Unit, modif
         FieldLabel(label, Modifier.clearAndSetSemantics {})
         Box(
             Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(FieldShape).background(Tone.field)
-                .border(1.dp, Tone.outline, FieldShape)
+                .border(1.dp, Tone.fieldEdge, FieldShape)
                 .clickable(role = Role.Button, onClickLabel = "Change", onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             contentAlignment = Alignment.CenterStart,

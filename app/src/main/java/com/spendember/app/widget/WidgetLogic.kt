@@ -18,7 +18,9 @@ import com.spendember.app.ledger.Source
 import com.spendember.app.ledger.Split
 import com.spendember.app.ledger.SplitType
 import com.spendember.app.ledger.buttonSuggestions
+import com.spendember.app.ledger.isLate
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 // The parts of the widgets and the pop-up that need no Android, so they can be unit tested.
@@ -157,13 +159,16 @@ fun balanceText(available: Money, shown: Boolean): String = if (shown) available
 
 // ---------- Dues ----------
 
-data class Receivable(val personId: Long, val name: String, val amount: Money)
+/** [late] when any part of it is past its expected date. */
+data class Receivable(val personId: Long, val name: String, val amount: Money, val late: Boolean = false)
 
 /** People who still owe me money, the largest amount first. */
-fun receivables(balances: Balances): List<Receivable> = balances.dues
+fun receivables(balances: Balances, today: LocalDate = LocalDate.now()): List<Receivable> = balances.dues
     .filter { it.due.direction == DueDirection.TO_RECEIVE && it.remaining.isPositive }
     .groupBy { it.person.id }
-    .map { (id, dues) -> Receivable(id, dues.first().person.name, dues.map { it.remaining }.total()) }
+    .map { (id, dues) ->
+        Receivable(id, dues.first().person.name, dues.map { it.remaining }.total(), late = dues.any { it.isLate(today) })
+    }
     .sortedWith(compareByDescending<Receivable> { it.amount }.thenBy { it.name.lowercase() })
 
 // ---------- Today ----------
@@ -188,6 +193,12 @@ fun spending(data: LedgerSnapshot, balances: Balances, now: Instant, zone: ZoneI
             .take(2),
     )
 }
+
+/** What most was spent on, with as many of [top] as fit on one line of [widthDp]. Null when none does. */
+fun mostLine(top: List<Pair<String, Money>>, widthDp: Float, fontScale: Float): String? =
+    top.indices.reversed()
+        .map { last -> "Most on " + top.take(last + 1).joinToString(", ") { (name, amount) -> "$name ${amount.format()}" } }
+        .firstOrNull { it.length <= lettersIn(widthDp, fontScale) }
 
 // ---------- Needs review ----------
 
@@ -245,12 +256,49 @@ fun typedAmount(text: String): Money? = Money.parse(text.removeSuffix("."))
 // ---------- Widget text ----------
 
 /**
- * The font size at which [text] fits on one line of [widthDp] in a monospace font, at most [maxSp].
- * Widgets cannot shrink text by themselves.
+ * The font size at which [text] fits on one line of [widthDp] in a monospace font and in [heightDp], at most [maxSp].
+ * Widgets cannot shrink text by themselves. With a large font setting it goes below [SMALLEST_TEXT], down to the same
+ * size on the screen.
  */
-fun fitSp(text: String, widthDp: Float, maxSp: Float, fontScale: Float): Float =
-    (widthDp / (text.length.coerceAtLeast(1) * LETTER_WIDTH * fontScale)).coerceIn(10f, maxSp)
+fun fitSp(text: String, widthDp: Float, maxSp: Float, fontScale: Float, heightDp: Float = Float.MAX_VALUE): Float =
+    minOf(
+        widthDp / (text.length.coerceAtLeast(1) * LETTER_WIDTH * fontScale),
+        heightDp / (LINE_HEIGHT * fontScale),
+    ).coerceIn(smallest(fontScale), maxSp)
+
+private fun smallest(fontScale: Float) = SMALLEST_TEXT / fontScale.coerceAtLeast(1f)
+
+/** How high lines of these font sizes are together. */
+fun linesHeight(fontScale: Float, vararg sizes: Float): Float = sizes.sum() * LINE_HEIGHT * fontScale
+
+/**
+ * What to multiply [sizes] by, so that these lines fit in [heightDp] together. From 0.4, so that a home screen that
+ * gives less than a widget asked for still gets letters.
+ */
+fun squeeze(heightDp: Float, fontScale: Float, vararg sizes: Float): Float =
+    (heightDp / linesHeight(fontScale, *sizes)).coerceIn(0.4f, 1f)
+
+/** The first of [labels] that fits on one line of [widthDp] in capitals, or else the last, which is the shortest. */
+fun labelFor(labels: List<String>, widthDp: Float, fontScale: Float): String =
+    labels.firstOrNull { it.length * CAPITAL_WIDTH * SMALLEST_TEXT * fontScale <= widthDp } ?: labels.last()
+
+/** The size of [label], as [labelFor] chose it. */
+fun labelSp(label: String, widthDp: Float, fontScale: Float): Float =
+    (widthDp / (label.length * CAPITAL_WIDTH * fontScale)).coerceIn(smallest(fontScale), largestLabel(fontScale))
+
+fun labelHeight(fontScale: Float): Float = linesHeight(fontScale, largestLabel(fontScale))
+
+/** A large font setting enlarges micro labels only a little, so that the room goes to the amounts. */
+private fun largestLabel(fontScale: Float) = minOf(LABEL, 15f / fontScale)
+
+/** Micro labels in capitals. */
+private const val LABEL = 11f
 
 /** The width of a letter compared to its height, at most. */
 private const val LETTER_WIDTH = 0.62f
+private const val CAPITAL_WIDTH = 0.73f
+
+/** The height of a line compared to its letters, in the phone's own font. */
+private const val LINE_HEIGHT = 1.33f
+private const val SMALLEST_TEXT = 10f
 private const val SMALLEST_LABEL = 10.5f

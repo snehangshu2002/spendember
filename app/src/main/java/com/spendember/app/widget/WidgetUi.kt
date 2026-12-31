@@ -1,11 +1,11 @@
 package com.spendember.app.widget
 
 import android.content.Context
-import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -92,9 +92,6 @@ abstract class LedgerWidget<T : Any> : GlanceAppWidget() {
     /** False only for a widget that stays usable with the app lock on, and hides what it must by itself. */
     protected open val hiddenByLock = true
 
-    /** The card it keeps when the lock hides it. */
-    internal open val lockedCard: Card get() = Card.PAPER
-
     /** Picks out what this widget shows. */
     protected abstract fun read(data: LedgerSnapshot, balances: Balances, lockOn: Boolean): T
 
@@ -118,7 +115,7 @@ abstract class LedgerWidget<T : Any> : GlanceAppWidget() {
             val model by models.collectAsState(first)
             when (val current = model) {
                 null -> OpenApp(title)
-                WidgetContent.Locked -> LockedCard(title, lockedCard)
+                WidgetContent.Locked -> LockedCard(title)
                 is WidgetContent.Shown -> Body(current.model)
             }
         }
@@ -133,34 +130,40 @@ internal object WidgetTone {
 
     val text = tone { it.text }
     val muted = tone { it.muted }
+    val faint = tone { it.faint }
     val line = tone { it.line }
     val onAccent = tone { it.onAccent }
     val accentText = tone { it.accentText }
     val warning = tone { it.warning }
+    val danger = tone { it.danger }
+    val info = tone { it.info }
 }
 
-/** Below this height the title goes, so that the buttons still fit. */
-private val COMPACT_BELOW = 216.dp
+/** From this height there is room for the title above a row of buttons. Lower, everything stands in one row. */
+private val TALL = 168.dp
 
 @Composable
-internal fun isCompact(): Boolean = LocalSize.current.height < COMPACT_BELOW
+internal fun isTall(from: Dp = TALL): Boolean = LocalSize.current.height >= from
 
-/** Tall enough for large figures, which then stand at the bottom of the card. */
+/** From this width the edges are as wide as in the app. Narrower, the words need the room. */
+private val WIDE = 250.dp
+
 @Composable
-internal fun isTall(): Boolean = !isCompact()
+private fun side(): Float = if (LocalSize.current.width >= WIDE) EDGE else NARROW_EDGE
 
-/** The width left inside the frame. */
+/** The size left inside the frame. */
 @Composable
-internal fun innerWidth(): Float = LocalSize.current.width.value - 2 * SIDE
+internal fun innerWidth(): Float = LocalSize.current.width.value - 2 * side()
 
-/** The height the frame takes for itself. */
 @Composable
-internal fun frameHeight(): Float = if (isCompact()) 2 * COMPACT_EDGE else 2 * EDGE + TITLE
+internal fun innerHeight(tall: Boolean = isTall()): Float = LocalSize.current.height.value - 2 * if (tall) EDGE else LOW_EDGE
 
-private const val SIDE = 14f
-private const val EDGE = 14f
-private const val COMPACT_EDGE = 10f
-private const val TITLE = 28f
+private const val EDGE = 16f
+private const val NARROW_EDGE = 12f
+private const val LOW_EDGE = 10f
+
+@Composable
+internal fun fontScale(): Float = LocalContext.current.resources.configuration.fontScale
 
 internal fun words(
     size: Float,
@@ -174,51 +177,77 @@ internal fun words(
 
 /** [fitSp] with the phone's font size setting. */
 @Composable
-internal fun fit(text: String, widthDp: Float, maxSp: Float): Float =
-    fitSp(text, widthDp, maxSp, LocalContext.current.resources.configuration.fontScale)
+internal fun fit(text: String, widthDp: Float, maxSp: Float, heightDp: Float = Float.MAX_VALUE): Float =
+    fitSp(text, widthDp, maxSp, fontScale(), heightDp)
 
-/** What a card is made of, and the ink for its title. */
-internal enum class Card(@param:DrawableRes val shape: Int) {
-    PAPER(R.drawable.widget_card),
-    ORANGE(R.drawable.widget_card_orange),
-    WARNING(R.drawable.widget_card_warning);
-
-    val ink: ColorProvider
-        get() = when (this) {
-            PAPER -> WidgetTone.text
-            ORANGE -> WidgetTone.onAccent
-            WARNING -> WidgetTone.warning
-        }
-}
-
-/**
- * A card lit from above. Its title is left out where there is little room. Widgets can only use the phone's own fonts.
- */
+/** A flat card. Without [tall] its content stands in the middle. Widgets can only use the phone's own fonts. */
 @Composable
 internal fun WidgetFrame(
-    title: String,
-    card: Card = Card.PAPER,
+    tall: Boolean = isTall(),
     onClick: Action? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val compact = isCompact()
-    val edge = if (compact) COMPACT_EDGE else EDGE
-    val body = GlanceModifier.fillMaxSize().background(ImageProvider(card.shape))
+    val edge = if (tall) EDGE else LOW_EDGE
+    val body = GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_card))
         .cornerRadius(android.R.dimen.system_app_widget_background_radius)
-        .padding(start = SIDE.dp, top = edge.dp, end = SIDE.dp, bottom = edge.dp)
+        .padding(horizontal = side().dp, vertical = edge.dp)
     Column(
         modifier = if (onClick == null) body else body.clickable(onClick),
         // From the top, so that buttons never move under a finger when a line is added below them.
-        verticalAlignment = if (compact) Alignment.CenterVertically else Alignment.Top,
-    ) {
-        if (!compact) {
-            Row(GlanceModifier.height(TITLE.dp)) {
-                Text(title, style = words(16f, card.ink, bold = true), maxLines = 1)
-            }
-        }
-        content()
+        verticalAlignment = if (tall) Alignment.Top else Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+/** A micro label in capitals: the first of [labels] that fits in [width]. */
+@Composable
+internal fun MicroLabel(width: Float, vararg labels: String, modifier: GlanceModifier = GlanceModifier) {
+    val label = labelFor(labels.toList(), width, fontScale())
+    Text(
+        label.uppercase(),
+        // Some screen readers spell out capitals.
+        modifier = modifier.semantics { contentDescription = label },
+        style = words(labelSp(label, width, fontScale()), WidgetTone.faint),
+        maxLines = 1,
+    )
+}
+
+/** The title of a tall card, with a gap below it. [end] stands at the other side, and is [endWidth] wide at most. */
+@Composable
+internal fun TitleRow(title: String, endWidth: Float = 0f, end: @Composable () -> Unit = {}) {
+    Row(GlanceModifier.fillMaxWidth().padding(bottom = TITLE_GAP.dp), verticalAlignment = Alignment.CenterVertically) {
+        MicroLabel(innerWidth() - endWidth - 8f, title, modifier = GlanceModifier.defaultWeight())
+        end()
     }
 }
+
+/** What [TitleRow] takes, when nothing at its end is higher. */
+@Composable
+internal fun titleHeight(): Float = labelHeight(fontScale()) + TITLE_GAP
+
+internal const val TITLE_GAP = 8f
+
+/** [text] with a smaller, quieter rupee sign, so that the figures lead. */
+@Composable
+internal fun Amount(text: String, size: Float, modifier: GlanceModifier = GlanceModifier, description: String = text) {
+    val figures = text.indexOf('₹') + 1
+    // Letters of two sizes stand on one line only when the smaller ones are lifted.
+    val lift = size * (1 - SIGN) * BELOW_LINE * fontScale()
+    Row(modifier.semantics { contentDescription = description }, verticalAlignment = Alignment.Bottom) {
+        Text(
+            text.take(figures),
+            modifier = GlanceModifier.padding(bottom = lift.dp),
+            style = words(size * SIGN, WidgetTone.muted, bold = true),
+            maxLines = 1,
+        )
+        Text(text.drop(figures), style = words(size, bold = true), maxLines = 1)
+    }
+}
+
+private const val SIGN = 0.72f
+
+/** How far a line goes on below its letters, compared to their size. */
+private const val BELOW_LINE = 0.27f
 
 /**
  * 48dp high. [width] is what it gets, so that the label is never cut. Buttons in a row
@@ -253,45 +282,52 @@ internal const val BUTTON_EDGE = 16f
 
 internal const val MIC_WIDTH = 48f
 
-/** Opens the voice box over the home screen. */
+/** Opens the voice box over the home screen. It is quiet, unless it is what the widget is for. */
 @Composable
-internal fun MicButton() {
+internal fun MicButton(accent: Boolean = false) {
     Box(
         GlanceModifier.width(MIC_WIDTH.dp).height(48.dp).cornerRadius(24.dp)
-            .background(ImageProvider(R.drawable.widget_button_orange))
+            .background(ImageProvider(if (accent) R.drawable.widget_button_orange else R.drawable.widget_button))
             .clickable(actionStartActivity(VoiceActivity.widgetIntent(LocalContext.current)))
             .semantics { contentDescription = "Speak, to add, ask or change something" },
         contentAlignment = Alignment.Center,
     ) {
         Image(
             ImageProvider(R.drawable.widget_mic), contentDescription = null, GlanceModifier.size(22.dp),
-            colorFilter = ColorFilter.tint(WidgetTone.onAccent),
+            colorFilter = ColorFilter.tint(if (accent) WidgetTone.onAccent else WidgetTone.text),
         )
     }
 }
 
 /** Shown instead of amounts and names while the app lock is on. A tap goes through the lock; adding by voice works. */
 @Composable
-private fun LockedCard(title: String, card: Card) {
-    WidgetFrame(title, card, onClick = actionStartActivity<MainActivity>()) {
-        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            val label = "Locked. Tap to open"
-            Text(
-                label,
-                modifier = GlanceModifier.defaultWeight(),
-                style = words(fit(label, innerWidth() - MIC_WIDTH - 8f, 14f), card.ink, bold = true),
-                maxLines = 1,
-            )
-            Spacer(GlanceModifier.width(8.dp))
-            MicButton()
-        }
-    }
+private fun LockedCard(title: String) = Notice(title, "Locked. Tap to open", WidgetTone.text) {
+    Spacer(GlanceModifier.width(8.dp))
+    MicButton()
 }
 
 /** Shown instead of any number when the ledger cannot be read. */
 @Composable
-private fun OpenApp(title: String) {
-    WidgetFrame(title, onClick = actionStartActivity<MainActivity>()) {
-        Text("Open Spendember", style = words(14f, WidgetTone.accentText, bold = true))
+private fun OpenApp(title: String) = Notice(title, "Open Spendember", WidgetTone.accentText)
+
+/** [text] in place of the ledger, on a card that opens the app. [end] is as wide as the microphone and its gap. */
+@Composable
+private fun Notice(title: String, text: String, ink: ColorProvider, end: (@Composable () -> Unit)? = null) {
+    val room = innerWidth() - if (end == null) 0f else MIC_WIDTH + 8f
+    WidgetFrame(onClick = actionStartActivity<MainActivity>()) {
+        if (isTall()) {
+            TitleRow(title)
+            Spacer(GlanceModifier.defaultWeight())
+        }
+        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(GlanceModifier.defaultWeight()) {
+                if (!isTall()) MicroLabel(room, title)
+                val size = fit(text, room, NOTICE, innerHeight() - labelHeight(fontScale()))
+                Text(text, style = words(size, ink, bold = true), maxLines = 1)
+            }
+            end?.invoke()
+        }
     }
 }
+
+private const val NOTICE = 16f

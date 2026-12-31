@@ -2,9 +2,9 @@ package com.spendember.app.ui.people
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +26,7 @@ import com.spendember.app.ui.AmountLine
 import com.spendember.app.ui.Art
 import com.spendember.app.ui.BigAmount
 import com.spendember.app.ui.ButtonKind
+import com.spendember.app.ui.CARD_GAP
 import com.spendember.app.ui.Hint
 import com.spendember.app.ui.Icons
 import com.spendember.app.ui.LIST_END
@@ -44,12 +45,15 @@ import com.spendember.app.ui.SectionTitle
 import com.spendember.app.ui.Slab
 import com.spendember.app.ui.TaskScreen
 import com.spendember.app.ui.Warning
+import com.spendember.app.ui.arrive
 import com.spendember.app.ui.formatDate
+import com.spendember.app.ui.rememberArrival
 import com.spendember.app.ui.signed
 import com.spendember.app.ui.theme.Tone
 
 @Composable
 fun PeopleScreen(view: LedgerView, onPerson: (Long) -> Unit) {
+    val clock = rememberArrival()
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 12.dp, bottom = LIST_END),
@@ -62,11 +66,11 @@ fun PeopleScreen(view: LedgerView, onPerson: (Long) -> Unit) {
                 }
             }
         } else {
-            item { Box(Modifier.padding(bottom = PART_GAP)) { DuesTotal(view) } }
+            item { Box(Modifier.arrive(clock, 0).padding(bottom = PART_GAP)) { DuesTotal(view) } }
         }
         if (view.people.isNotEmpty()) {
             item {
-                RowsCard {
+                RowsCard(Modifier.arrive(clock, 1)) {
                     view.people.forEachIndexed { index, item ->
                         PersonRow(
                             item,
@@ -81,18 +85,25 @@ fun PeopleScreen(view: LedgerView, onPerson: (Long) -> Unit) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DuesTotal(view: LedgerView) {
     val toPay = view.balances.toPay
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        maxItemsInEachRow = if (LocalDensity.current.fontScale > 1.3f) 1 else 2,
-    ) {
-        Total("To receive", signed("+", view.balances.toReceive), Tone.income, Icons.In, Modifier.weight(1f))
-        Total("To pay", signed("−", toPay), if (toPay.isPositive) Tone.warning else Tone.muted, Icons.Out, Modifier.weight(1f))
+    val receive: @Composable (Modifier) -> Unit = { modifier ->
+        Total("To receive", signed("+", view.balances.toReceive), Tone.income, Icons.In, modifier)
+    }
+    val pay: @Composable (Modifier) -> Unit = { modifier ->
+        Total("To pay", signed("−", toPay), if (toPay.isPositive) Tone.warning else Tone.muted, Icons.Out, modifier)
+    }
+    if (LocalDensity.current.fontScale > 1.3f) {
+        Column(verticalArrangement = Arrangement.spacedBy(CARD_GAP)) {
+            receive(Modifier)
+            pay(Modifier)
+        }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(CARD_GAP)) {
+            receive(Modifier.weight(1f))
+            pay(Modifier.weight(1f))
+        }
     }
 }
 
@@ -128,13 +139,13 @@ private fun PersonRow(item: PersonItem, late: Boolean, first: Boolean, onClick: 
         first = first,
         onClick = onClick,
         amountColor = when {
-            late -> Tone.warning
+            late -> Tone.danger
             owesYou -> Tone.income
             youOwe -> Tone.warning
             else -> Tone.muted
         },
-        detailColor = if (both || late) Tone.warning else Tone.muted,
-        mark = { RowMark(Tone.accentText, letter = item.person.name.trim().take(1).uppercase()) },
+        detailColor = if (late) Tone.danger else if (both) Tone.warning else Tone.muted,
+        mark = { RowMark(Tone.text, letter = item.person.name.trim().take(1).uppercase()) },
     )
 }
 

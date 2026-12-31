@@ -279,9 +279,9 @@ private fun ReceivedForm(model: QuickEntryViewModel, data: LedgerSnapshot, perso
         Column {
             Text("Received from ${due.name}", style = MaterialTheme.typography.titleMedium)
             Text(
-                "${due.amount.format()} due",
+                due.amount.format() + if (due.late) " late" else " due",
                 style = MaterialTheme.typography.bodyMedium.asAmount(),
-                color = Tone.warning,
+                color = if (due.late) Tone.danger else Tone.warning,
             )
         }
     }
@@ -319,10 +319,10 @@ private fun AmountBox(amount: String) {
             cursorOn = !cursorOn
         }
     }
-    val style = MaterialTheme.typography.displayMedium.asAmount()
+    val style = MaterialTheme.typography.displayMedium
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .background(Tone.accentFill, FieldShape).border(2.dp, Tone.accent, FieldShape)
+            .background(Tone.field, FieldShape).border(1.5.dp, Tone.accent, FieldShape)
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .clearAndSetSemantics {
                 contentDescription = "Amount ${amount.ifEmpty { "0" }} rupees"
@@ -330,7 +330,7 @@ private fun AmountBox(amount: String) {
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("₹", style = style, color = Tone.accentText, modifier = Modifier.padding(end = 8.dp))
+        Text("₹", style = style, fontSize = style.fontSize * 0.72f, color = Tone.muted, modifier = Modifier.padding(end = 8.dp))
         BasicText(
             text = buildAnnotatedString {
                 append(amount)
@@ -373,7 +373,7 @@ private fun SaveButton(model: QuickEntryViewModel) {
 private fun PadKey(key: String, onClick: () -> Unit, modifier: Modifier) {
     val back = key == BACKSPACE
     Box(
-        modifier.heightIn(min = 56.dp).clip(PillShape).background(Tone.field).border(1.dp, Tone.outline, PillShape)
+        modifier.heightIn(min = 56.dp).clip(PillShape).background(Tone.field).border(1.dp, Tone.fieldEdge, PillShape)
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

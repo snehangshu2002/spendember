@@ -13,6 +13,7 @@ import com.spendember.app.ledger.day
 import com.spendember.app.ledger.expense
 import com.spendember.app.ledger.lent
 import com.spendember.app.ledger.rs
+import java.time.LocalDate
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -167,6 +168,60 @@ class WidgetLogicTest {
         val due = receivables(Balances(ledger.store.data))
 
         assertEquals(listOf("Rahul" to rs(1_200), "Amit" to rs(800)), due.map { it.name to it.amount })
+    }
+
+    @Test
+    fun aPersonIsLateOnceAnyOpenDueIsPastItsDate() = runTest {
+        val bank = ledger.account(10_000)
+        val expected = LocalDate.of(2026, 1, 10)
+        writer.post(candidate(bank, 500, Direction.OUT, lent(500, "Rahul")))
+        writer.post(candidate(bank, 700, Direction.OUT, lent(700, "Rahul").copy(expectedOn = expected)))
+        writer.post(candidate(bank, 800, Direction.OUT, lent(800, "Amit")))
+
+        fun late(today: LocalDate) = receivables(ledger.balances(), today).filter { it.late }.map { it.name }
+
+        assertEquals(emptyList<String>(), late(expected))
+        assertEquals(listOf("Rahul"), late(expected.plusDays(1)))
+    }
+
+    @Test
+    fun textShrinksToItsWidthAndHeightButStaysReadable() {
+        assertEquals(24f, fitSp("₹40,480", widthDp = 200f, maxSp = 24f, fontScale = 1f))
+        val narrow = fitSp("₹3,07,454", widthDp = 100f, maxSp = 24f, fontScale = 1f)
+        assertTrue(narrow in 10f..24f && narrow < 24f)
+        val low = fitSp("₹40,480", widthDp = 200f, maxSp = 40f, fontScale = 1f, heightDp = 40f)
+        assertEquals(40f, linesHeight(1f, low), 0.01f)
+        assertEquals(10f, fitSp("₹40,480", widthDp = 200f, maxSp = 40f, fontScale = 1f, heightDp = 5f))
+        // As large on the screen as 10 is without a large font setting.
+        assertEquals(5f, fitSp("₹40,480", widthDp = 200f, maxSp = 40f, fontScale = 2f, heightDp = 5f))
+    }
+
+    @Test
+    fun linesThatShareAHeightShrinkTogether() {
+        assertEquals(1f, squeeze(48f, 1f, 15f, 13f))
+        val shrink = squeeze(48f, 2f, 15f, 13f)
+        assertEquals(48f, linesHeight(2f, 15f * shrink, 13f * shrink), 0.01f)
+    }
+
+    @Test
+    fun aMicroLabelTakesItsShortWordsWhereThereIsLittleRoom() {
+        val labels = listOf("Available now", "Balance")
+        assertEquals("Available now", labelFor(labels, 126f, 1f))
+        assertEquals("Balance", labelFor(labels, 58f, 1f))
+        assertEquals("Balance", labelFor(labels, 126f, 2f))
+        assertEquals("Balance", labelFor(labels, 10f, 1f))
+        assertEquals(11f, labelSp("Balance", 126f, 1f))
+        assertEquals(10f, labelSp("Balance", 10f, 1f))
+        assertEquals(7.5f, labelSp("Balance", 126f, 2f))
+    }
+
+    @Test
+    fun theLineOnMostSpentNamesOnlyWhatFits() {
+        val top = listOf("Shopping" to rs(9_000), "Groceries" to rs(2_400))
+        assertEquals("Most on Shopping ₹9,000, Groceries ₹2,400", mostLine(top, 300f, 1f))
+        assertEquals("Most on Shopping ₹9,000", mostLine(top, 190f, 1f))
+        assertNull(mostLine(top, 100f, 1f))
+        assertNull(mostLine(emptyList(), 300f, 1f))
     }
 
     @Test

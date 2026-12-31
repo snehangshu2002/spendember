@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's mark, for widgets. In the app it is drawn by EmberMark() in Motion.kt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="@color/widget_accent"
+        android:pathData="M13.44 0h21.12a13.44 13.44 0 0 1 13.44 13.44v21.12a13.44 13.44 0 0 1 -13.44 13.44h-21.12a13.44 13.44 0 0 1 -13.44 -13.44v-21.12a13.44 13.44 0 0 1 13.44 -13.44z" />
+    <path
+        android:pathData="M17.4 15.8h13.2M17.4 21.4h13.2M17.4 15.8h4a5.6 5.6 0 0 1 0 11.2h-3l8.6 7.2"
+        android:strokeColor="@color/widget_on_accent"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.1" />
+</vector>

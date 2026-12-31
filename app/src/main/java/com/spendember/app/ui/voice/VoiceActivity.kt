@@ -90,7 +90,6 @@ import com.spendember.app.ui.add.RestChoice
 import com.spendember.app.ui.emberGlow
 import com.spendember.app.ui.formatDate
 import com.spendember.app.ui.theme.CardShape
-import com.spendember.app.ui.theme.Ember
 import com.spendember.app.ui.theme.PillShape
 import com.spendember.app.ui.theme.SpendemberTheme
 import com.spendember.app.ui.theme.Tone
@@ -362,13 +361,13 @@ private fun BigMic(listening: Boolean, level: Float, onClick: () -> Unit) {
     val ring = Tone.accentFill
     val heard by animateFloatAsState(if (listening) level else 0f, label = "heard")
     Box(
-        Modifier.size(148.dp).emberGlow(reach = 1f) { if (listening) 0.5f + 0.5f * heard else 0.45f }.drawBehind {
+        Modifier.size(148.dp).emberGlow { if (listening) 0.5f + 0.5f * heard else 0.45f }.drawBehind {
             if (listening) drawCircle(ring, radius = size.minDimension / 2 * (0.72f + 0.28f * heard))
         },
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(88.dp).clip(PillShape).background(Ember)
+            Modifier.size(88.dp).clip(PillShape).background(Tone.accent)
                 .clickable(role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = if (listening) "Stop listening" else "Start listening" },
             contentAlignment = Alignment.Center,

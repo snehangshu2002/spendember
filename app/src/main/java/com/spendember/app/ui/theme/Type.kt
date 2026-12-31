@@ -21,31 +21,43 @@ val Sans = FontFamily(
     inter(FontWeight.Normal), inter(FontWeight.Medium), inter(FontWeight.SemiBold), inter(FontWeight.Bold), inter(FontWeight.ExtraBold),
 )
 
+/** All figures are equally wide, so amounts and dates line up in a column and do not shake while they count. */
+private const val FIGURES = "tnum"
+
 private fun sans(size: Int, line: Int, weight: FontWeight, spacing: Float = 0f) = TextStyle(
     fontFamily = Sans,
     fontSize = size.sp,
     lineHeight = line.sp,
     fontWeight = weight,
     letterSpacing = spacing.em,
+    fontFeatureSettings = FIGURES,
 )
 
 internal val MoneyTypography = Typography(
-    displayLarge = sans(56, 62, FontWeight.Bold, -0.045f),
-    displayMedium = sans(40, 44, FontWeight.Bold, -0.045f),
-    displaySmall = sans(30, 36, FontWeight.Bold, -0.04f),
-    headlineLarge = sans(24, 30, FontWeight.SemiBold, -0.03f),
-    headlineMedium = sans(20, 26, FontWeight.SemiBold, -0.025f),
-    headlineSmall = sans(20, 26, FontWeight.Bold, -0.03f),
-    titleLarge = sans(20, 26, FontWeight.Bold, -0.03f),
-    titleMedium = sans(16, 22, FontWeight.SemiBold, -0.015f),
-    titleSmall = sans(14, 20, FontWeight.SemiBold, -0.01f),
-    bodyLarge = sans(16, 24, FontWeight.Normal),
-    bodyMedium = sans(14, 20, FontWeight.Normal),
-    bodySmall = sans(14, 20, FontWeight.Normal),
-    labelLarge = sans(15, 20, FontWeight.SemiBold, -0.01f),
-    labelMedium = sans(14, 18, FontWeight.Medium),
-    labelSmall = sans(13, 18, FontWeight.Medium),
+    displayLarge = sans(48, 54, FontWeight.Bold, -0.03f),
+    // The balance.
+    displayMedium = sans(40, 46, FontWeight.Bold, -0.03f),
+    // Titles of screens.
+    displaySmall = sans(24, 30, FontWeight.SemiBold, -0.02f),
+    headlineLarge = sans(24, 30, FontWeight.SemiBold, -0.02f),
+    headlineMedium = sans(18, 24, FontWeight.SemiBold, -0.015f),
+    headlineSmall = sans(18, 24, FontWeight.SemiBold, -0.015f),
+    titleLarge = sans(17, 24, FontWeight.SemiBold, -0.01f),
+    // The first line of a row.
+    titleMedium = sans(15, 20, FontWeight.Medium),
+    // Titles of sections.
+    titleSmall = sans(15, 20, FontWeight.SemiBold),
+    bodyLarge = sans(15, 22, FontWeight.Normal),
+    // The second line of a row.
+    bodyMedium = sans(13, 18, FontWeight.Normal),
+    bodySmall = sans(13, 18, FontWeight.Normal),
+    labelLarge = sans(15, 20, FontWeight.SemiBold),
+    labelMedium = sans(13, 18, FontWeight.Medium),
+    // Micro labels in capitals.
+    labelSmall = sans(11, 16, FontWeight.Medium, 0.06f),
 )
 
-/** Bold tabular figures, so amounts line up in a column. */
-fun TextStyle.asAmount(): TextStyle = copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold)
+/** The number on a card: figures and dots of one width, as if they were pressed into it. */
+internal val CardNumber = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.04.em)
+
+fun TextStyle.asAmount(): TextStyle = copy(fontWeight = FontWeight.SemiBold)

@@ -46,8 +46,10 @@ import com.spendember.app.lock.LockScreen
 import com.spendember.app.lock.appLock
 import com.spendember.app.ui.BUTTONS_ROUTE
 import com.spendember.app.ui.ButtonKind
+import com.spendember.app.ui.Handoff
 import com.spendember.app.ui.Loading
 import com.spendember.app.ui.LocalCovered
+import com.spendember.app.ui.LocalHandoff
 import com.spendember.app.ui.OpeningScene
 import com.spendember.app.ui.PillButton
 import com.spendember.app.ui.SETTINGS_ROUTE
@@ -85,6 +87,7 @@ class MainActivity : ComponentActivity() {
                     var opening by rememberSaveable { mutableStateOf(opens == null) }
                     var covered by rememberSaveable { mutableStateOf(opening) }
                     var landed by remember { mutableStateOf(!opening) }
+                    val handoff = remember { if (opening) Handoff() else null }
                     DisposableEffect(lock.isOn) {
                         hideFromRecents(lock.isOn)
                         onDispose {}
@@ -93,7 +96,7 @@ class MainActivity : ComponentActivity() {
                     // While locked the ledger's screens are not built at all, dialogs included. Their state,
                     // such as the place and a half typed form, waits here.
                     val screens = rememberSaveableStateHolder()
-                    CompositionLocalProvider(LocalCovered provides covered) {
+                    CompositionLocalProvider(LocalCovered provides covered, LocalHandoff provides handoff) {
                         if (lock.locked) LockScreen(ready = !covered)
                         else if (landed) screens.SaveableStateProvider("ledger") {
                             when (startup.status) {
@@ -120,9 +123,14 @@ class MainActivity : ComponentActivity() {
                     if (opening) {
                         OpeningScene(
                             ready = startup.status != Startup.OPENING,
+                            // Behind the lock there is no Home to go to.
+                            handoff = handoff.takeIf { startup.status == Startup.READY && !lock.locked },
                             onLanded = { landed = true },
                             onLift = { covered = false },
-                            onDone = { opening = false },
+                            onDone = {
+                                handoff?.flying = false
+                                opening = false
+                            },
                         )
                     }
                 }

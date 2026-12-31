@@ -101,7 +101,7 @@ fun ReportEntriesScreen(
                                 amount = sign + amount.format(),
                                 first = index == 0,
                                 onClick = { onEntry(item.entry.id) },
-                                amountColor = if (unclear) Tone.warning else Tone.text,
+                                amountColor = if (unclear) Tone.info else Tone.text,
                             )
                         }
                     }

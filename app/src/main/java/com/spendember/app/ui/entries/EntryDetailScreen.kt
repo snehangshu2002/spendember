@@ -13,7 +13,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -34,7 +33,6 @@ import com.spendember.app.ui.Panel
 import com.spendember.app.ui.PillButton
 import com.spendember.app.ui.Slab
 import com.spendember.app.ui.TaskScreen
-import com.spendember.app.ui.emberGlow
 import com.spendember.app.ui.formatDateTime
 import com.spendember.app.ui.signOf
 import com.spendember.app.ui.theme.Tone
@@ -61,7 +59,7 @@ fun EntryDetailScreen(
     val sign = signOf(item)
     TaskScreen("Entry details", onBack) {
         Column(
-            Modifier.fillMaxWidth().emberGlow(Offset(0.5f, 0.55f), reach = 0.36f).padding(vertical = 16.dp),
+            Modifier.fillMaxWidth().padding(vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -75,13 +73,13 @@ fun EntryDetailScreen(
             BigAmount(
                 sign + entry.amount.format(),
                 color = when {
-                    item.kind == EntryKind.UNCLEAR -> Tone.warning
+                    item.kind == EntryKind.UNCLEAR -> Tone.info
                     sign == "+" -> Tone.income
                     transfer -> Tone.muted
                     else -> Tone.text
                 },
                 textAlign = TextAlign.Center,
-                size = 52.sp,
+                size = 40.sp,
             )
             // The detail line starts with the kind of entry.
             Text(item.detail.substringBefore(","), style = MaterialTheme.typography.bodyLarge, color = Tone.muted)

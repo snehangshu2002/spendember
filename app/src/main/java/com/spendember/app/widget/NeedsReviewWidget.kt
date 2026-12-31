@@ -16,6 +16,8 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.ColumnScope
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxWidth
@@ -34,6 +36,18 @@ import kotlinx.coroutines.flow.first
 
 private val ENTRY = ActionParameters.Key<Long>("entry")
 private val CATEGORY = ActionParameters.Key<Long>("category")
+
+/** From this height the edges are as high as in the app, and the buttons stand at the bottom. */
+private val TITLED = 216.dp
+
+/** The most the number of unclear entries may take of the height. */
+private const val STATE_HEIGHT = 24f
+
+/** Font sizes. */
+private const val STATE = 13f
+private const val PAYEE = 14f
+private const val AMOUNT = 18f
+private const val TALL_AMOUNT = 32f
 
 data class ReviewModel(val count: Int, val newest: Entry?, val categories: List<Category>)
 
@@ -58,36 +72,36 @@ class NeedsReviewWidget : LedgerWidget<ReviewModel>() {
     @Composable
     override fun Body(model: ReviewModel) {
         val newest = model.newest
-        WidgetFrame(
-            title,
-            Card.WARNING,
-            onClick = if (newest == null) actionStartActivity<MainActivity>() else null,
-        ) {
-            if (newest == null) {
-                Text("All clear", style = words(14f, WidgetTone.warning))
-            } else {
-                Unclear(model.count, newest, model.categories)
+        WidgetFrame(tall = isTall(TITLED), onClick = if (newest == null) actionStartActivity<MainActivity>() else null) {
+            val state = if (newest == null) "All clear" else "${model.count} unclear"
+            TitleRow(title, endWidth = innerWidth() / 2) {
+                Text(
+                    state,
+                    style = words(
+                        fit(state, innerWidth() / 2, STATE, STATE_HEIGHT),
+                        if (newest == null) WidgetTone.muted else WidgetTone.info,
+                        bold = true,
+                    ),
+                    maxLines = 1,
+                )
             }
+            if (newest != null) Unclear(newest, model.categories)
         }
     }
 }
 
 /** The newest unclear entry and what can be done with it. */
 @Composable
-private fun Unclear(count: Int, newest: Entry, categories: List<Category>) {
+private fun ColumnScope.Unclear(newest: Entry, categories: List<Category>) {
     val context = LocalContext.current
     val across = if (LocalSize.current.width >= 420.dp) 4 else 2
     val column = (innerWidth() - 4f * (across - 1)) / across
     val sign = if (newest.direction == Direction.IN) "+" else "−"
     val payee = newest.payee?.takeIf { it.isNotBlank() } ?: "No name"
 
-    Text("$count unclear", style = words(16f, WidgetTone.warning, bold = true), maxLines = 1)
-    // The amount comes first, so that a long name can never push it out.
-    Text("$sign${newest.amount.format()} $payee", style = words(14f), maxLines = 1)
-    Spacer(GlanceModifier.height(4.dp))
-
     val open = actionStartActivity(MainActivity.editEntryIntent(context, newest.id))
-    val letters = lettersIn(column - BUTTON_EDGE, context.resources.configuration.fontScale)
+    // With a large font setting the names get smaller, not shorter.
+    val letters = lettersIn(column - BUTTON_EDGE, fontScale = 1f)
     val spendingChoices = categories.map { category ->
         ReviewChoice(
             shorten(category.name, letters),
@@ -99,7 +113,30 @@ private fun Unclear(count: Int, newest: Entry, categories: List<Category>) {
         ReviewChoice("Lent", "Open $payee to mark as lent", open),
         ReviewChoice("Other", "Open $payee to sort it", open),
     )
-    choices.chunked(across).forEachIndexed { index, line ->
+    val lines = choices.chunked(across)
+    val tall = isTall(TITLED)
+    val amount = sign + newest.amount.format()
+    val title = minOf(linesHeight(fontScale(), STATE), STATE_HEIGHT) + TITLE_GAP
+    val room = innerHeight(tall) - title - lines.size * 52f
+    val payeeHeight = linesHeight(fontScale(), PAYEE)
+    if (room - payeeHeight >= linesHeight(fontScale(), AMOUNT)) {
+        Amount(amount, fit(amount, innerWidth(), TALL_AMOUNT, room - payeeHeight))
+        Text(payee, style = words(PAYEE, WidgetTone.muted), maxLines = 1)
+    } else {
+        // The amount comes first, so that a long name can never push it out.
+        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Amount(amount, fit(amount, innerWidth() * 0.6f, AMOUNT, room))
+            Spacer(GlanceModifier.width(8.dp))
+            Text(
+                payee,
+                modifier = GlanceModifier.defaultWeight(),
+                style = words(PAYEE * squeeze(room, fontScale(), PAYEE), WidgetTone.muted),
+                maxLines = 1,
+            )
+        }
+    }
+    Spacer(if (tall) GlanceModifier.defaultWeight() else GlanceModifier.height(4.dp))
+    lines.forEachIndexed { index, line ->
         if (index > 0) Spacer(GlanceModifier.height(4.dp))
         Row(GlanceModifier.fillMaxWidth()) {
             line.forEachIndexed { position, choice ->

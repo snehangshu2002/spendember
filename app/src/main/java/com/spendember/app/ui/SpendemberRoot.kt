@@ -1,33 +1,42 @@
 package com.spendember.app.ui
 
+import android.animation.ValueAnimator
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -43,27 +52,31 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
@@ -109,12 +122,10 @@ import com.spendember.app.ui.reports.ReportScreen
 import com.spendember.app.ui.settings.SettingsScreen
 import com.spendember.app.ui.settings.SettingsViewModel
 import com.spendember.app.ui.theme.CardShape
-import com.spendember.app.ui.theme.Ember
 import com.spendember.app.ui.theme.PillShape
 import com.spendember.app.ui.theme.Tone
 import com.spendember.app.voice.SmartReader
 import java.time.YearMonth
-import kotlin.math.abs
 import kotlinx.coroutines.launch
 
 /** The sections, in the order they lie side by side. */
@@ -146,8 +157,6 @@ private const val REPORTS = "reports"
 private fun backupRoute(save: Boolean = false, change: Boolean = false) = "backup?save=$save&change=$change"
 
 private fun NavHostController.open(route: String) = navigate(route) { launchSingleTop = true }
-
-private val SLIDE = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
 
 /** 1 when a screen opens over the sections or another screen, -1 on the way back to the sections. */
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.way(): Int =
@@ -181,8 +190,18 @@ fun SpendemberRoot(
     val onTab = route == TABS
     val pager = rememberPagerState { Tab.entries.size }
     val scope = rememberCoroutineScope()
+    // A touch on the bar fades the section out, and the next one in as it settles: about 200 ms in all.
+    val settle = remember { Animatable(1f) }
     fun go(tab: Tab) {
-        scope.launch { pager.animateScrollToPage(tab.ordinal, animationSpec = tween(420, easing = SLIDE)) }
+        if (tab.ordinal == pager.currentPage && !pager.isScrollInProgress) return
+        scope.launch {
+            // Without animations a fade is only an empty page while the next one is built.
+            if (!ValueAnimator.areAnimatorsEnabled()) return@launch pager.scrollToPage(tab.ordinal)
+            settle.animateTo(0f, tween(60))
+            // On its own, so that a finger that stops it cannot leave the section faded out.
+            launch { pager.scrollToPage(tab.ordinal) }
+            settle.animateTo(1f, tween(150, easing = EASE))
+        }
     }
     // Where the finger is between the sections: 1.5 is halfway from Entries to Plan.
     val position = { pager.currentPage + pager.currentPageOffsetFraction }
@@ -194,6 +213,17 @@ fun SpendemberRoot(
             // Settings may be on the screen already. The others start afresh each time.
             nav.navigate(opens) { launchSingleTop = opens == SETTINGS_ROUTE }
             onOpened()
+        }
+    }
+
+    val handoff = LocalHandoff.current
+    // The glass of the bar is not worth a slow first frame, so it comes after the opening.
+    val page = rememberGraphicsLayer().takeIf { handoff?.flying != true }
+    val read = state.value != LedgerState.Loading
+    LaunchedEffect(read) {
+        if (read) {
+            withFrameNanos {}
+            handoff?.built = true
         }
     }
 
@@ -233,27 +263,18 @@ fun SpendemberRoot(
     Scaffold(
         containerColor = Tone.surface,
         snackbarHost = { SnackbarHost(snackbar) { Message(it) } },
-        bottomBar = { if (onTab) BottomBar(pager.currentPage, position, onSelect = { go(it) }) },
-        floatingActionButton = {
-            if (onTab) {
-                AddButtons(onVoice, onAdd = { nav.open(addRoute()) })
-            }
+        bottomBar = {
+            if (onTab) BottomBar(pager.currentPage, page, onSelect = { go(it) }, onAdd = { nav.open(addRoute()) }, onVoice = onVoice)
         },
     ) { inner ->
         NavHost(
             navController = nav,
             startDestination = TABS,
-            // What opens comes closer, and what it covers sinks back.
-            enterTransition = {
-                slideInHorizontally(tween(340, easing = SLIDE)) { it / 6 * way() } +
-                    scaleIn(tween(340, easing = SLIDE), if (way() > 0) 1f else 0.93f) + fadeIn(tween(220))
-            },
-            exitTransition = {
-                slideOutHorizontally(tween(340, easing = SLIDE)) { -it / 6 * way() } +
-                    scaleOut(tween(340, easing = SLIDE), if (way() > 0) 0.93f else 1f) + fadeOut(tween(160))
-            },
+            // Only a screen that opens or closes slides.
+            enterTransition = { slideInHorizontally(tween(280, easing = EASE)) { it / 8 * way() } + fadeIn(tween(180)) },
+            exitTransition = { slideOutHorizontally(tween(280, easing = EASE)) { -it / 8 * way() } + fadeOut(tween(120)) },
             // The sections run on behind the floating bar.
-            modifier = (if (onTab) Modifier.padding(top = inner.calculateTopPadding()) else Modifier.padding(inner))
+            modifier = Modifier.keepIn(page).then(if (onTab) Modifier.padding(top = inner.calculateTopPadding()) else Modifier.padding(inner))
                 .consumeWindowInsets(inner).imePadding(),
         ) {
             composable(TABS) {
@@ -261,9 +282,13 @@ fun SpendemberRoot(
                 BackHandler(enabled = pager.currentPage != 0) { go(Tab.HOME) }
                 // The header belongs to the sections, so that it leaves with them when a screen opens.
                 Column {
-                    AppHeader(position, onSettings = { nav.open(SETTINGS_ROUTE) })
-                    HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f), key = { Tab.entries[it] }) { page ->
-                        when (Tab.entries[page]) {
+                    AppHeader(position, { settle.value }, onSettings = { nav.open(SETTINGS_ROUTE) })
+                    val settling = Modifier.graphicsLayer {
+                        alpha = settle.value
+                        translationY = (1f - settle.value) * 6.dp.toPx()
+                    }
+                    HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f).then(settling), key = { Tab.entries[it] }) { index ->
+                        when (Tab.entries[index]) {
                             Tab.HOME -> WhenReady(state.value) { view ->
                                 HomeScreen(
                                     view = view,
@@ -490,76 +515,124 @@ private fun WhenReady(state: LedgerState, content: @Composable (LedgerView) -> U
     }
 }
 
-/** How much wider the open tab is than a closed one. */
-private const val OPEN = 1.35f
+private val BAR = RoundedCornerShape(24.dp)
+private val BAR_HIGH = 62.dp
 
-/** The sections as a floating bar. The one in use opens to show its name, and follows the finger that moves the page. */
+/** How far the add button stands out of the bar. */
+private val LIFT = 16.dp
+
+/** Home, Entries and Plan, then the add button in the middle, then People, Accounts and the microphone. */
+private const val SLOTS = 7
+private const val MIDDLE = 3
+
+/** The sections and the two ways to add something, on one floating bar of frosted glass over the [page]. */
 @Composable
-private fun BottomBar(current: Int, position: () -> Float, onSelect: (Tab) -> Unit) {
-    val page = Tone.surface
-    val count = Tab.entries.size
-    fun openness(index: Int) = (1f - abs(index - position())).coerceIn(0f, 1f)
+private fun BottomBar(current: Int, page: GraphicsLayer?, onSelect: (Tab) -> Unit, onAdd: () -> Unit, onVoice: () -> Unit) {
+    val behind = Tone.surface
+    val ember = Tone.accent
+    // The tabs after the middle stand one place further.
+    val slot by animateFloatAsState(
+        (if (current < MIDDLE) current else current + 1).toFloat(), spring(dampingRatio = 0.85f, stiffness = 700f), label = "tab",
+    )
     Box(
         Modifier.fillMaxWidth()
-            .background(Brush.verticalGradient(0f to page.copy(alpha = 0f), 0.3f to page.copy(alpha = 0.85f), 0.55f to page))
-            .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 10.dp),
+            .background(Brush.verticalGradient(0f to behind.copy(alpha = 0f), 1f to behind.copy(alpha = 0.92f)))
+            .navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 10.dp),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        Layout(
-            content = {
-                Tab.entries.forEachIndexed { index, tab ->
-                    val active = index == current
-                    Row(
-                        Modifier.clip(PillShape)
-                            .selectable(active, interactionSource = null, indication = null, role = Role.Tab) { onSelect(tab) }
-                            .clearAndSetSemantics {
-                                contentDescription = tab.label
-                                selected = active
-                                role = Role.Tab
-                                onClick { onSelect(tab); true }
-                            }
-                            .padding(horizontal = 6.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(tab.icon, null, Modifier.size(22.dp), tint = if (active) Tone.onAccent else Tone.muted)
-                        if (active) {
-                            BasicText(
-                                tab.label,
-                                Modifier.weight(1f, fill = false).padding(start = 7.dp).graphicsLayer { alpha = openness(index) },
-                                style = MaterialTheme.typography.labelMedium.copy(color = Tone.onAccent, fontWeight = FontWeight.Bold),
-                                maxLines = 1,
-                                softWrap = false,
-                                autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 14.sp),
-                            )
-                        }
-                    }
-                }
-            },
-            modifier = Modifier.fillMaxWidth().lit(PillShape, 16.dp)
-                .background(Brush.verticalGradient(listOf(Tone.panelTop, Tone.panel))).padding(6.dp)
+        Box(
+            Modifier.padding(top = LIFT).fillMaxWidth().height(BAR_HIGH).floating(BAR)
+                .frosted(page, BAR, Tone.raised.copy(alpha = 0.82f)),
+        )
+        Row(
+            Modifier.padding(top = LIFT).fillMaxWidth().height(BAR_HIGH).padding(horizontal = 6.dp)
                 .drawBehind {
-                    val unit = size.width / (count + OPEN)
-                    val wide = unit * (1f + OPEN)
-                    val at = position().coerceIn(0f, count - 1f)
-                    translate(left = at * unit) {
-                        drawRoundRect(Ember, size = Size(wide, size.height), cornerRadius = CornerRadius(size.height / 2))
-                    }
+                    val wide = size.width / SLOTS
+                    val line = Size(18.dp.toPx(), 2.dp.toPx())
+                    drawRoundRect(ember, Offset(wide * (slot + 0.5f) - line.width / 2, 0f), line, CornerRadius(line.height / 2))
                 }
                 .selectableGroup(),
-        ) { tabs, room ->
-            val unit = room.maxWidth / (count + OPEN)
-            val high = 52.dp.roundToPx()
-            val wide = tabs.indices.map { unit * (1f + OPEN * openness(it)) }
-            val placed = tabs.mapIndexed { index, tab -> tab.measure(Constraints.fixed(wide[index].toInt(), high)) }
-            layout(room.maxWidth, high) {
-                var x = 0f
-                placed.forEachIndexed { index, tab ->
-                    tab.place(x.toInt(), 0)
-                    x += wide[index]
-                }
+        ) {
+            Tab.entries.forEachIndexed { index, tab ->
+                if (index == MIDDLE) Spacer(Modifier.weight(1f))
+                val active = index == current
+                val source = remember { MutableInteractionSource() }
+                BarItem(
+                    tab.icon, tab.label, if (active) Tone.text else Tone.muted,
+                    Modifier.weight(1f).selectable(active, source, indication = null, role = Role.Tab) { onSelect(tab) }
+                        .clearAndSetSemantics {
+                            contentDescription = tab.label
+                            selected = active
+                            role = Role.Tab
+                            onClick { onSelect(tab); true }
+                        }
+                        .sink(source),
+                )
             }
+            val source = remember { MutableInteractionSource() }
+            BarItem(
+                Icons.Mic, "Voice", Tone.muted,
+                Modifier.weight(1f).clickable(source, indication = null, role = Role.Button, onClick = onVoice)
+                    .clearAndSetSemantics {
+                        contentDescription = "Add by voice"
+                        role = Role.Button
+                        onClick { onVoice(); true }
+                    }
+                    .sink(source),
+            )
         }
+        AddButton(onAdd)
     }
+}
+
+/** The one ember button, standing out of the bar. Its name below it belongs to the touch area. */
+@Composable
+private fun AddButton(onAdd: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    Column(
+        Modifier.height(BAR_HIGH + LIFT).width(52.dp)
+            .clickable(source, indication = null, role = Role.Button, onClick = onAdd)
+            .clearAndSetSemantics {
+                contentDescription = "Add"
+                role = Role.Button
+                onClick { onAdd(); true }
+            }
+            .sink(source),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.size(52.dp).shadow(10.dp, PillShape, ambientColor = Tone.shadow, spotColor = Tone.shadow)
+                .background(if (pressed) Tone.accentPressed else Tone.accent, PillShape),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Plus, null, Modifier.size(24.dp), tint = Tone.onAccent) }
+        Spacer(Modifier.weight(1f))
+        BarLabel("Add", Tone.text, Modifier.padding(bottom = 8.dp))
+    }
+}
+
+@Composable
+private fun BarItem(icon: ImageVector, label: String, ink: Color, modifier: Modifier) {
+    val color by animateColorAsState(ink, tween(140), label = "ink")
+    Column(modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(Modifier.weight(1f))
+        Icon(icon, null, Modifier.size(22.dp), tint = color)
+        BarLabel(label, color, Modifier.padding(top = 4.dp, bottom = 8.dp))
+    }
+}
+
+/** Seven names have to fit side by side, and only just do. So they do not grow with the font setting. */
+@Composable
+private fun BarLabel(text: String, ink: Color, modifier: Modifier) {
+    val scale = LocalDensity.current.fontScale
+    val size = 10.sp * (scale.coerceAtMost(1f) / scale)
+    BasicText(
+        text,
+        modifier,
+        style = MaterialTheme.typography.labelSmall.copy(color = ink, fontSize = size, letterSpacing = 0.em, lineHeight = TextUnit.Unspecified),
+        maxLines = 1,
+        softWrap = false,
+    )
 }
 
 /** The line at the bottom, such as "Entry deleted" with Undo. */
@@ -567,7 +640,7 @@ private fun BottomBar(current: Int, position: () -> Float, onSelect: (Tab) -> Un
 private fun Message(data: SnackbarData) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-            .lit(CardShape).background(Tone.field)
+            .floating(CardShape).background(Tone.raised, CardShape)
             .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

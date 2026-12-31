@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalContext
-import androidx.glance.LocalSize
 import androidx.glance.action.actionStartActivity
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -16,17 +15,24 @@ import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
-import androidx.glance.layout.padding
 import androidx.glance.layout.width
 import androidx.glance.text.Text
 import com.spendember.app.MainActivity
 import com.spendember.app.ledger.Balances
 import com.spendember.app.ledger.LedgerSnapshot
 
-private const val BUTTON_WIDTH = 116f
+private const val BUTTON_WIDTH = 100f
 
-/** One row and the gap above it. */
+/** The row with the title. */
+private const val TOP = 48f
+
+/** One row, and what it is with the gap above it. */
+private const val ROW = 48f
 private const val ROW_HEIGHT = 54f
+
+/** Font sizes. */
+private const val NAME = 15f
+private const val AMOUNT = 13f
 
 class DuesWidget : LedgerWidget<List<Receivable>>() {
     override val title = "Who owes you"
@@ -36,32 +42,47 @@ class DuesWidget : LedgerWidget<List<Receivable>>() {
     @Composable
     override fun Body(model: List<Receivable>) {
         val context = LocalContext.current
-        // At most 10 children fit in a widget column.
-        val fits = ((LocalSize.current.height.value - frameHeight()) / ROW_HEIGHT).toInt().coerceIn(2, 8)
+        // The first row is for the title and the microphone. At most 10 children fit in a widget column.
+        val fits = ((innerHeight() - TOP) / ROW_HEIGHT).toInt().coerceIn(1, 7)
         val room = innerWidth() - BUTTON_WIDTH - 8f
-        WidgetFrame(title, onClick = if (model.isEmpty()) actionStartActivity<MainActivity>() else null) {
-            if (model.isEmpty()) {
-                Text("No dues", style = words(14f, WidgetTone.muted))
+        val shrink = squeeze(ROW, fontScale(), NAME, AMOUNT)
+        val people = model.take(fits)
+        val more = model.size - people.size
+        WidgetFrame(onClick = if (model.isEmpty()) actionStartActivity<MainActivity>() else null) {
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(GlanceModifier.defaultWeight()) {
+                    val width = innerWidth() - MIC_WIDTH - 8f
+                    MicroLabel(width, title)
+                    val note = if (model.isEmpty()) "No dues" else if (more > 0) "and $more more" else null
+                    if (note != null) {
+                        val size = fit(note, width, AMOUNT, TOP - labelHeight(fontScale()))
+                        Text(note, style = words(size, WidgetTone.muted), maxLines = 1)
+                    }
+                }
+                MicButton()
             }
-            // The last row is for the microphone, and says how many people are left out.
-            val people = model.take(fits - 1)
             people.forEachIndexed { index, due ->
                 Column(GlanceModifier.fillMaxWidth()) {
-                    if (index > 0) {
-                        Spacer(GlanceModifier.height(2.dp))
-                        Spacer(GlanceModifier.fillMaxWidth().height(1.dp).background(WidgetTone.line))
-                        Spacer(GlanceModifier.height(3.dp))
-                    }
+                    Spacer(GlanceModifier.height(2.dp))
+                    Spacer(
+                        GlanceModifier.fillMaxWidth().height(1.dp)
+                            .let { if (index > 0) it.background(WidgetTone.line) else it },
+                    )
+                    Spacer(GlanceModifier.height(3.dp))
                     Row(
-                        GlanceModifier.fillMaxWidth().height(48.dp),
+                        GlanceModifier.fillMaxWidth().height(ROW.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(GlanceModifier.defaultWeight()) {
-                            Text(due.name, style = words(16f, bold = true), maxLines = 1)
-                            val amount = due.amount.format()
+                            Text(due.name, style = words(NAME * shrink), maxLines = 1)
+                            val amount = due.amount.format() + if (due.late) " late" else ""
                             Text(
                                 amount,
-                                style = words(fit(amount, room, 14f), WidgetTone.warning, bold = true),
+                                style = words(
+                                    fit(amount, room, AMOUNT * shrink),
+                                    if (due.late) WidgetTone.danger else WidgetTone.warning,
+                                    bold = true,
+                                ),
                                 maxLines = 1,
                             )
                         }
@@ -74,23 +95,9 @@ class DuesWidget : LedgerWidget<List<Receivable>>() {
                             ),
                             width = BUTTON_WIDTH,
                             modifier = GlanceModifier.width(BUTTON_WIDTH.dp),
-                            accent = true,
                         )
                     }
                 }
-            }
-            val more = model.size - people.size
-            Row(
-                GlanceModifier.fillMaxWidth().padding(top = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    if (more > 0) "and $more more" else "",
-                    modifier = GlanceModifier.defaultWeight(),
-                    style = words(14f, WidgetTone.muted),
-                    maxLines = 1,
-                )
-                MicButton()
             }
         }
     }

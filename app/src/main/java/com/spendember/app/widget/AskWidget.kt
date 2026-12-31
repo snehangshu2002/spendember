@@ -36,13 +36,20 @@ private fun Ask() {
     val context = LocalContext.current
     val typing = LocalSize.current.width >= TYPE_FROM
     val room = innerWidth() - MIC_WIDTH - 8f - if (typing) TYPE_WIDTH + 6f else 0f
-    WidgetFrame("Say it or ask", onClick = actionStartActivity(VoiceActivity.widgetIntent(context))) {
+    val tall = isTall()
+    WidgetFrame(onClick = actionStartActivity(VoiceActivity.widgetIntent(context))) {
+        if (tall) {
+            TitleRow("Say it or ask")
+            Spacer(GlanceModifier.defaultWeight())
+        }
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(GlanceModifier.defaultWeight()) {
-                val lines = if (isCompact()) listOf("Say it", "or ask") else listOf("Add, ask", "or change")
-                lines.forEachIndexed { index, line ->
-                    Text(line, style = words(fit(line, room, 16f), if (index == 0) WidgetTone.text else WidgetTone.muted, bold = index == 0), maxLines = 1)
-                }
+                val (first, second) = if (tall) "Add, ask" to "or change" else "Say it" to "or ask"
+                val large = if (tall) 20f else 16f
+                val small = if (tall) 16f else 14f
+                val shrink = squeeze(innerHeight() - if (tall) titleHeight() else 0f, fontScale(), large, small)
+                Text(first, style = words(fit(first, room, large * shrink), bold = true), maxLines = 1)
+                Text(second, style = words(fit(second, room, small * shrink), WidgetTone.muted), maxLines = 1)
             }
             Spacer(GlanceModifier.width(8.dp))
             if (typing) {
@@ -55,7 +62,7 @@ private fun Ask() {
                 )
                 Spacer(GlanceModifier.width(6.dp))
             }
-            MicButton()
+            MicButton(accent = true)
         }
     }
 }

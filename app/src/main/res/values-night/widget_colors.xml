@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The same colours as ui/theme/Color.kt, for shapes the home screen draws. WidgetColoursTest compares them. -->
-    <color name="widget_panel">#141211</color>
-    <color name="widget_panel_top">#201D1B</color>
-    <color name="widget_field">#292523</color>
-    <color name="widget_text">#FFFFFF</color>
-    <color name="widget_muted">#A8A099</color>
-    <color name="widget_accent">#FF6B1A</color>
-    <color name="widget_on_accent">#14120E</color>
-    <color name="widget_line">#2A2725</color>
-    <color name="widget_warning">#FFC966</color>
-    <color name="widget_warning_fill">#3A2B0C</color>
+    <color name="widget_panel">#121215</color>
+    <color name="widget_field">#1A1A1F</color>
+    <!-- See-through: its first two digits say how much shows. -->
+    <color name="widget_field_edge">#17FFFFFF</color>
+    <color name="widget_text">#FAFAFA</color>
+    <color name="widget_muted">#A1A1AA</color>
+    <color name="widget_faint">#71717A</color>
+    <color name="widget_accent">#F97316</color>
+    <color name="widget_on_accent">#09090B</color>
+    <color name="widget_line">#202023</color>
+    <color name="widget_warning">#F59E0B</color>
+    <color name="widget_info">#38BDF8</color>
 </resources>

@@ -1,5 +1,7 @@
 # UI plan: Ember
 
+> Replaced on 31 December 2026 by the obsidian design. See section 7 of [PLAN.md](PLAN.md). Kept for its reasons and references.
+
 How Spendember changes from flat paper cards with pen lines to dark, lit, three-dimensional surfaces. Based on seven reference designs chosen on 31 December 2026.
 
 ## 1. The idea

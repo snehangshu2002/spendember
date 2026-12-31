@@ -26,14 +26,15 @@ import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.appwidget.updateAll
 import androidx.glance.currentState
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
 import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
-import androidx.glance.text.Text
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -51,15 +52,17 @@ import kotlinx.coroutines.delay
 private val SHOWN_UNTIL = longPreferencesKey("shownUntil")
 private val SHOW = ActionParameters.Key<Boolean>("show")
 
-private const val BUTTON_WIDTH = 64f
+private const val BUTTON_WIDTH = 56f
+private const val AMOUNT = 24f
+private const val TALL_AMOUNT = 40f
 
-/** The coin and the gap after it, where the widget is wide enough. */
-private const val COIN = 52f
-private val COIN_FROM = 340.dp
+/** The app's mark and the gap after it, where the widget is wide enough. */
+private const val MARK = 52f
+private val MARK_FROM = 320.dp
+private const val TALL_MARK = 32f
 
 class BalanceWidget : LedgerWidget<Money>() {
     override val title = "Available now"
-    override val lockedCard = Card.ORANGE
 
     override fun read(data: LedgerSnapshot, balances: Balances, lockOn: Boolean): Money = balances.availableNow
 
@@ -74,44 +77,60 @@ class BalanceWidget : LedgerWidget<Money>() {
             expired = true
         }
 
-        val tall = isTall()
-        val coin = !tall && LocalSize.current.width >= COIN_FROM
         val text = balanceText(model, shown)
         val toggle = actionRunCallback<ToggleBalanceAction>(actionParametersOf(SHOW to !shown))
-        val room = innerWidth() - BUTTON_WIDTH - MIC_WIDTH - 14f - if (coin) COIN else 0f
-        WidgetFrame(title, Card.ORANGE) {
-            if (tall) {
-                Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-                    Image(ImageProvider(R.drawable.coin), contentDescription = null, GlanceModifier.size(72.dp))
-                }
+        val description = if (shown) "Available now $text" else "Balance hidden"
+
+        @Composable
+        fun Toggle(width: Float, modifier: GlanceModifier) = WidgetButton(
+            label = if (shown) "Hide" else "Show",
+            description = if (shown) "Hide balance" else "Show balance",
+            onClick = toggle,
+            width = width,
+            modifier = modifier,
+        )
+        WidgetFrame {
+            if (isTall()) {
+                TitleRow(title, TALL_MARK) { Mark(TALL_MARK) }
                 Spacer(GlanceModifier.defaultWeight())
-            }
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (coin) {
-                    Image(ImageProvider(R.drawable.coin), contentDescription = null, GlanceModifier.size((COIN - 10f).dp))
-                    Spacer(GlanceModifier.width(10.dp))
+                val room = innerHeight() - TALL_MARK - TITLE_GAP - 8f - 48f
+                Amount(
+                    text, fit(text, innerWidth(), TALL_AMOUNT, room),
+                    GlanceModifier.fillMaxWidth().clickable(toggle), description,
+                )
+                Spacer(GlanceModifier.height(8.dp))
+                Row(GlanceModifier.fillMaxWidth()) {
+                    Toggle(innerWidth() - MIC_WIDTH - 8f, GlanceModifier.defaultWeight())
+                    Spacer(GlanceModifier.width(8.dp))
+                    MicButton()
                 }
-                Text(
-                    text,
-                    modifier = GlanceModifier.defaultWeight().clickable(toggle)
-                        .semantics { contentDescription = if (shown) "Available now $text" else "Balance hidden" },
-                    style = words(fit(text, room, if (tall) 32f else 24f), WidgetTone.onAccent, bold = true),
-                    maxLines = 1,
-                )
-                Spacer(GlanceModifier.width(8.dp))
-                WidgetButton(
-                    label = if (shown) "Hide" else "Show",
-                    description = if (shown) "Hide balance" else "Show balance",
-                    onClick = toggle,
-                    width = BUTTON_WIDTH,
-                    modifier = GlanceModifier.width(BUTTON_WIDTH.dp),
-                )
-                Spacer(GlanceModifier.width(6.dp))
-                MicButton()
+            } else {
+                val mark = LocalSize.current.width >= MARK_FROM
+                val room = innerWidth() - BUTTON_WIDTH - MIC_WIDTH - 14f - if (mark) MARK else 0f
+                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    if (mark) {
+                        Mark(MARK - 12f)
+                        Spacer(GlanceModifier.width(12.dp))
+                    }
+                    Column(
+                        GlanceModifier.defaultWeight().clickable(toggle).semantics { contentDescription = description },
+                    ) {
+                        MicroLabel(room, title, "Balance")
+                        Amount(text, fit(text, room, AMOUNT, innerHeight() - labelHeight(fontScale())))
+                    }
+                    Spacer(GlanceModifier.width(8.dp))
+                    Toggle(BUTTON_WIDTH, GlanceModifier.width(BUTTON_WIDTH.dp))
+                    Spacer(GlanceModifier.width(6.dp))
+                    MicButton()
+                }
             }
         }
     }
 }
+
+@Composable
+private fun Mark(size: Float) =
+    Image(ImageProvider(R.drawable.widget_mark), contentDescription = null, GlanceModifier.size(size.dp))
 
 class BalanceWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = BalanceWidget()

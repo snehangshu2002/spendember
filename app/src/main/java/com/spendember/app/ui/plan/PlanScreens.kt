@@ -1,7 +1,7 @@
 package com.spendember.app.ui.plan
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -32,6 +32,8 @@ import com.spendember.app.ui.AmountField
 import com.spendember.app.ui.AmountLine
 import com.spendember.app.ui.Art
 import com.spendember.app.ui.ButtonKind
+import com.spendember.app.ui.CARD_EDGE
+import com.spendember.app.ui.CARD_GAP
 import com.spendember.app.ui.ChoiceRow
 import com.spendember.app.ui.DateButton
 import com.spendember.app.ui.ErrorText
@@ -54,12 +56,16 @@ import com.spendember.app.ui.SafeGauge
 import com.spendember.app.ui.SectionTitle
 import com.spendember.app.ui.Slab
 import com.spendember.app.ui.TaskScreen
+import com.spendember.app.ui.arrive
 import com.spendember.app.ui.asInput
 import com.spendember.app.ui.dayCount
 import com.spendember.app.ui.formatDate
 import com.spendember.app.ui.lineAbove
+import com.spendember.app.ui.rememberArrival
 import com.spendember.app.ui.signed
+import com.spendember.app.ui.stagger
 import com.spendember.app.ui.theme.Tone
+import com.spendember.app.ui.touchable
 import java.time.LocalDate
 
 private val GAP = Arrangement.spacedBy(8.dp)
@@ -81,28 +87,29 @@ fun PlanScreen(
     onButtons: () -> Unit,
 ) {
     val repeating = view.data.repeating.sortedBy { it.nextOn }
+    val clock = rememberArrival()
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = SIDE, end = SIDE, top = 12.dp, bottom = LIST_END),
     ) {
-        item { SafeToSpendPanel(view.safe, onSalaryDay) }
+        item { Box(Modifier.arrive(clock, 0)) { SafeToSpendPanel(view.safe, onSalaryDay) } }
 
-        item { SectionTitle("Budgets this month", Modifier.padding(top = PART_GAP, bottom = 10.dp)) }
+        item { SectionTitle("Budgets this month", Modifier.padding(top = PART_GAP, bottom = CARD_GAP)) }
         if (view.budgets.isEmpty()) {
             item { Hint("Choose a category to set how much you want to spend on it each month.") }
         }
         if (view.budgets.isNotEmpty()) {
             item {
-                RowsCard {
+                RowsCard(Modifier.arrive(clock, 1)) {
                     view.budgets.forEachIndexed { index, budget ->
-                        BudgetCard(budget, first = index == 0, onClick = { onBudget(budget.category.id) })
+                        BudgetCard(budget, index, onClick = { onBudget(budget.category.id) })
                     }
                 }
             }
         }
         val without = view.categories.filter { category -> view.budgets.none { it.category.id == category.id } }
         item {
-            FlowRow(Modifier.padding(top = 14.dp), horizontalArrangement = GAP, verticalArrangement = GAP) {
+            FlowRow(Modifier.padding(top = CARD_GAP), horizontalArrangement = GAP, verticalArrangement = GAP) {
                 without.forEach { category ->
                     PillButton(
                         category.name,
@@ -114,7 +121,7 @@ fun PlanScreen(
             }
         }
 
-        item { SectionTitle("Repeating payments", Modifier.padding(top = PART_GAP, bottom = 10.dp)) }
+        item { SectionTitle("Repeating payments", Modifier.padding(top = PART_GAP, bottom = CARD_GAP)) }
         if (repeating.isEmpty()) {
             item { Hint("Rent, recharge or subscriptions. On the day, Home asks if you paid. Nothing is saved by itself.") }
         }
@@ -128,7 +135,7 @@ fun PlanScreen(
                             amount = item.amount.format(),
                             first = index == 0,
                             onClick = { onRepeat(item.id) },
-                            mark = { RowMark(Tone.accentText, icon = Icons.Swap) },
+                            mark = { RowMark(icon = Icons.Swap) },
                         )
                     }
                 }
@@ -138,12 +145,12 @@ fun PlanScreen(
             PillButton(
                 "Add repeating entry",
                 { onRepeat(0) },
-                Modifier.fillMaxWidth().padding(top = 14.dp),
+                Modifier.fillMaxWidth().padding(top = CARD_GAP),
                 icon = Icons.Plus,
             )
         }
 
-        item { SectionTitle("Widget buttons", Modifier.padding(top = PART_GAP, bottom = 10.dp)) }
+        item { SectionTitle("Widget buttons", Modifier.padding(top = PART_GAP, bottom = CARD_GAP)) }
         item {
             val buttons = view.data.buttons
             Hint(
@@ -155,7 +162,7 @@ fun PlanScreen(
             PillButton(
                 if (view.data.buttons.isEmpty()) "Add your first button" else "Change buttons",
                 onButtons,
-                Modifier.fillMaxWidth().padding(top = 14.dp),
+                Modifier.fillMaxWidth().padding(top = CARD_GAP),
             )
         }
     }
@@ -176,30 +183,34 @@ private fun SafeToSpendPanel(safe: SafeToSpend?, onSalaryDay: () -> Unit) {
         SectionTitle("Safe to spend")
         Hint("Salary on ${formatDate(safe.payday)}")
         SafeGauge(safe)
-        AmountLine("Available now", safe.available.format(), Modifier.padding(top = 8.dp))
-        AmountLine("What you owe", signed("−", safe.toPay))
-        AmountLine("Repeating before your salary", signed("−", safe.upcoming))
-        AmountLine(
-            "Left for ${dayCount(safe.days)}",
-            safe.left.format(),
-            labelStyle = MaterialTheme.typography.titleMedium,
-            amountColor = if (safe.left.isPositive) Tone.text else Tone.danger,
-        )
+        Column(Modifier.padding(top = 8.dp)) {
+            val row = Modifier.lineAbove().padding(vertical = 12.dp)
+            AmountLine("Available now", safe.available.format(), Modifier.padding(vertical = 12.dp), labelColor = Tone.muted)
+            AmountLine("What you owe", signed("−", safe.toPay), row, labelColor = Tone.muted)
+            AmountLine("Repeating before your salary", signed("−", safe.upcoming), row, labelColor = Tone.muted)
+            AmountLine(
+                "Left for ${dayCount(safe.days)}",
+                safe.left.format(),
+                row,
+                labelStyle = MaterialTheme.typography.titleMedium,
+                amountColor = if (safe.left.isPositive) Tone.text else Tone.danger,
+            )
+        }
         Hint("Money still owed to you is not counted.")
         PillButton("Change salary day", onSalaryDay)
     }
 }
 
 @Composable
-private fun BudgetCard(budget: BudgetStatus, first: Boolean, onClick: () -> Unit) {
+private fun BudgetCard(budget: BudgetStatus, index: Int, onClick: () -> Unit) {
     val color = when {
         budget.isOver -> Tone.danger
         budget.isClose -> Tone.warning
         else -> Tone.text
     }
     Column(
-        Modifier.fillMaxWidth().lineAbove(!first).clickable(onClickLabel = "Change budget", onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().lineAbove(index > 0).touchable("Change budget", onClick = onClick)
+            .padding(horizontal = CARD_EDGE, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         AmountLine(
@@ -208,7 +219,7 @@ private fun BudgetCard(budget: BudgetStatus, first: Boolean, onClick: () -> Unit
             labelStyle = MaterialTheme.typography.titleMedium,
             amountColor = color,
         )
-        Progress(budget.percent, color = if (budget.isOver) Tone.danger else Tone.accent)
+        Progress(budget.percent, color = if (budget.isOver || budget.isClose) color else Tone.income, delayMs = 120 + stagger(index))
         Hint("${budget.spent.format()} spent of ${budget.limit.format()}")
     }
 }
