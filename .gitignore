@@ -47,3 +47,7 @@ captures/
 # Website
 /website/dist/
 __pycache__/
+
+# Skills for AI tools, installed on each computer
+/.claude/skills/
+/skills-lock.json
