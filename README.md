@@ -25,10 +25,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/home.png" width="24%" alt="Home: money available, spent today and this month, the account cards, and notices about a late due, a budget and an unclear entry">
-  <img src="docs/images/voice-confirm.png" width="24%" alt="Voice: a spoken shared bill shown as a card to confirm">
-  <img src="docs/images/plan.png" width="24%" alt="Plan: a gauge with the safe amount for each day, and how it is worked out">
-  <img src="docs/images/home-dark.png" width="24%" alt="Home in dark colours">
+  <a href="https://snehangshu2002.github.io/spendember/"><img src="docs/images/readme/banner.webp" width="100%" alt="Five phones side by side with Home, Plan, Reports, People and a shared bill read from one sentence"></a>
 </p>
 
 <p align="center"><sub>Screenshots of the app with invented data. This design came after version 0.6.0. That version and older ones look different.</sub></p>
@@ -58,13 +55,19 @@ The app is plain white, or near black in dark colours. It starts light, and the 
 
 Each account looks like what it stands for: a bank card with a chip, a pass for a wallet, or leather for cash.
 
-| Entries | People | Accounts | Reports | An answer |
-|:---:|:---:|:---:|:---:|:---:|
-| <img src="docs/images/entries.png" width="160" alt="Entries with search and filters"> | <img src="docs/images/people.png" width="160" alt="People: what to receive and what to pay"> | <img src="docs/images/accounts.png" width="160" alt="Accounts: the total, with cash and bank as cards"> | <img src="docs/images/report.png" width="160" alt="Reports: six periods as bars, and spending by category as a ring with the chosen category in the middle"> | <img src="docs/images/voice-answer.png" width="160" alt="Food spending this month, compared with last month, with the entries behind it"> |
+| Home | Say it | Check it | Safe to spend |
+|:---:|:---:|:---:|:---:|
+| <picture><source media="(prefers-color-scheme: light)" srcset="docs/images/readme/home-light.webp"><img src="docs/images/readme/home-dark.webp" width="195" alt="Home: money available, the account cards, and notices about a late due, a budget and an unclear entry"></picture> | <picture><source media="(prefers-color-scheme: light)" srcset="docs/images/readme/voice-box-light.webp"><img src="docs/images/readme/voice-box-dark.webp" width="195" alt="Say it or ask: language, microphone and a field to type"></picture> | <picture><source media="(prefers-color-scheme: light)" srcset="docs/images/readme/voice-light.webp"><img src="docs/images/readme/voice-dark.webp" width="195" alt="A shared biryani bill, read from one sentence, waiting for Yes, save it"></picture> | <picture><source media="(prefers-color-scheme: light)" srcset="docs/images/readme/plan-light.webp"><img src="docs/images/readme/plan-dark.webp" width="195" alt="Plan: a gauge with the safe amount for each day, and how it is worked out"></picture> |
 
-| Balance widget | Quick add widget | Dues widget |
-|:---:|:---:|:---:|
-| <img src="docs/images/widget-balance.png" width="240" alt="Balance widget with the amount shown"> | <img src="docs/images/widget-quick-add.png" width="240" alt="Quick add widget with buttons for tea, lunch and auto"> | <img src="docs/images/widget-dues.png" width="240" alt="Dues widget with a Received button for each person"> |
+| People | Entries | Accounts | Reports |
+|:---:|:---:|:---:|:---:|
+| <picture><source media="(prefers-color-scheme: light)" srcset="docs/images/readme/people-light.webp"><img src="docs/images/readme/people-dark.webp" width="195" alt="People: what to receive and what to pay"></picture> | <picture><source media="(prefers-color-scheme: light)" srcset="docs/images/readme/entries-light.webp"><img src="docs/images/readme/entries-dark.webp" width="195" alt="Entries with search and filters"></picture> | <picture><source media="(prefers-color-scheme: light)" srcset="docs/images/readme/accounts-light.webp"><img src="docs/images/readme/accounts-dark.webp" width="195" alt="Accounts: the total, with cash and bank as cards"></picture> | <picture><source media="(prefers-color-scheme: light)" srcset="docs/images/readme/report-light.webp"><img src="docs/images/readme/report-dark.webp" width="195" alt="Reports: six periods as bars, and spending by category as a ring"></picture> |
+
+### Widgets
+
+Six widgets for the home screen: Needs review, Quick add, Dues, Balance, Say it or ask, and Today.
+
+<p align="center"><img src="docs/images/readme/widgets.webp" width="720" alt="The six widgets: an unclear payment to sort, quick add buttons, who owes you, the balance, one microphone, and spending today and this month"></p>
 
 ## Installation
 
