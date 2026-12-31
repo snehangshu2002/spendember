@@ -28,7 +28,7 @@
   <a href="https://snehangshu2002.github.io/spendember/"><img src="docs/images/readme/banner.webp" width="100%" alt="Five phones side by side with Home, Plan, Reports, People and a shared bill read from one sentence"></a>
 </p>
 
-<p align="center"><sub>Screenshots of the app with invented data. This design came after version 0.6.0. That version and older ones look different.</sub></p>
+<p align="center"><sub>Screenshots of the app with invented data. They show version 0.7.0. Older versions look different.</sub></p>
 
 ## Overview
 

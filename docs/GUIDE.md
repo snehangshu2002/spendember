@@ -2,7 +2,7 @@
 
 This guide is for people who use the app. You do not need to know anything about computers or code.
 
-Words in **bold** are the names you see in the app. The pictures come from the real app, filled with invented names and amounts. They show the design that came after version 0.6.0. That version and older ones look different.
+Words in **bold** are the names you see in the app. The pictures come from the real app, filled with invented names and amounts. They show version 0.7.0. Older versions look different.
 
 ## Quick start
 
@@ -42,8 +42,8 @@ Open the [newest release](https://github.com/snehangshu2002/spendember/releases/
 
 | File | Who needs it |
 |---|---|
-| `spendember-0.5.0.apk` | Nearly everyone |
-| `spendember-0.5.0-armeabi-v7a.apk` | Only old 32-bit phones |
+| `spendember-0.7.0.apk` | Nearly everyone |
+| `spendember-0.7.0-armeabi-v7a.apk` | Only old 32-bit phones |
 
 The number changes with each version. Try the first file. If Android says the app does not fit your phone, use the second one.
 
