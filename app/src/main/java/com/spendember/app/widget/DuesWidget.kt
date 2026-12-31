@@ -29,8 +29,7 @@ private const val BUTTON_WIDTH = 116f
 private const val ROW_HEIGHT = 54f
 
 class DuesWidget : LedgerWidget<List<Receivable>>() {
-    override val title = "Who owes"
-    override val slanted = "you"
+    override val title = "Who owes you"
 
     override fun read(data: LedgerSnapshot, balances: Balances, lockOn: Boolean): List<Receivable> = receivables(balances)
 
@@ -40,7 +39,7 @@ class DuesWidget : LedgerWidget<List<Receivable>>() {
         // At most 10 children fit in a widget column.
         val fits = ((LocalSize.current.height.value - frameHeight()) / ROW_HEIGHT).toInt().coerceIn(2, 8)
         val room = innerWidth() - BUTTON_WIDTH - 8f
-        WidgetFrame(title, slanted, onClick = if (model.isEmpty()) actionStartActivity<MainActivity>() else null) {
+        WidgetFrame(title, onClick = if (model.isEmpty()) actionStartActivity<MainActivity>() else null) {
             if (model.isEmpty()) {
                 Text("No dues", style = words(14f, WidgetTone.muted))
             }

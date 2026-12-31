@@ -59,8 +59,7 @@ private const val MOST_ROWS = 5
 private data class Choice(val label: String, val description: String, val action: Action, val accent: Boolean = false)
 
 class QuickAddWidget : LedgerWidget<QuickAddModel>() {
-    override val title = "Quick"
-    override val slanted = "add"
+    override val title = "Quick add"
 
     // Adding goes on while the app is locked.
     override val hiddenByLock = false
@@ -106,7 +105,7 @@ class QuickAddWidget : LedgerWidget<QuickAddModel>() {
             Choice("Speak", "Speak, to add, ask or change something", actionStartActivity(VoiceActivity.widgetIntent(context)), accent = true),
         )
 
-        WidgetFrame(title, slanted) {
+        WidgetFrame(title) {
             Column(GlanceModifier.fillMaxWidth()) {
                 (if (own.isEmpty()) listOf(listOf(first)) else own.chunked(across)).forEachIndexed { index, line ->
                     if (index > 0) Spacer(GlanceModifier.height(4.dp))

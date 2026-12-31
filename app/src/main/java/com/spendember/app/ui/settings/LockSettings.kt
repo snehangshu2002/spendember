@@ -1,6 +1,5 @@
 package com.spendember.app.ui.settings
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -18,6 +17,7 @@ import com.spendember.app.ui.ErrorText
 import com.spendember.app.ui.FieldLabel
 import com.spendember.app.ui.Hint
 import com.spendember.app.ui.SectionTitle
+import com.spendember.app.ui.Slab
 import com.spendember.app.ui.ToggleChoice
 
 /** The app lock. Every change to it asks for the fingerprint first. */
@@ -26,8 +26,8 @@ internal fun LockSettings() {
     val context = LocalContext.current
     val lock = rememberAppLock()
     var noScreenLock by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle("App", leaning = "lock")
+    Slab(gap = 12.dp) {
+        SectionTitle("App lock")
         ToggleChoice(
             "Lock with fingerprint or PIN",
             lock.isOn,

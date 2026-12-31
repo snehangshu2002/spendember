@@ -1,8 +1,6 @@
 package com.spendember.app.ui.settings
 
 import android.content.ActivityNotFoundException
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -16,6 +14,7 @@ import com.spendember.app.ui.ErrorText
 import com.spendember.app.ui.Hint
 import com.spendember.app.ui.PillButton
 import com.spendember.app.ui.SectionTitle
+import com.spendember.app.ui.Slab
 import com.spendember.app.ui.ToggleChoice
 import com.spendember.app.update.UpdateState
 import com.spendember.app.update.Updater
@@ -27,8 +26,8 @@ internal fun UpdateSettings(updater: Updater, onCheck: () -> Unit) {
     val context = LocalContext.current
     val askToNotify = rememberNotificationRequest()
     val lock = rememberAppLock()
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle("App", leaning = "updates")
+    Slab(gap = 12.dp) {
+        SectionTitle("App updates")
         AmountLine("Installed version", updater.installed)
         ToggleChoice(
             "Check for updates every day",

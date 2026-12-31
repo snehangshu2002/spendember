@@ -36,7 +36,7 @@ private fun Ask() {
     val context = LocalContext.current
     val typing = LocalSize.current.width >= TYPE_FROM
     val room = innerWidth() - MIC_WIDTH - 8f - if (typing) TYPE_WIDTH + 6f else 0f
-    WidgetFrame("Say it", "or ask", onClick = actionStartActivity(VoiceActivity.widgetIntent(context))) {
+    WidgetFrame("Say it or ask", onClick = actionStartActivity(VoiceActivity.widgetIntent(context))) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(GlanceModifier.defaultWeight()) {
                 val lines = if (isCompact()) listOf("Say it", "or ask") else listOf("Add, ask", "or change")

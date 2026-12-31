@@ -1,31 +1,27 @@
 package com.spendember.app.ui
 
-import com.spendember.app.SpendemberApp
-import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
@@ -44,8 +40,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -54,18 +48,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.lerp
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -79,6 +76,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.spendember.app.SpendemberApp
 import com.spendember.app.backup.BackupController
 import com.spendember.app.ledger.LedgerStore
 import com.spendember.app.ledger.LedgerWriter
@@ -111,14 +109,12 @@ import com.spendember.app.ui.reports.ReportScreen
 import com.spendember.app.ui.settings.SettingsScreen
 import com.spendember.app.ui.settings.SettingsViewModel
 import com.spendember.app.ui.theme.CardShape
-import com.spendember.app.ui.theme.FieldShape
+import com.spendember.app.ui.theme.Ember
+import com.spendember.app.ui.theme.PillShape
 import com.spendember.app.ui.theme.Tone
 import com.spendember.app.voice.SmartReader
 import java.time.YearMonth
-import kotlin.math.PI
-import kotlin.math.ceil
-import kotlin.math.floor
-import kotlin.math.sin
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 
 /** The sections, in the order they lie side by side. */
@@ -236,11 +232,6 @@ fun SpendemberRoot(
 
     Scaffold(
         containerColor = Tone.surface,
-        topBar = {
-            if (onTab) Box(Modifier.background(Tone.surface).statusBarsPadding()) {
-                AppHeader(position, onSettings = { nav.open(SETTINGS_ROUTE) })
-            }
-        },
         snackbarHost = { SnackbarHost(snackbar) { Message(it) } },
         bottomBar = { if (onTab) BottomBar(pager.currentPage, position, onSelect = { go(it) }) },
         floatingActionButton = {
@@ -252,56 +243,70 @@ fun SpendemberRoot(
         NavHost(
             navController = nav,
             startDestination = TABS,
-            enterTransition = { slideInHorizontally(tween(320, easing = SLIDE)) { it / 5 * way() } + fadeIn(tween(200)) },
-            exitTransition = { slideOutHorizontally(tween(320, easing = SLIDE)) { -it / 5 * way() } + fadeOut(tween(140)) },
-            modifier = Modifier.padding(inner).consumeWindowInsets(inner).imePadding(),
+            // What opens comes closer, and what it covers sinks back.
+            enterTransition = {
+                slideInHorizontally(tween(340, easing = SLIDE)) { it / 6 * way() } +
+                    scaleIn(tween(340, easing = SLIDE), if (way() > 0) 1f else 0.93f) + fadeIn(tween(220))
+            },
+            exitTransition = {
+                slideOutHorizontally(tween(340, easing = SLIDE)) { -it / 6 * way() } +
+                    scaleOut(tween(340, easing = SLIDE), if (way() > 0) 0.93f else 1f) + fadeOut(tween(160))
+            },
+            // The sections run on behind the floating bar.
+            modifier = (if (onTab) Modifier.padding(top = inner.calculateTopPadding()) else Modifier.padding(inner))
+                .consumeWindowInsets(inner).imePadding(),
         ) {
             composable(TABS) {
                 // Back goes to Home first, then out of the app.
                 BackHandler(enabled = pager.currentPage != 0) { go(Tab.HOME) }
-                HorizontalPager(pager, Modifier.fillMaxSize(), key = { Tab.entries[it] }) { page ->
-                    when (Tab.entries[page]) {
-                        Tab.HOME -> WhenReady(state.value) { view ->
-                            HomeScreen(
-                                view = view,
-                                model = ledger,
-                                onEntry = { openEntry(it) },
-                                onPeople = { go(Tab.PEOPLE) },
-                                onPerson = { nav.open("person/$it") },
-                                onPlan = { go(Tab.PLAN) },
-                                onReports = { nav.open(REPORTS) },
-                                onUnclear = {
-                                    ledger.query = ""
-                                    ledger.filter = EntryKind.UNCLEAR
-                                    go(Tab.ENTRIES)
-                                },
-                                onAddAccount = { nav.open("account?accountId=0") },
-                                backup = backup,
-                                onBackUp = { nav.open(backupRoute(save = true)) },
-                                onRestore = { nav.open(RESTORE) },
-                            )
-                        }
-                        Tab.ENTRIES -> WhenReady(state.value) { view ->
-                            EntriesScreen(view, ledger, onEntry = { openEntry(it) })
-                        }
-                        Tab.PLAN -> WhenReady(state.value) { view ->
-                            PlanScreen(
-                                view = view,
-                                onSalaryDay = { nav.open("salary") },
-                                onBudget = { nav.open("budget/$it") },
-                                onRepeat = { nav.open("repeat/$it") },
-                                onButtons = { nav.open(BUTTONS_ROUTE) },
-                            )
-                        }
-                        Tab.PEOPLE -> WhenReady(state.value) { view ->
-                            PeopleScreen(view, onPerson = { nav.open("person/$it") })
-                        }
-                        Tab.ACCOUNTS -> WhenReady(state.value) { view ->
-                            AccountsScreen(
-                                view = view,
-                                onEdit = { nav.open("account?accountId=$it") },
-                                onCount = { nav.open("count/$it") },
-                            )
+                // The header belongs to the sections, so that it leaves with them when a screen opens.
+                Column {
+                    AppHeader(position, onSettings = { nav.open(SETTINGS_ROUTE) })
+                    HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f), key = { Tab.entries[it] }) { page ->
+                        when (Tab.entries[page]) {
+                            Tab.HOME -> WhenReady(state.value) { view ->
+                                HomeScreen(
+                                    view = view,
+                                    model = ledger,
+                                    onEntry = { openEntry(it) },
+                                    onPeople = { go(Tab.PEOPLE) },
+                                    onPerson = { nav.open("person/$it") },
+                                    onPlan = { go(Tab.PLAN) },
+                                    onReports = { nav.open(REPORTS) },
+                                    onAccounts = { go(Tab.ACCOUNTS) },
+                                    onUnclear = {
+                                        ledger.query = ""
+                                        ledger.filter = EntryKind.UNCLEAR
+                                        go(Tab.ENTRIES)
+                                    },
+                                    onAddAccount = { nav.open("account?accountId=0") },
+                                    backup = backup,
+                                    onBackUp = { nav.open(backupRoute(save = true)) },
+                                    onRestore = { nav.open(RESTORE) },
+                                )
+                            }
+                            Tab.ENTRIES -> WhenReady(state.value) { view ->
+                                EntriesScreen(view, ledger, onEntry = { openEntry(it) })
+                            }
+                            Tab.PLAN -> WhenReady(state.value) { view ->
+                                PlanScreen(
+                                    view = view,
+                                    onSalaryDay = { nav.open("salary") },
+                                    onBudget = { nav.open("budget/$it") },
+                                    onRepeat = { nav.open("repeat/$it") },
+                                    onButtons = { nav.open(BUTTONS_ROUTE) },
+                                )
+                            }
+                            Tab.PEOPLE -> WhenReady(state.value) { view ->
+                                PeopleScreen(view, onPerson = { nav.open("person/$it") })
+                            }
+                            Tab.ACCOUNTS -> WhenReady(state.value) { view ->
+                                AccountsScreen(
+                                    view = view,
+                                    onEdit = { nav.open("account?accountId=$it") },
+                                    onCount = { nav.open("count/$it") },
+                                )
+                            }
                         }
                     }
                 }
@@ -485,67 +490,73 @@ private fun WhenReady(state: LedgerState, content: @Composable (LedgerView) -> U
     }
 }
 
-@Composable
-private fun Modifier.penLineAbove(): Modifier {
-    val ink = Tone.outline
-    return drawBehind { drawLine(ink, Offset(0f, 1.dp.toPx()), Offset(size.width, 1.dp.toPx()), 2.dp.toPx()) }
-}
+/** How much wider the open tab is than a closed one. */
+private const val OPEN = 1.35f
 
-/** The sections by name. One orange stamp slides between them as the finger moves the page. */
+/** The sections as a floating bar. The one in use opens to show its name, and follows the finger that moves the page. */
 @Composable
 private fun BottomBar(current: Int, position: () -> Float, onSelect: (Tab) -> Unit) {
-    val spots = remember { mutableStateMapOf<Int, Rect>() }
-    var bar by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val orange = Tone.accent
-    val edge = Tone.outline
-    Row(
-        Modifier.fillMaxWidth().background(Tone.panel).penLineAbove().navigationBarsPadding()
-            .onPlaced { bar = it }
-            .drawBehind {
-                val at = position().coerceIn(0f, Tab.entries.lastIndex.toFloat())
-                val from = spots[floor(at).toInt()] ?: return@drawBehind
-                val to = spots[ceil(at).toInt()] ?: return@drawBehind
-                val part = at - floor(at)
-                val middle = lerp(from.center, to.center, part)
-                // Stretches on its way.
-                val face = Size(from.width * (1f + 0.45f * sin(part * PI.toFloat())), from.height)
-                val corner = Offset(middle.x - face.width / 2, middle.y - face.height / 2)
-                val round = CornerRadius(face.height / 2)
-                val gap = 2.dp.toPx()
-                drawRoundRect(edge, corner + Offset(gap, gap), face, round)
-                drawRoundRect(orange, corner, face, round)
-                drawRoundRect(edge, corner, face, round, style = Stroke(2.dp.toPx()))
-            }
-            .padding(horizontal = 8.dp, vertical = 6.dp).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    val page = Tone.surface
+    val count = Tab.entries.size
+    fun openness(index: Int) = (1f - abs(index - position())).coerceIn(0f, 1f)
+    Box(
+        Modifier.fillMaxWidth()
+            .background(Brush.verticalGradient(0f to page.copy(alpha = 0f), 0.3f to page.copy(alpha = 0.85f), 0.55f to page))
+            .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 10.dp),
     ) {
-        Tab.entries.forEachIndexed { index, tab ->
-            val active = index == current
-            Column(
-                Modifier.weight(1f).heightIn(min = 56.dp).clip(FieldShape)
-                    .selectable(active, role = Role.Tab) { onSelect(tab) }
-                    .padding(horizontal = 2.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    Modifier.size(52.dp, 30.dp).onGloballyPositioned { spot -> bar?.let { spots[index] = it.localBoundingBoxOf(spot) } },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(tab.icon, null, Modifier.size(20.dp), tint = if (active) Tone.onAccent else Tone.muted)
+        Layout(
+            content = {
+                Tab.entries.forEachIndexed { index, tab ->
+                    val active = index == current
+                    Row(
+                        Modifier.clip(PillShape)
+                            .selectable(active, interactionSource = null, indication = null, role = Role.Tab) { onSelect(tab) }
+                            .clearAndSetSemantics {
+                                contentDescription = tab.label
+                                selected = active
+                                role = Role.Tab
+                                onClick { onSelect(tab); true }
+                            }
+                            .padding(horizontal = 6.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(tab.icon, null, Modifier.size(22.dp), tint = if (active) Tone.onAccent else Tone.muted)
+                        if (active) {
+                            BasicText(
+                                tab.label,
+                                Modifier.weight(1f, fill = false).padding(start = 7.dp).graphicsLayer { alpha = openness(index) },
+                                style = MaterialTheme.typography.labelMedium.copy(color = Tone.onAccent, fontWeight = FontWeight.Bold),
+                                maxLines = 1,
+                                softWrap = false,
+                                autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 14.sp),
+                            )
+                        }
+                    }
                 }
-                // The tabs share one row, so a long name shrinks to fit when the font is set large.
-                BasicText(
-                    tab.label,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        color = if (active) Tone.text else Tone.muted,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        textAlign = TextAlign.Center,
-                    ),
-                    maxLines = 1,
-                    softWrap = false,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp),
-                )
+            },
+            modifier = Modifier.fillMaxWidth().lit(PillShape, 16.dp)
+                .background(Brush.verticalGradient(listOf(Tone.panelTop, Tone.panel))).padding(6.dp)
+                .drawBehind {
+                    val unit = size.width / (count + OPEN)
+                    val wide = unit * (1f + OPEN)
+                    val at = position().coerceIn(0f, count - 1f)
+                    translate(left = at * unit) {
+                        drawRoundRect(Ember, size = Size(wide, size.height), cornerRadius = CornerRadius(size.height / 2))
+                    }
+                }
+                .selectableGroup(),
+        ) { tabs, room ->
+            val unit = room.maxWidth / (count + OPEN)
+            val high = 52.dp.roundToPx()
+            val wide = tabs.indices.map { unit * (1f + OPEN * openness(it)) }
+            val placed = tabs.mapIndexed { index, tab -> tab.measure(Constraints.fixed(wide[index].toInt(), high)) }
+            layout(room.maxWidth, high) {
+                var x = 0f
+                placed.forEachIndexed { index, tab ->
+                    tab.place(x.toInt(), 0)
+                    x += wide[index]
+                }
             }
         }
     }
@@ -556,7 +567,7 @@ private fun BottomBar(current: Int, position: () -> Float, onSelect: (Tab) -> Un
 private fun Message(data: SnackbarData) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-            .background(Tone.panel, CardShape).border(2.dp, Tone.outline, CardShape)
+            .lit(CardShape).background(Tone.field)
             .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

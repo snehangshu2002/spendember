@@ -29,6 +29,13 @@ object Icons {
             "M16 5a3.5 3.5 0 0 1 0 6.2M18.5 15c2 .8 3 2.6 3 5",
     )
     val Accounts = icon("accounts", "M4 8h16v12H4zM4 8l12-4v4M15.5 14h.5")
+    val Bank = icon("bank", "M4 9.5l8-5.5 8 5.5zM6 10v7M10 10v7M14 10v7M18 10v7M4 20h16")
+    val Cash = icon("cash", "M3 7h18v10H3zM12 9.8a2.2 2.2 0 1 0 0 4.4a2.2 2.2 0 1 0 0-4.4M6.5 12h.01M17.5 12h.01")
+    val In = icon("in", "M17 7L7 17M7 9v8h8")
+    val Out = icon("out", "M7 17L17 7M9 7h8v8")
+    val Swap = icon("swap", "M7 4L4 7l3 3M4 7h14M17 14l3 3-3 3M20 17H6")
+    val Unclear = icon("unclear", "M9 9a3 3 0 1 1 4.2 2.8c-.8.4-1.2 1-1.2 2.2M12 17.5h.01")
+    val Reports = icon("reports", "M5 20v-7M12 20V4M19 20v-11")
     val Back = icon("back", "M19 12H5M11 6l-6 6 6 6")
     val Forward = icon("forward", "M9 6l6 6-6 6")
     val Plus = icon("plus", "M12 5v14M5 12h14")

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,9 +47,12 @@ import com.spendember.app.ui.PART_GAP
 import com.spendember.app.ui.PictureCard
 import com.spendember.app.ui.PillButton
 import com.spendember.app.ui.Progress
+import com.spendember.app.ui.RowMark
 import com.spendember.app.ui.RowsCard
 import com.spendember.app.ui.SIDE
+import com.spendember.app.ui.SafeGauge
 import com.spendember.app.ui.SectionTitle
+import com.spendember.app.ui.Slab
 import com.spendember.app.ui.TaskScreen
 import com.spendember.app.ui.asInput
 import com.spendember.app.ui.dayCount
@@ -58,7 +60,6 @@ import com.spendember.app.ui.formatDate
 import com.spendember.app.ui.lineAbove
 import com.spendember.app.ui.signed
 import com.spendember.app.ui.theme.Tone
-import com.spendember.app.ui.theme.asAmount
 import java.time.LocalDate
 
 private val GAP = Arrangement.spacedBy(8.dp)
@@ -86,7 +87,7 @@ fun PlanScreen(
     ) {
         item { SafeToSpendPanel(view.safe, onSalaryDay) }
 
-        item { SectionTitle("Budgets", Modifier.padding(top = PART_GAP, bottom = 10.dp), leaning = "this month") }
+        item { SectionTitle("Budgets this month", Modifier.padding(top = PART_GAP, bottom = 10.dp)) }
         if (view.budgets.isEmpty()) {
             item { Hint("Choose a category to set how much you want to spend on it each month.") }
         }
@@ -113,7 +114,7 @@ fun PlanScreen(
             }
         }
 
-        item { SectionTitle("Repeating", Modifier.padding(top = PART_GAP, bottom = 10.dp), leaning = "payments") }
+        item { SectionTitle("Repeating payments", Modifier.padding(top = PART_GAP, bottom = 10.dp)) }
         if (repeating.isEmpty()) {
             item { Hint("Rent, recharge or subscriptions. On the day, Home asks if you paid. Nothing is saved by itself.") }
         }
@@ -127,6 +128,7 @@ fun PlanScreen(
                             amount = item.amount.format(),
                             first = index == 0,
                             onClick = { onRepeat(item.id) },
+                            mark = { RowMark(Tone.accentText, icon = Icons.Swap) },
                         )
                     }
                 }
@@ -141,7 +143,7 @@ fun PlanScreen(
             )
         }
 
-        item { SectionTitle("Widget", Modifier.padding(top = PART_GAP, bottom = 10.dp), leaning = "buttons") }
+        item { SectionTitle("Widget buttons", Modifier.padding(top = PART_GAP, bottom = 10.dp)) }
         item {
             val buttons = view.data.buttons
             Hint(
@@ -162,19 +164,19 @@ fun PlanScreen(
 /** The figure, and the sum it comes from. */
 @Composable
 private fun SafeToSpendPanel(safe: SafeToSpend?, onSalaryDay: () -> Unit) {
-    PictureCard(Art.CALENDAR, if (safe == null) "Salary day not set" else "Salary on ${formatDate(safe.payday)}") {
-        SectionTitle("Safe", leaning = "to spend")
-        if (safe == null) {
+    if (safe == null) {
+        PictureCard(Art.CALENDAR) {
+            SectionTitle("Safe to spend")
             Hint("Set your salary day to see what you can spend each day until then.")
             PillButton("Set salary day", onSalaryDay, kind = ButtonKind.ACCENT)
-            return@PictureCard
         }
-        Text(
-            "${safe.perDay.format()} a day",
-            style = MaterialTheme.typography.displaySmall.asAmount(),
-            color = if (safe.left.isPositive) Tone.text else Tone.danger,
-        )
-        AmountLine("Available now", safe.available.format())
+        return
+    }
+    Slab {
+        SectionTitle("Safe to spend")
+        Hint("Salary on ${formatDate(safe.payday)}")
+        SafeGauge(safe)
+        AmountLine("Available now", safe.available.format(), Modifier.padding(top = 8.dp))
         AmountLine("What you owe", signed("−", safe.toPay))
         AmountLine("Repeating before your salary", signed("−", safe.upcoming))
         AmountLine(

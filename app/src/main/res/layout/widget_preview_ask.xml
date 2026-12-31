@@ -9,8 +9,8 @@
     android:orientation="horizontal"
     android:paddingStart="14dp"
     android:paddingTop="8dp"
-    android:paddingEnd="18dp"
-    android:paddingBottom="12dp">
+    android:paddingEnd="14dp"
+    android:paddingBottom="8dp">
 
     <TextView
         android:layout_width="0dp"
@@ -25,9 +25,7 @@
     <FrameLayout
         android:layout_width="51dp"
         android:layout_height="48dp"
-        android:background="@drawable/widget_button_orange"
-        android:paddingEnd="3dp"
-        android:paddingBottom="3dp">
+        android:background="@drawable/widget_button_orange">
 
         <ImageView
             android:layout_width="22dp"

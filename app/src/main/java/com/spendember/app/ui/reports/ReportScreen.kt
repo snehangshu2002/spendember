@@ -3,8 +3,9 @@ package com.spendember.app.ui.reports
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.AlertDialog
@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,6 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -42,6 +45,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.spendember.app.core.Money
@@ -71,10 +75,15 @@ import com.spendember.app.ui.LedgerView
 import com.spendember.app.ui.Panel
 import com.spendember.app.ui.PillButton
 import com.spendember.app.ui.Progress
+import com.spendember.app.ui.Ring
 import com.spendember.app.ui.RowsCard
 import com.spendember.app.ui.SectionTitle
 import com.spendember.app.ui.TaskScreen
+import com.spendember.app.ui.emberGlow
 import com.spendember.app.ui.lineAbove
+import com.spendember.app.ui.rememberEntrance
+import com.spendember.app.ui.theme.Ember
+import com.spendember.app.ui.theme.PillShape
 import com.spendember.app.ui.theme.Tone
 import com.spendember.app.ui.theme.asAmount
 import java.time.YearMonth
@@ -120,13 +129,14 @@ fun ReportScreen(
         PeriodPicker(report, onEarlier = { choose(report.back + 1) }, onLater = { choose(report.back - 1) })
         Totals(report, onUnclear = { onLine(kind, report.period.start, UNCLEAR_LINE) })
 
-        Panel("Six", leaning = "periods") {
+        Panel("Six periods") {
             val at = report.six.indexOf(report.chosen)
             Bars(report, onChoose = { item -> choose(report.back + at - report.six.indexOf(item)) })
         }
 
         if (report.categories.isNotEmpty()) {
-            SectionTitle("By", leaning = "category")
+            SectionTitle("By category")
+            CategoryRing(report)
             RowsCard {
                 report.categories.forEachIndexed { index, category ->
                     CategoryRow(category, first = index == 0) {
@@ -166,7 +176,7 @@ private fun PeriodPicker(report: Report, onEarlier: () -> Unit, onLater: () -> U
 
 @Composable
 private fun Totals(report: Report, onUnclear: () -> Unit) {
-    Panel("Spent", leaning = if (report.chosen.current) "so far" else "") {
+    Panel(if (report.chosen.current) "Spent so far" else "Spent") {
         if (report.chosen.recorded) {
             BigAmount(report.spent.format())
         }
@@ -196,6 +206,7 @@ private fun Totals(report: Report, onUnclear: () -> Unit) {
 /** Six periods as bars. With large text there is no room side by side, so they lie below each other. */
 @Composable
 private fun Bars(report: Report, onChoose: (PeriodSpent) -> Unit) {
+    val grown by rememberEntrance(150, tween(800))
     val most = report.six.maxOf { it.spent.paise }.coerceAtLeast(1)
     // Only for drawing: how long a bar is, from 0 to 1.
     fun part(item: PeriodSpent): Float = (item.spent.paise.coerceAtLeast(0).toFloat() / most.toFloat()).coerceIn(0f, 1f)
@@ -226,9 +237,16 @@ private fun Bars(report: Report, onChoose: (PeriodSpent) -> Unit) {
             report.six.forEach { item ->
                 Box(frame(item, Modifier.weight(1f))) {
                     Column(Modifier.fillMaxWidth().clearAndSetSemantics {}, horizontalAlignment = Alignment.CenterHorizontally) {
-                        SmallText(if (item.recorded) item.spent.format() else "No data", item == report.chosen)
-                        Box(Modifier.fillMaxWidth().height(120.dp).padding(vertical = 4.dp), Alignment.BottomCenter) {
-                            if (part(item) > 0f) Bar(item == report.chosen, Modifier.fillMaxWidth(0.7f).height(112.dp * part(item)))
+                        val chosen = item == report.chosen
+                        // The chosen amount stands in an orange bubble over its bar.
+                        Box(
+                            Modifier.fillMaxWidth().then(if (chosen) Modifier.background(Ember, PillShape) else Modifier)
+                                .padding(horizontal = 4.dp, vertical = 5.dp),
+                        ) {
+                            SmallText(if (item.recorded) item.spent.format() else "No data", chosen, if (chosen) Tone.onAccent else Tone.muted)
+                        }
+                        Box(Modifier.fillMaxWidth().height(164.dp).padding(vertical = 6.dp), Alignment.BottomCenter) {
+                            if (part(item) > 0f) Bar(item == report.chosen, Modifier.fillMaxWidth(0.62f).height(152.dp * part(item) * grown))
                         }
                         SmallText(barLabel(item.period), item == report.chosen)
                         SmallText(if (item.current) "so far" else " ", item == report.chosen)
@@ -243,10 +261,13 @@ private fun Bars(report: Report, onChoose: (PeriodSpent) -> Unit) {
 /** The chosen bar is orange, and its words are bold. */
 @Composable
 private fun Bar(chosen: Boolean, modifier: Modifier) {
-    val shape = RoundedCornerShape(4.dp)
+    val lit by animateFloatAsState(if (chosen) 1f else 0f, label = "bar")
+    val rest = Tone.field
     Box(
-        modifier.clip(shape).background(if (chosen) Tone.accent else Tone.field)
-            .border(1.5.dp, Tone.outline, shape),
+        modifier.emberGlow(reach = 1.6f) { lit * 0.5f }.clip(PillShape).drawBehind {
+            drawRect(rest)
+            drawRect(Ember, alpha = lit)
+        },
     )
 }
 
@@ -256,12 +277,12 @@ private fun chosenStyle(chosen: Boolean) = MaterialTheme.typography.bodyMedium
 
 /** One line that shrinks to the width of its bar. */
 @Composable
-private fun SmallText(text: String, chosen: Boolean) {
+private fun SmallText(text: String, chosen: Boolean, ink: Color = if (chosen) Tone.text else Tone.muted) {
     BasicText(
         text,
         Modifier.fillMaxWidth(),
         style = MaterialTheme.typography.labelMedium.asAmount().copy(
-            color = if (chosen) Tone.text else Tone.muted,
+            color = ink,
             fontWeight = if (chosen) FontWeight.ExtraBold else FontWeight.Medium,
             textAlign = TextAlign.Center,
         ),
@@ -269,6 +290,29 @@ private fun SmallText(text: String, chosen: Boolean) {
         softWrap = false,
         autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 13.sp),
     )
+}
+
+/** Where the money went, as a ring. The rows below say the same, so it is not read aloud. */
+@Composable
+private fun CategoryRing(report: Report) {
+    val parts = report.categories.filter { it.amount.isPositive }
+    // Large text does not fit inside.
+    if (parts.isEmpty() || LocalDensity.current.fontScale > 1.3f) return
+    var chosen by rememberSaveable(report.period.start.toString(), report.period.kind) { mutableIntStateOf(0) }
+    val index = chosen.coerceAtMost(parts.lastIndex)
+    val category = parts[index]
+    Ring(parts.map { it.amount.paise.toFloat() }, index, { chosen = it }, Modifier.clearAndSetSemantics {}) {
+        Text(
+            category.name,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Tone.muted,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        BigAmount(category.amount.format(), textAlign = TextAlign.Center, size = 26.sp)
+        category.share?.let { Text("$it%", style = MaterialTheme.typography.titleMedium, color = Tone.accentText) }
+    }
 }
 
 @Composable
@@ -307,7 +351,7 @@ private fun Export(view: LedgerView, report: Report, exporter: ReportExporter) {
     }
 
     if (report.chosen.recorded) {
-        Panel("Save a", leaning = "copy") {
+        Panel("Save a copy") {
             Hint("Of the period shown above. CSV has its entries, PDF has this report.")
             ReportFormat.entries.forEach { format ->
                 PillButton(

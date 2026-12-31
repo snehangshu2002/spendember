@@ -1,6 +1,7 @@
 package com.spendember.app.ui.entries
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -10,24 +11,30 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.spendember.app.ledger.Split
 import com.spendember.app.ledger.SplitType
 import com.spendember.app.ui.AmountLine
 import com.spendember.app.ui.BigAmount
 import com.spendember.app.ui.ButtonKind
 import com.spendember.app.ui.EntryKind
+import com.spendember.app.ui.EntryMark
 import com.spendember.app.ui.ErrorText
 import com.spendember.app.ui.Hint
 import com.spendember.app.ui.LedgerView
 import com.spendember.app.ui.Panel
-import com.spendember.app.ui.TaskScreen
 import com.spendember.app.ui.PillButton
+import com.spendember.app.ui.Slab
+import com.spendember.app.ui.TaskScreen
+import com.spendember.app.ui.emberGlow
 import com.spendember.app.ui.formatDateTime
 import com.spendember.app.ui.signOf
 import com.spendember.app.ui.theme.Tone
@@ -53,9 +60,18 @@ fun EntryDetailScreen(
     val only = item.splits.singleOrNull()
     val sign = signOf(item)
     TaskScreen("Entry details", onBack) {
-        Panel(item.title) {
-            // The detail line starts with the kind of entry.
-            Text(item.detail.substringBefore(","), style = MaterialTheme.typography.bodyMedium, color = Tone.muted)
+        Column(
+            Modifier.fillMaxWidth().emberGlow(Offset(0.5f, 0.55f), reach = 0.36f).padding(vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            EntryMark(item)
+            Text(
+                item.title,
+                style = MaterialTheme.typography.headlineMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 10.dp).semantics { heading() },
+            )
             BigAmount(
                 sign + entry.amount.format(),
                 color = when {
@@ -64,7 +80,13 @@ fun EntryDetailScreen(
                     transfer -> Tone.muted
                     else -> Tone.text
                 },
+                textAlign = TextAlign.Center,
+                size = 52.sp,
             )
+            // The detail line starts with the kind of entry.
+            Text(item.detail.substringBefore(","), style = MaterialTheme.typography.bodyLarge, color = Tone.muted)
+        }
+        Slab(gap = 14.dp) {
             when {
                 // Both accounts of a transfer are in its title.
                 item.partnerId != null -> DetailLine("Account", item.title)

@@ -40,8 +40,7 @@ data class ReviewModel(val count: Int, val newest: Entry?, val categories: List<
 private data class ReviewChoice(val label: String, val description: String, val action: Action)
 
 class NeedsReviewWidget : LedgerWidget<ReviewModel>() {
-    override val title = "Needs"
-    override val slanted = "review"
+    override val title = "Needs review"
 
     override fun read(data: LedgerSnapshot, balances: Balances, lockOn: Boolean): ReviewModel {
         val newest = newestUnclear(balances)
@@ -61,7 +60,6 @@ class NeedsReviewWidget : LedgerWidget<ReviewModel>() {
         val newest = model.newest
         WidgetFrame(
             title,
-            slanted,
             Card.WARNING,
             onClick = if (newest == null) actionStartActivity<MainActivity>() else null,
         ) {

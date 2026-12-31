@@ -10,13 +10,13 @@ import androidx.compose.ui.unit.dp
 import com.spendember.app.ui.ButtonKind
 import com.spendember.app.ui.Hint
 import com.spendember.app.ui.PillButton
-import com.spendember.app.ui.Stamped
+import com.spendember.app.ui.Slab
 
 /** Asks, after a restore, whether it was the right one. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RestoredCard(backupAt: Long, canGoBack: Boolean, onKeep: () -> Unit, onGoBack: () -> Unit) {
-    Stamped {
+    Slab {
         Text(
             "Restored from the backup of ${dateOf(backupAt)}. Does everything look right?",
             style = MaterialTheme.typography.titleMedium,
@@ -31,7 +31,7 @@ fun RestoredCard(backupAt: Long, canGoBack: Boolean, onKeep: () -> Unit, onGoBac
 
 @Composable
 fun BackupDueCard(never: Boolean, onBackUp: () -> Unit) {
-    Stamped {
+    Slab {
         Text(
             if (never) "Your ledger has no backup" else "Your backup is over a week old",
             style = MaterialTheme.typography.titleMedium,

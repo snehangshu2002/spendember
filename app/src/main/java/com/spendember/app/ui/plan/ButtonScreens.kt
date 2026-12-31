@@ -35,7 +35,7 @@ import com.spendember.app.ui.ListRow
 import com.spendember.app.ui.PillButton
 import com.spendember.app.ui.RowsCard
 import com.spendember.app.ui.SectionTitle
-import com.spendember.app.ui.Stamped
+import com.spendember.app.ui.Slab
 import com.spendember.app.ui.TaskScreen
 import com.spendember.app.ui.asInput
 import com.spendember.app.voice.categoryOf
@@ -78,9 +78,9 @@ fun ButtonsScreen(
         }
         PillButton("Add a button", { onButton(0) }, Modifier.fillMaxWidth(), kind = ButtonKind.ACCENT, icon = Icons.Plus)
         if (suggestions.isNotEmpty()) {
-            SectionTitle("You often", leaning = "buy")
+            SectionTitle("You often buy")
             suggestions.forEach { item ->
-                Stamped {
+                Slab {
                     Text(item.name, style = MaterialTheme.typography.titleMedium)
                     Hint("${priceOf(item)}, ${detailOf(item, view)}")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

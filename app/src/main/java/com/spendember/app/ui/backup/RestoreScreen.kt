@@ -145,7 +145,7 @@ private fun balancesByName(data: LedgerSnapshot): Map<String, Money> {
 private fun Preview(backup: Restorable, phone: LedgerSnapshot?) {
     val there = balancesByName(backup.data)
     val here = phone?.let(::balancesByName)
-    Panel("Backup", leaning = "from ${dateOf(backup.createdAt)}") {
+    Panel("Backup from ${dateOf(backup.createdAt)}") {
         AmountLine("Entries in the backup", Balances(backup.data).liveEntries.size.toString())
         if (phone != null) AmountLine("Entries on this phone", Balances(phone).liveEntries.size.toString())
     }

@@ -14,6 +14,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -49,9 +50,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.Lifecycle
@@ -65,8 +64,8 @@ import com.spendember.app.ui.AmountField
 import com.spendember.app.ui.AmountLine
 import com.spendember.app.ui.BigAmount
 import com.spendember.app.ui.ButtonKind
-import com.spendember.app.ui.EntryKind
 import com.spendember.app.ui.ChoiceRow
+import com.spendember.app.ui.EntryKind
 import com.spendember.app.ui.ErrorText
 import com.spendember.app.ui.FieldLabel
 import com.spendember.app.ui.FilterChoice
@@ -79,7 +78,7 @@ import com.spendember.app.ui.ListRow
 import com.spendember.app.ui.PillButton
 import com.spendember.app.ui.RowsCard
 import com.spendember.app.ui.SectionTitle
-import com.spendember.app.ui.Stamped
+import com.spendember.app.ui.Slab
 import com.spendember.app.ui.Warning
 import com.spendember.app.ui.add.AccountChoice
 import com.spendember.app.ui.add.AddFields
@@ -88,9 +87,10 @@ import com.spendember.app.ui.add.KindChoice
 import com.spendember.app.ui.add.LocalSavedHidden
 import com.spendember.app.ui.add.PersonField
 import com.spendember.app.ui.add.RestChoice
+import com.spendember.app.ui.emberGlow
 import com.spendember.app.ui.formatDate
 import com.spendember.app.ui.theme.CardShape
-import com.spendember.app.ui.theme.Leaning
+import com.spendember.app.ui.theme.Ember
 import com.spendember.app.ui.theme.PillShape
 import com.spendember.app.ui.theme.SpendemberTheme
 import com.spendember.app.ui.theme.Tone
@@ -196,7 +196,7 @@ private fun VoiceBox(model: VoiceViewModel, onClose: () -> Unit, onOpenApp: () -
         shape = CardShape,
         color = Tone.surface,
         contentColor = Tone.text,
-        border = BorderStroke(2.dp, Tone.outline),
+        border = BorderStroke(1.dp, Tone.outline),
     ) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
@@ -360,14 +360,15 @@ private fun HelperStatus(model: VoiceViewModel) {
 @Composable
 private fun BigMic(listening: Boolean, level: Float, onClick: () -> Unit) {
     val ring = Tone.accentFill
+    val heard by animateFloatAsState(if (listening) level else 0f, label = "heard")
     Box(
-        Modifier.size(128.dp).drawBehind {
-            if (listening) drawCircle(ring, radius = size.minDimension / 2 * (0.78f + 0.22f * level))
+        Modifier.size(148.dp).emberGlow(reach = 1f) { if (listening) 0.5f + 0.5f * heard else 0.45f }.drawBehind {
+            if (listening) drawCircle(ring, radius = size.minDimension / 2 * (0.72f + 0.28f * heard))
         },
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(88.dp).clip(PillShape).background(Tone.accent).border(2.5.dp, Tone.outline, PillShape)
+            Modifier.size(88.dp).clip(PillShape).background(Ember)
                 .clickable(role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = if (listening) "Stop listening" else "Start listening" },
             contentAlignment = Alignment.Center,
@@ -383,8 +384,7 @@ private const val MOST_ROWS = 5
 
 @Composable
 private fun Said(words: String) = Text(
-    // Its size is relative, so it must be a span and not the style of the whole text.
-    buildAnnotatedString { withStyle(Leaning) { append("“$words”") } },
+    "“$words”",
     style = MaterialTheme.typography.titleLarge,
     color = Tone.muted,
 )
@@ -392,7 +392,7 @@ private fun Said(words: String) = Text(
 @Composable
 private fun Answered(model: VoiceViewModel, answer: Answer, onEntry: (Long) -> Unit, onClose: () -> Unit) {
     Said(model.words)
-    Stamped(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+    Slab(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         Text(answer.title, style = MaterialTheme.typography.headlineMedium)
         answer.main?.let { BigAmount(it) }
         answer.lines.forEach { (label, value) ->
@@ -424,7 +424,7 @@ private fun Answered(model: VoiceViewModel, answer: Answer, onEntry: (Long) -> U
 @Composable
 private fun Proposed(model: VoiceViewModel, proposal: Proposal) {
     Said(model.words)
-    Stamped {
+    Slab {
         Text(proposal.title, style = MaterialTheme.typography.headlineMedium)
         @Composable
         fun Lines(lines: List<Pair<String, String>>) = lines.forEach { (label, value) ->
@@ -432,7 +432,7 @@ private fun Proposed(model: VoiceViewModel, proposal: Proposal) {
         }
         Lines(proposal.before)
         if (proposal.after.isNotEmpty()) {
-            if (proposal.before.isNotEmpty()) SectionTitle("Will", leaning = "become")
+            if (proposal.before.isNotEmpty()) SectionTitle("Will become")
             Lines(proposal.after)
         }
     }
@@ -485,7 +485,7 @@ private fun Confirm(
     val added = if (LocalSavedHidden.current) emptyList() else newPeople(form, view)
 
     Said(model.words)
-    Stamped {
+    Slab {
         Text(summary.title, style = MaterialTheme.typography.headlineMedium)
         Money.parse(form.amount)?.let { BigAmount(it.format()) }
         summary.lines.forEach { (label, value) ->

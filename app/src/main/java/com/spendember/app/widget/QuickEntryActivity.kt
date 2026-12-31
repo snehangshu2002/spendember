@@ -79,6 +79,7 @@ import com.spendember.app.ui.PillButton
 import com.spendember.app.ui.ToggleChoice
 import com.spendember.app.ui.theme.CardShape
 import com.spendember.app.ui.theme.FieldShape
+import com.spendember.app.ui.theme.PillShape
 import com.spendember.app.ui.theme.SpendemberTheme
 import com.spendember.app.ui.theme.Tone
 import com.spendember.app.ui.theme.asAmount
@@ -151,7 +152,7 @@ private fun QuickEntry(model: QuickEntryViewModel, onClose: () -> Unit, onOpenAp
         shape = CardShape,
         color = Tone.surface,
         contentColor = Tone.text,
-        border = BorderStroke(2.dp, Tone.outline),
+        border = BorderStroke(1.dp, Tone.outline),
     ) {
         // Save stays in sight, however long the rest is.
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -321,7 +322,7 @@ private fun AmountBox(amount: String) {
     val style = MaterialTheme.typography.displayMedium.asAmount()
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .background(Tone.accentFill, FieldShape).border(2.dp, Tone.outline, FieldShape)
+            .background(Tone.accentFill, FieldShape).border(2.dp, Tone.accent, FieldShape)
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .clearAndSetSemantics {
                 contentDescription = "Amount ${amount.ifEmpty { "0" }} rupees"
@@ -372,7 +373,7 @@ private fun SaveButton(model: QuickEntryViewModel) {
 private fun PadKey(key: String, onClick: () -> Unit, modifier: Modifier) {
     val back = key == BACKSPACE
     Box(
-        modifier.heightIn(min = 52.dp).clip(FieldShape).background(Tone.panel).border(1.5.dp, Tone.outline, FieldShape)
+        modifier.heightIn(min = 56.dp).clip(PillShape).background(Tone.field).border(1.dp, Tone.outline, PillShape)
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

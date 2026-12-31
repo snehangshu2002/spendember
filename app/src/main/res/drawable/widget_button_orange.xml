@@ -1,17 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A button with a pen line and a hard shadow. -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:left="3dp" android:top="3dp">
-        <shape>
-            <solid android:color="@color/widget_outline" />
-            <corners android:radius="24dp" />
-        </shape>
-    </item>
-    <item android:bottom="3dp" android:right="3dp">
-        <shape>
-            <solid android:color="@color/widget_accent" />
-            <stroke android:width="2dp" android:color="@color/widget_outline" />
-            <corners android:radius="24dp" />
-        </shape>
-    </item>
-</layer-list>
+<!-- A round button for the main action. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient android:angle="270" android:startColor="@color/widget_ember_top" android:endColor="@color/widget_ember" />
+    <stroke android:width="1dp" android:color="@color/widget_ember_top" />
+    <corners android:radius="24dp" />
+</shape>

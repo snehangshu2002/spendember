@@ -21,7 +21,7 @@ internal fun SummaryCard(summary: Summary, view: LedgerView, model: LedgerViewMo
     LaunchedEffect(summary.id) { model.writeSummary(summary) }
     val written = view.data.summaries.text?.takeIf { view.data.summaries.writtenFor == summary.id }
     val month = summary.id.startsWith("month")
-    Panel(if (month) summary.title else "Last", modifier, leaning = if (month) "in short" else "week") {
+    Panel(if (month) "${summary.title} in short" else "Last week", modifier) {
         AmountLine(
             "You spent", summary.spent.format(),
             labelStyle = MaterialTheme.typography.titleMedium, amountStyle = MaterialTheme.typography.headlineMedium,

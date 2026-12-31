@@ -39,8 +39,6 @@ import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
-import androidx.glance.text.FontFamily
-import androidx.glance.text.FontStyle
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -89,9 +87,7 @@ internal suspend fun quietly(block: suspend () -> Unit) {
 abstract class LedgerWidget<T : Any> : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
-    /** The title is a bold word and a slanted one. */
     protected abstract val title: String
-    protected abstract val slanted: String
 
     /** False only for a widget that stays usable with the app lock on, and hides what it must by itself. */
     protected open val hiddenByLock = true
@@ -121,8 +117,8 @@ abstract class LedgerWidget<T : Any> : GlanceAppWidget() {
         provideContent {
             val model by models.collectAsState(first)
             when (val current = model) {
-                null -> OpenApp(title, slanted)
-                WidgetContent.Locked -> LockedCard(title, slanted, lockedCard)
+                null -> OpenApp(title)
+                WidgetContent.Locked -> LockedCard(title, lockedCard)
                 is WidgetContent.Shown -> Body(current.model)
             }
         }
@@ -137,7 +133,6 @@ internal object WidgetTone {
 
     val text = tone { it.text }
     val muted = tone { it.muted }
-    val outline = tone { it.outline }
     val line = tone { it.line }
     val onAccent = tone { it.onAccent }
     val accentText = tone { it.accentText }
@@ -156,19 +151,16 @@ internal fun isTall(): Boolean = !isCompact()
 
 /** The width left inside the frame. */
 @Composable
-internal fun innerWidth(): Float = LocalSize.current.width.value - 2 * SIDE - SHADOW
+internal fun innerWidth(): Float = LocalSize.current.width.value - 2 * SIDE
 
 /** The height the frame takes for itself. */
 @Composable
-internal fun frameHeight(): Float = SHADOW + if (isCompact()) 2 * COMPACT_EDGE else 2 * EDGE + TITLE
+internal fun frameHeight(): Float = if (isCompact()) 2 * COMPACT_EDGE else 2 * EDGE + TITLE
 
 private const val SIDE = 14f
 private const val EDGE = 14f
 private const val COMPACT_EDGE = 10f
 private const val TITLE = 28f
-
-/** The hard shadow and the paper rim, as in the card shapes. */
-private const val SHADOW = 6f
 
 internal fun words(
     size: Float,
@@ -200,13 +192,11 @@ internal enum class Card(@param:DrawableRes val shape: Int) {
 }
 
 /**
- * A card with a pen line and a hard shadow. Its title, a bold word and a slanted one, is left out where
- * there is little room. Widgets can only use the phone's own fonts.
+ * A card lit from above. Its title is left out where there is little room. Widgets can only use the phone's own fonts.
  */
 @Composable
 internal fun WidgetFrame(
     title: String,
-    slanted: String,
     card: Card = Card.PAPER,
     onClick: Action? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -215,7 +205,7 @@ internal fun WidgetFrame(
     val edge = if (compact) COMPACT_EDGE else EDGE
     val body = GlanceModifier.fillMaxSize().background(ImageProvider(card.shape))
         .cornerRadius(android.R.dimen.system_app_widget_background_radius)
-        .padding(start = SIDE.dp, top = edge.dp, end = (SIDE + SHADOW).dp, bottom = (edge + SHADOW).dp)
+        .padding(start = SIDE.dp, top = edge.dp, end = SIDE.dp, bottom = edge.dp)
     Column(
         modifier = if (onClick == null) body else body.clickable(onClick),
         // From the top, so that buttons never move under a finger when a line is added below them.
@@ -223,12 +213,7 @@ internal fun WidgetFrame(
     ) {
         if (!compact) {
             Row(GlanceModifier.height(TITLE.dp)) {
-                Text("$title ", style = words(16f, card.ink, bold = true), maxLines = 1)
-                Text(
-                    slanted,
-                    style = TextStyle(card.ink, 17.sp, fontStyle = FontStyle.Italic, fontFamily = FontFamily.Serif),
-                    maxLines = 1,
-                )
+                Text(title, style = words(16f, card.ink, bold = true), maxLines = 1)
             }
         }
         content()
@@ -236,7 +221,7 @@ internal fun WidgetFrame(
 }
 
 /**
- * At least 48dp high, with its shadow. [width] is what it gets, so that the label is never cut. Buttons in a row
+ * 48dp high. [width] is what it gets, so that the label is never cut. Buttons in a row
  * share their longest label as [sizedFor], so that their words are equally large.
  */
 @Composable
@@ -252,8 +237,7 @@ internal fun WidgetButton(
     Box(
         modifier.height(48.dp).cornerRadius(24.dp)
             .background(ImageProvider(if (accent) R.drawable.widget_button_orange else R.drawable.widget_button))
-            .clickable(onClick).semantics { contentDescription = description }
-            .padding(end = 3.dp, bottom = 3.dp),
+            .clickable(onClick).semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -264,10 +248,10 @@ internal fun WidgetButton(
     }
 }
 
-/** What a button's edges and shadow take from its width. */
-internal const val BUTTON_EDGE = 19f
+/** What a button's edges take from its width. */
+internal const val BUTTON_EDGE = 16f
 
-internal const val MIC_WIDTH = 51f
+internal const val MIC_WIDTH = 48f
 
 /** Opens the voice box over the home screen. */
 @Composable
@@ -276,8 +260,7 @@ internal fun MicButton() {
         GlanceModifier.width(MIC_WIDTH.dp).height(48.dp).cornerRadius(24.dp)
             .background(ImageProvider(R.drawable.widget_button_orange))
             .clickable(actionStartActivity(VoiceActivity.widgetIntent(LocalContext.current)))
-            .semantics { contentDescription = "Speak, to add, ask or change something" }
-            .padding(end = 3.dp, bottom = 3.dp),
+            .semantics { contentDescription = "Speak, to add, ask or change something" },
         contentAlignment = Alignment.Center,
     ) {
         Image(
@@ -289,8 +272,8 @@ internal fun MicButton() {
 
 /** Shown instead of amounts and names while the app lock is on. A tap goes through the lock; adding by voice works. */
 @Composable
-private fun LockedCard(title: String, slanted: String, card: Card) {
-    WidgetFrame(title, slanted, card, onClick = actionStartActivity<MainActivity>()) {
+private fun LockedCard(title: String, card: Card) {
+    WidgetFrame(title, card, onClick = actionStartActivity<MainActivity>()) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val label = "Locked. Tap to open"
             Text(
@@ -307,8 +290,8 @@ private fun LockedCard(title: String, slanted: String, card: Card) {
 
 /** Shown instead of any number when the ledger cannot be read. */
 @Composable
-private fun OpenApp(title: String, slanted: String) {
-    WidgetFrame(title, slanted, onClick = actionStartActivity<MainActivity>()) {
+private fun OpenApp(title: String) {
+    WidgetFrame(title, onClick = actionStartActivity<MainActivity>()) {
         Text("Open Spendember", style = words(14f, WidgetTone.accentText, bold = true))
     }
 }

@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
@@ -28,7 +29,9 @@ import com.spendember.app.SpendemberApp
 import com.spendember.app.ui.ButtonKind
 import com.spendember.app.ui.Hint
 import com.spendember.app.ui.PillButton
+import com.spendember.app.ui.PlayfulCoin
 import com.spendember.app.ui.Wordmark
+import com.spendember.app.ui.emberGlow
 
 val Context.appLock: AppLock get() = (applicationContext as SpendemberApp).lock
 
@@ -42,11 +45,12 @@ fun rememberAppLock(): AppLock {
 @Composable
 fun LockScreen(ready: Boolean) {
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxSize().emberGlow(Offset(0.5f, 0.4f), reach = 0.9f).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Wordmark("spend", "ember", "Spendember", size = 40.dp, underline = true)
+        PlayfulCoin(132.dp)
+        Wordmark(size = 40.dp)
         UnlockButton(ready = ready)
     }
 }

@@ -58,8 +58,7 @@ private const val COIN = 52f
 private val COIN_FROM = 340.dp
 
 class BalanceWidget : LedgerWidget<Money>() {
-    override val title = "Available"
-    override val slanted = "now"
+    override val title = "Available now"
     override val lockedCard = Card.ORANGE
 
     override fun read(data: LedgerSnapshot, balances: Balances, lockOn: Boolean): Money = balances.availableNow
@@ -80,7 +79,7 @@ class BalanceWidget : LedgerWidget<Money>() {
         val text = balanceText(model, shown)
         val toggle = actionRunCallback<ToggleBalanceAction>(actionParametersOf(SHOW to !shown))
         val room = innerWidth() - BUTTON_WIDTH - MIC_WIDTH - 14f - if (coin) COIN else 0f
-        WidgetFrame(title, slanted, Card.ORANGE) {
+        WidgetFrame(title, Card.ORANGE) {
             if (tall) {
                 Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
                     Image(ImageProvider(R.drawable.coin), contentDescription = null, GlanceModifier.size(72.dp))

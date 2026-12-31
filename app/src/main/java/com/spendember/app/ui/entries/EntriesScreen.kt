@@ -80,8 +80,8 @@ fun EntriesScreen(view: LedgerView, model: LedgerViewModel, onEntry: (Long) -> U
         if (days.isEmpty()) {
             item(key = "empty") {
                 if (view.entries.isEmpty()) {
-                    PictureCard(Art.RECEIPT, "No entries yet", Modifier.padding(top = 20.dp)) {
-                        SectionTitle("Record your", leaning = "first payment")
+                    PictureCard(Art.RECEIPT, Modifier.padding(top = 20.dp)) {
+                        SectionTitle("Record your first payment")
                         Hint("Tap Add, or tap the microphone and say it.")
                     }
                 } else {

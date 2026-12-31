@@ -2,7 +2,6 @@ package com.spendember.app.ui.people
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -14,17 +13,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.spendember.app.core.total
 import com.spendember.app.ledger.DueDirection
 import com.spendember.app.ui.AmountLine
 import com.spendember.app.ui.Art
+import com.spendember.app.ui.BigAmount
 import com.spendember.app.ui.ButtonKind
 import com.spendember.app.ui.Hint
+import com.spendember.app.ui.Icons
 import com.spendember.app.ui.LIST_END
 import com.spendember.app.ui.LedgerView
 import com.spendember.app.ui.ListRow
@@ -34,15 +37,16 @@ import com.spendember.app.ui.PersonItem
 import com.spendember.app.ui.PictureCard
 import com.spendember.app.ui.PillButton
 import com.spendember.app.ui.Progress
+import com.spendember.app.ui.RowMark
 import com.spendember.app.ui.RowsCard
 import com.spendember.app.ui.SIDE
 import com.spendember.app.ui.SectionTitle
+import com.spendember.app.ui.Slab
 import com.spendember.app.ui.TaskScreen
 import com.spendember.app.ui.Warning
 import com.spendember.app.ui.formatDate
 import com.spendember.app.ui.signed
 import com.spendember.app.ui.theme.Tone
-import com.spendember.app.ui.theme.asAmount
 
 @Composable
 fun PeopleScreen(view: LedgerView, onPerson: (Long) -> Unit) {
@@ -52,8 +56,8 @@ fun PeopleScreen(view: LedgerView, onPerson: (Long) -> Unit) {
     ) {
         if (view.people.isEmpty()) {
             item {
-                PictureCard(Art.PEOPLE, "Nobody yet") {
-                    SectionTitle("Who owes", leaning = "whom")
+                PictureCard(Art.PEOPLE) {
+                    SectionTitle("Who owes whom")
                     Hint("A person appears here when you add money lent, borrowed or shared.")
                 }
             }
@@ -81,24 +85,23 @@ fun PeopleScreen(view: LedgerView, onPerson: (Long) -> Unit) {
 @Composable
 private fun DuesTotal(view: LedgerView) {
     val toPay = view.balances.toPay
-    val count = view.people.size
-    PictureCard(Art.PEOPLE, if (count == 1) "1 person" else "$count people") {
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Total("To receive", signed("+", view.balances.toReceive), Tone.income, Alignment.Start)
-            Total("To pay", signed("−", toPay), if (toPay.isPositive) Tone.warning else Tone.muted, Alignment.End)
-        }
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        maxItemsInEachRow = if (LocalDensity.current.fontScale > 1.3f) 1 else 2,
+    ) {
+        Total("To receive", signed("+", view.balances.toReceive), Tone.income, Icons.In, Modifier.weight(1f))
+        Total("To pay", signed("−", toPay), if (toPay.isPositive) Tone.warning else Tone.muted, Icons.Out, Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun Total(label: String, amount: String, color: Color, align: Alignment.Horizontal) {
-    Column(Modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = align) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = Tone.muted)
-        Text(amount, style = MaterialTheme.typography.headlineLarge.asAmount(), color = color)
+private fun Total(label: String, amount: String, color: Color, icon: ImageVector, modifier: Modifier) {
+    Slab(modifier.semantics(mergeDescendants = true) {}, gap = 4.dp) {
+        RowMark(color, icon = icon)
+        Text(label, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = Tone.muted)
+        BigAmount(amount, color = color, size = 26.sp)
     }
 }
 
@@ -124,8 +127,14 @@ private fun PersonRow(item: PersonItem, late: Boolean, first: Boolean, onClick: 
         },
         first = first,
         onClick = onClick,
-        amountColor = if (owesYou || youOwe) Tone.warning else Tone.muted,
-        detailColor = if (both) Tone.warning else Tone.muted,
+        amountColor = when {
+            late -> Tone.warning
+            owesYou -> Tone.income
+            youOwe -> Tone.warning
+            else -> Tone.muted
+        },
+        detailColor = if (both || late) Tone.warning else Tone.muted,
+        mark = { RowMark(Tone.accentText, letter = item.person.name.trim().take(1).uppercase()) },
     )
 }
 

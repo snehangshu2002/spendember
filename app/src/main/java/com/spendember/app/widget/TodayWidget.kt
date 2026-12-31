@@ -26,8 +26,7 @@ import java.time.ZoneId
 private const val GAP = 16f
 
 class TodayWidget : LedgerWidget<Spending>() {
-    override val title = "Your"
-    override val slanted = "spending"
+    override val title = "Your spending"
 
     override fun read(data: LedgerSnapshot, balances: Balances, lockOn: Boolean): Spending =
         spending(data, balances, Instant.now(), ZoneId.systemDefault())
@@ -35,7 +34,7 @@ class TodayWidget : LedgerWidget<Spending>() {
     @Composable
     override fun Body(model: Spending) {
         val column = (innerWidth() - GAP - MIC_WIDTH - 6f) / 2
-        WidgetFrame(title, slanted, onClick = actionStartActivity<MainActivity>()) {
+        WidgetFrame(title, onClick = actionStartActivity<MainActivity>()) {
             if (isTall()) {
                 Spacer(GlanceModifier.defaultWeight())
                 if (model.top.isNotEmpty()) {
@@ -48,8 +47,8 @@ class TodayWidget : LedgerWidget<Spending>() {
                 Column(GlanceModifier.defaultWeight()) {
                     Figure("Spent today", model.today, column)
                 }
-                Spacer(GlanceModifier.width(2.dp).height(if (isTall()) 54.dp else 40.dp).background(WidgetTone.outline))
-                Spacer(GlanceModifier.width((GAP - 2f).dp))
+                Spacer(GlanceModifier.width(1.dp).height(if (isTall()) 54.dp else 40.dp).background(WidgetTone.line))
+                Spacer(GlanceModifier.width((GAP - 1f).dp))
                 Column(GlanceModifier.defaultWeight()) {
                     Figure("This month", model.month, column)
                 }

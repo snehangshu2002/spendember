@@ -1,7 +1,6 @@
 package com.spendember.app.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -24,6 +23,7 @@ import com.spendember.app.ui.Hint
 import com.spendember.app.ui.InputField
 import com.spendember.app.ui.PillButton
 import com.spendember.app.ui.SectionTitle
+import com.spendember.app.ui.Slab
 import com.spendember.app.ui.Warning
 import com.spendember.app.ui.theme.Tone
 import com.spendember.app.voice.Hearing
@@ -38,7 +38,7 @@ private val GAP = Arrangement.spacedBy(8.dp)
 internal fun ModelSettings(models: ModelChoices) {
     // Without a key there is nothing to choose.
     if (models.hearingOptions.size == 1 && models.understandingOptions.size == 1) {
-        Section("Voice", "entry") {
+        Section("Voice entry") {
             Hint("Android hears you, and fixed rules read the sentence. This is free, works on this phone and sends nothing.")
             Hint(
                 "Many phones do not know Bengali offline. Then get the speech model below, type the sentence, or tap the microphone on your keyboard: " +
@@ -46,7 +46,7 @@ internal fun ModelSettings(models: ModelChoices) {
             )
         }
     } else {
-        Section("Who hears", "you") {
+        Section("Who hears you") {
             ChoiceRow(models.hearingOptions, models.hearing, ::nameOf, models::choose, columns = 1)
             Hint(
                 when (val now = models.hearing) {
@@ -56,7 +56,7 @@ internal fun ModelSettings(models: ModelChoices) {
                 },
             )
         }
-        Section("Who understands", "you") {
+        Section("Who understands you") {
             ChoiceRow(models.understandingOptions, models.understanding, ::nameOf, models::choose, columns = 1)
             Hint(
                 when (val now = models.understanding) {
@@ -72,7 +72,7 @@ internal fun ModelSettings(models: ModelChoices) {
 
 /** Gets or removes the model that hears on the phone. */
 @Composable
-private fun SpeechModelSettings(models: ModelChoices) = Section("Speech model,", "on this phone") {
+private fun SpeechModelSettings(models: ModelChoices) = Section("Speech model, on this phone") {
     val model = models.speechModel
     val size = "${model.downloadBytes / 1_000_000} MB"
     when (val state = model.state) {
@@ -109,9 +109,9 @@ private fun nameOf(who: Understanding): String = when (who) {
 private fun shortName(model: String) = model.removePrefix("models/")
 
 @Composable
-private fun Section(title: String, leaning: String, content: @Composable ColumnScope.() -> Unit) =
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle(title, leaning = leaning)
+private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) =
+    Slab(gap = 12.dp) {
+        SectionTitle(title)
         content()
     }
 
@@ -120,7 +120,7 @@ private const val MOST_SHOWN = 12
 /** One list and one key for each provider, whether it hears, understands or both. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Providers(models: ModelChoices) = Section("Online AI,", "if you want it") {
+private fun Providers(models: ModelChoices) = Section("Online AI, if you want it") {
     Hint("You do not need this. It hears Bengali and reads unusual sentences, and is off until you enter your own key. The provider charges your own account there. Tap one to set it up.")
     FlowRow(horizontalArrangement = GAP, verticalArrangement = GAP) {
         Provider.entries.forEach { FilterChoice(it.label, it == models.looking, { models.look(it) }, Tone.text) }

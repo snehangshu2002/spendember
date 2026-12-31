@@ -233,7 +233,7 @@ Statements are read by fixed rules. The model chosen under "Who understands you"
 
 ## 7. App screens
 
-The look is warm paper by day and near black by night, with orange for main actions. Cards are soft fills without lines; only main buttons have an outline and a hard shadow. The app is light until the switch on the top bar is used. Widgets follow the phone's light or dark setting. Shared parts are in `ui/Components.kt`, `ui/InputField.kt` and `ui/theme/`.
+The look is black with an ember glow by night and soft white by day, with an orange gradient for main actions and what is chosen. Cards are lit from above. The accounts are cards in a 3D fan. [UI-PLAN.md](UI-PLAN.md) has the colours, motion and reasons. The app is light until the switch on the top bar is used. Widgets follow the phone's light or dark setting. Shared parts are in `ui/Components.kt`, `ui/InputField.kt` and `ui/theme/`.
 
 1. **Home:** available now, after dues, spent today and this month, items needing review
 2. **Entries:** search and filter; edit, split, attach a person, undo
