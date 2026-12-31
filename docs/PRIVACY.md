@@ -6,7 +6,7 @@ This page says what Spendember keeps, what it sends, and what it cannot protect.
 
 - What you save stays on your phone, in an encrypted database.
 - There is no account, no server of ours, no ads and no analytics.
-- With the settings it starts with, the app goes online only when you tap **Check for updates**.
+- With the settings it starts with, the app goes online only when you tap **Check for updates** or **Get the speech model**.
 - Online providers for voice are off until you enter your own key and choose one.
 - Backup files are encrypted. CSV and PDF files are not.
 - The app does not read SMS or bank accounts. It cannot send money.

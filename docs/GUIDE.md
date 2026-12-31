@@ -2,7 +2,7 @@
 
 This guide is for people who use the app. You do not need to know anything about computers or code.
 
-Words in **bold** are the names you see in the app. The pictures come from the real app, version 0.5.0, filled with invented names and amounts.
+Words in **bold** are the names you see in the app. The pictures come from the real app, filled with invented names and amounts. They show the design that came after version 0.6.0. That version and older ones look different.
 
 ## Quick start
 
@@ -84,7 +84,7 @@ If you want the app to look by itself, turn on **Check for updates every day**. 
 
 <img src="images/guide/home.png" width="280" alt="Home: available now, spent today, this month, and notices about a late due, a budget and an unclear entry">
 
-At the bottom are five sections. Tap a name, or swipe left and right.
+The bar at the bottom has five sections. Tap a name, or swipe left and right.
 
 | Section | What it is for |
 |---|---|
@@ -96,15 +96,16 @@ At the bottom are five sections. Tap a name, or swipe left and right.
 
 These buttons are on all five sections:
 
-- **Add** opens a new entry.
-- The **microphone** opens the box where you speak or type a sentence.
+- **Add**, the orange button in the middle of the bar, opens a new entry.
+- The **microphone**, at the right end of the bar with the name **Voice**, opens the box where you speak or type a sentence.
 - The **sliders** at the top open **Settings**.
 - The **moon** or **sun** at the top changes between light and dark colours.
 
 ### What the figures on Home mean
 
 - **Available now** is the money in all your accounts together. Money that others owe you is never in it.
-- **Spent today** and **This month** count only real spending. Tap this part to open the [reports](#9-reports).
+- The line below it says what you **spent today** and **this month**. It counts only real spending. Tap it to open the [reports](#9-reports).
+- **The cards** are your accounts with their balances. Swipe to see the next one, and tap the one in front to open **Accounts**. With a large font setting, they are a list.
 - **Your dues** shows **To receive** (others owe you), **To pay** (you owe others) and **After dues** (what you would have if everybody paid back today).
 - **Last week**, or last month in the first days of a month, is a short summary. Tap **Got it** to close it.
 
@@ -116,7 +117,7 @@ These buttons are on all five sections:
 
 An account is a place where you keep money. There are three kinds: **Bank**, **Cash** and **Wallet**.
 
-<img src="images/guide/accounts.png" width="280" alt="Accounts: Cash, SBI and Paytm with their balances">
+<img src="images/guide/accounts.png" width="280" alt="Accounts: the total, then each account as a card, here Cash and SBI">
 
 ### Add an account
 
@@ -511,7 +512,7 @@ To change the size, touch and hold the widget, let go, and pull its edges. A tal
 | **Balance** | Shows **Available now**. It is hidden until you tap **Show**, and hides again after 30 seconds |
 | **Quick add** | Your own buttons, **Custom** and **Speak** |
 | **Say it or ask** | Opens the voice box. A wide one also has **Type** |
-| **Dues** | Who owes you. Tap **Received** when somebody pays you |
+| **Dues** | Who owes you, and who is late. Tap **Received** when somebody pays you |
 | **Today** | What you spent today and this month |
 | **Needs review** | Your newest [Unclear entry](#unclear-entries), with buttons to sort it |
 
@@ -525,7 +526,7 @@ All widgets except **Needs review** have a microphone or a **Speak** button.
 
 You need a cash account for this widget. The app makes one at the start.
 
-<img src="images/guide/quick-add-box.png" width="280" alt="The Quick add box with buttons, amount, category and number pad">
+<img src="images/guide/quick-add-box.png" width="280" alt="The Quick add box with amount, name, category, account and number pad">
 
 You make the buttons under [Plan](#widget-buttons). On some phones you can also touch and hold the widget and tap the small pencil.
 
@@ -537,13 +538,14 @@ Tap **Received** next to a name. The amount that is due is filled in. Enter less
 
 ## 9. Reports
 
-Open **Home** and tap **See reports**.
+Open **Home** and tap the line that says what you spent today and this month. In version 0.6.0 and older, tap **See reports**.
 
 <img src="images/guide/report.png" width="280" alt="Report for a month: spent so far, the unclear line and six months as bars">
 
 1. Choose **Month** (from the 1st) or **Salary to salary**. The second one needs a [salary day](#salary-day-and-safe-to-spend).
 2. Tap the arrows to go to an earlier or later time. Or tap one of the six bars.
-3. Tap a category to see the entries behind it.
+3. Under **By category**, tap a part of the ring to see its name, amount and share.
+4. Tap a category in the list below to see the entries behind it.
 
 <img src="images/guide/report-categories.png" width="280" alt="Spending by category with amounts and shares, and the buttons to save a copy">
 
@@ -707,7 +709,7 @@ If you see no notifications, open the settings of Android, then **Apps**, **Spen
 
 - Everything you save stays on your phone, in an encrypted form. There is no account and no server of ours.
 - There are no ads, and nobody counts what you do in the app.
-- The app does not go online by itself. It goes online only when you look for updates, turn on the daily look for updates, or set up an online provider. More in [Privacy and security](PRIVACY.md).
+- The app does not go online by itself. It goes online only when you look for updates, turn on the daily look for updates, get the speech model, or set up an online provider. More in [Privacy and security](PRIVACY.md).
 - The app does **not** read your SMS, your bank account or your other apps. It cannot send money.
 - It asks for only two permissions: the microphone, for your voice, and notifications. The app works without both.
 - Backup files are encrypted. **CSV and PDF files are not.**

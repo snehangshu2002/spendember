@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/icon.png" width="112" alt="Spendember icon: a cream rupee coin on orange">
+  <img src="docs/images/icon.png" width="112" alt="Spendember icon: a polished orange rupee coin on near-black">
 </p>
 
 <h1 align="center">Spendember</h1>
@@ -25,13 +25,13 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/home.png" width="24%" alt="Home: money available, spent today and this month, a late due and the safe daily amount">
+  <img src="docs/images/home.png" width="24%" alt="Home: money available, spent today and this month, the account cards, and notices about a late due, a budget and an unclear entry">
   <img src="docs/images/voice-confirm.png" width="24%" alt="Voice: a spoken shared bill shown as a card to confirm">
-  <img src="docs/images/plan.png" width="24%" alt="Plan: safe to spend per day and budgets">
+  <img src="docs/images/plan.png" width="24%" alt="Plan: a gauge with the safe amount for each day, and how it is worked out">
   <img src="docs/images/home-dark.png" width="24%" alt="Home in dark colours">
 </p>
 
-<p align="center"><sub>Screenshots of the app with invented data.</sub></p>
+<p align="center"><sub>Screenshots of the app with invented data. This design came after version 0.6.0. That version and older ones look different.</sub></p>
 
 ## Overview
 
@@ -41,22 +41,26 @@ Spendember keeps a complete record of your money on your own phone: accounts, sp
 
 | | |
 |---|---|
-| **Accounts and balance** | One balance across bank accounts, wallets and cash. Money owed to you is always shown separately |
+| **Accounts and balance** | One balance across bank accounts, wallets and cash. **Home** shows each account as a card with its own balance, and you swipe to the next one. Money owed to you is always shown separately |
 | **Shared bills and loans** | Split a payment, record who owes what, and settle in full or in part |
-| **Safe to spend** | A daily amount that lasts until the next salary, after dues and repeating payments |
+| **Safe to spend** | A daily amount that lasts until the next salary, after dues and repeating payments. A gauge shows which part of your money is left after them |
 | **Budgets and reminders** | Monthly limits by category, repeating payments, and a notice when a due is late |
 | **Voice in Bengali and English** | "Biryani 900, Amit er kache 300 pabo" becomes a shared bill with a due. You confirm every entry before it is saved |
 | **Questions** | "How much did I spend on food this month?" is answered from your own entries, which are listed with the answer |
-| **Reports** | Spending by category, by month or from salary to salary, with CSV and PDF export |
-| **Widgets** | Balance, Quick add, Dues, Today, Needs review, and Say it or ask |
+| **Reports** | Spending by month or from salary to salary, with six periods as bars and the categories as a ring and a list. CSV and PDF export |
+| **Widgets** | Balance, Quick add, Dues, Today, Needs review, and Say it or ask. Dues marks who is late |
 | **Encrypted backup** | One file, saved where you choose. It opens with your passphrase or a spare code |
 | **App lock** | Fingerprint, face or the phone's screen lock. Widgets then hide your balances, spending, dues and names |
 
 ## Screenshots
 
-| Entries | People | Accounts | An answer |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/images/entries.png" width="200" alt="Entries with search and filters"> | <img src="docs/images/people.png" width="200" alt="People: what to receive and what to pay"> | <img src="docs/images/accounts.png" width="200" alt="Accounts: cash, bank and wallet"> | <img src="docs/images/voice-answer.png" width="200" alt="Food spending this month, compared with last month, with the entries behind it"> |
+The app is plain white, or near black in dark colours. It starts light, and the moon at the top changes it. Orange is only for the main action and for what is active. Red, amber, green and blue show how serious something is.
+
+Each account looks like what it stands for: a bank card with a chip, a pass for a wallet, or leather for cash.
+
+| Entries | People | Accounts | Reports | An answer |
+|:---:|:---:|:---:|:---:|:---:|
+| <img src="docs/images/entries.png" width="160" alt="Entries with search and filters"> | <img src="docs/images/people.png" width="160" alt="People: what to receive and what to pay"> | <img src="docs/images/accounts.png" width="160" alt="Accounts: the total, with cash and bank as cards"> | <img src="docs/images/report.png" width="160" alt="Reports: six periods as bars, and spending by category as a ring with the chosen category in the middle"> | <img src="docs/images/voice-answer.png" width="160" alt="Food spending this month, compared with last month, with the entries behind it"> |
 
 | Balance widget | Quick add widget | Dues widget |
 |:---:|:---:|:---:|
@@ -78,7 +82,7 @@ The [user guide](docs/GUIDE.md#1-install-and-update) explains each step, and how
 ## Privacy
 
 - **Your data stays on the phone.** The database is encrypted with SQLCipher, and its key is protected by the Android Keystore. Your list of entries, people and balances is never sent to anyone.
-- **Online features are optional.** With the default settings, the app goes online only when you tap **Check for updates**. Your browser downloads the new version.
+- **Online features are optional.** With the default settings, the app goes online only when you tap **Check for updates** or **Get the speech model**. Your browser downloads new versions of the app.
 - **Online providers are off by default.** They need your own key. The app says what will be sent before you enter it.
 - **Network access is restricted.** The app trusts only the addresses in [`network_security_config.xml`](app/src/main/res/xml/network_security_config.xml), and the build fails if that list changes unnoticed.
 - **Amounts are read by fixed rules**, never by an AI model.
@@ -152,4 +156,4 @@ Copyright (C) 2026 snehangshu2002
 
 Spendember is free software under the [GNU General Public License, version 3](LICENSE) (GPL-3.0-only). You may use, study, change and share it. If you give a changed version to others, you must also give them its source code under the same licence. It comes with no warranty.
 
-The speech model and its library, [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR), are under the Apache License 2.0. The bundled fonts are under the SIL Open Font License. See [docs/licenses](docs/licenses).
+The speech model and its library, [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR), are under the Apache License 2.0. The bundled font, Inter, is under the SIL Open Font License. See [docs/licenses](docs/licenses).

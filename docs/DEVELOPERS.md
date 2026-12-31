@@ -339,7 +339,7 @@ Start an emulator and disconnect every phone. Check that `adb devices` lists onl
 tools\gw.cmd connectedDebugAndroidTest
 ```
 
-GitHub does not run these tests. The only workflow is the release, and it runs the unit tests. Run both kinds yourself before a change to the database, backup or encryption.
+GitHub does not run these tests. The release workflow runs only the unit tests. Run both kinds yourself before a change to the database, backup or encryption.
 
 ### The speech model
 
